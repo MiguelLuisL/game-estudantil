@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#1d0b12" />
+      <stop offset="65%" stop-color="#0b080d" />
+      <stop offset="100%" stop-color="#050507" />
+    </radialGradient>
+    <linearGradient id="crest" x1="256" y1="96" x2="256" y2="396" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e11d48" />
+      <stop offset="55%" stop-color="#881337" />
+      <stop offset="100%" stop-color="#3b0712" />
+    </linearGradient>
+    <linearGradient id="trim" x1="120" y1="80" x2="392" y2="432" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fda4af" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#e11d48" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#9f1239" stop-opacity="0.7" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <circle cx="256" cy="256" r="204" stroke="#e11d48" stroke-width="5" stroke-opacity="0.38" />
+  <circle cx="256" cy="256" r="184" stroke="#fda4af" stroke-width="2" stroke-opacity="0.22" stroke-dasharray="10 10" />
+
+  <!-- Gothic Lantern / Crimson Rose Crest -->
+  <path
+    d="M256 108C194 108 168 176 168 238C168 286 206 324 256 350C306 324 344 286 344 238C344 176 318 108 256 108Z"
+    fill="url(#crest)"
+    fill-opacity="0.78"
+    stroke="url(#trim)"
+    stroke-width="10"
+  />
+  <!-- Inner Keyhole / Spectral Eye -->
+  <circle cx="256" cy="218" r="30" fill="#070709" stroke="#fecdd3" stroke-width="4" stroke-opacity="0.8" />
+  <circle cx="256" cy="218" r="10" fill="#fb7185" />
+  <path d="M245 244L256 296L267 244Z" fill="#070709" stroke="#fecdd3" stroke-width="3" stroke-opacity="0.75" />
+
+  <!-- Cross Seal Stem -->
+  <path d="M256 350V422M216 388H296" stroke="#eae6e1" stroke-width="10" stroke-linecap="round" stroke-opacity="0.85" />
+</svg>

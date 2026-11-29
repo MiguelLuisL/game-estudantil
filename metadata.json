@@ -1,0 +1,6 @@
+{
+  "name": "Maldição Estudantil",
+  "description": "Jogo 2D de terror e visual novel estilo Ib ambientado numa escola assombrada.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.maldicao.estudantil",
+  "productName": "Maldicao Estudantil",
+  "copyright": "Copyright © Maldicao Estudantil",
+  "asar": true,
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "public/pwa-512x512.png",
+    "package.json",
+    "!dist/downloads/**/*"
+  ],
+  "win": {
+    "icon": "public/pwa-512x512.png",
+    "artifactName": "Maldicao-Estudantil-${version}-${arch}.${ext}",
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      },
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "portable": {
+    "artifactName": "Maldicao-Estudantil-Portable.exe"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true
+  },
+  "linux": {
+    "icon": "public/pwa-512x512.png",
+    "category": "Game",
+    "target": ["AppImage"]
+  },
+  "mac": {
+    "icon": "public/pwa-512x512.png",
+    "category": "public.app-category.adventure-games",
+    "target": ["dmg"]
+  }
+}

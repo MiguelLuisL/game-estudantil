@@ -1,0 +1,631 @@
+export type Language = 'pt-PT' | 'pt-BR' | 'es' | 'fr' | 'en' | 'it' | 'zh-CN';
+
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'nightmare';
+
+export type ControlMode = 'keyboard' | 'touch' | 'gamepad';
+
+export type DeviceLayout = 'smartphone' | 'tablet' | 'pc';
+
+export type Gender = 'male' | 'female';
+
+export type MinigameId =
+  | 'kart3d'
+  | 'candy_hunt'
+  | 'spooky_tetris'
+  | 'endless_runner'
+  | 'angry_haunt'
+  | 'slender_library';
+
+export type DlcChapterId = 'dlc_lake_street';
+
+export type ExtraChapterId =
+  | 'extra_yumo_request'
+  | 'extra_missing_1985'
+  | 'extra_year_1984'
+  | 'extra_the_move';
+
+export type ScreenState =
+  | 'LANGUAGE_SELECT'
+  | 'TITLE'
+  | 'MAIN_MENU'
+  | 'DLC_MENU'
+  | 'EXTRA_MENU'
+  | 'OPTIONS'
+  | 'CHARACTER_SELECT'
+  | 'MINIGAMES_MENU'
+  | 'MINIGAME_PLAY'
+  | 'PLAYING'
+  | 'PAUSED'
+  | 'ENDING'
+  | 'GAME_OVER'
+  | 'EXITED';
+
+export type EndingId = 'good' | 'neutral' | 'bad' | 'secret' | 'sacrifice';
+
+export type RoomId =
+  | 'atrium'
+  | 'classroom'
+  | 'library'
+  | 'lab'
+  | 'infirmary'
+  | 'director'
+  | 'courtyard'
+  | 'basement'
+  | 'secret_storage'
+  | 'secret_archive'
+  | 'secret_alchemy'
+  | 'secret_sanctuary'
+  | 'secret_chapel'
+  | 'secret_crypt'
+  | 'secret_smartphone'
+  // Piso 2
+  | 'f2_corridor'
+  | 'f2_art_room'
+  | 'f2_music_archive'
+  | 'secret_f2_atelier'
+  // Piso 3 (Yumo sanctuary & tragedy)
+  | 'f3_lounge'
+  | 'f3_dormitory'
+  | 'f3_archive_north'
+  | 'f3_council_room'
+  | 'f3_fountain_hall'
+  | 'secret_f3_sword'
+  | 'secret_f3_yumo'
+  // Piso 4
+  | 'f4_hallway'
+  | 'f4_observatory'
+  | 'f4_theater'
+  | 'f4_library'
+  | 'secret_f4_mirrors'
+  | 'secret_f4_knight'
+  | 'past_1984'
+  // Piso 5 (Exit key location)
+  | 'f5_gallery'
+  | 'f5_archive_vault'
+  | 'f5_clock_hall'
+  | 'secret_f5_sacristy'
+  // Piso 6 (Attic & Belfry)
+  | 'f6_attic'
+  | 'f6_belfry'
+  | 'secret_f6_reliquary'
+  // DLC 1: A Maldição da Loira (20 Pisos)
+  | 'ls_entrance'
+  | 'ls_corridor'
+  | 'ls_classroom'
+  | 'ls_f1_lab'
+  | 'ls_infirmary'
+  | 'ls_library'
+  | 'ls_art_wing'
+  | 'ls_bathroom'
+  | 'ls_f2_hall'
+  | 'ls_f2_bathroom'
+  | 'ls_f3_hall'
+  | 'ls_past_memory'
+  | 'ls_f4_hall'
+  | 'ls_womens_bathroom'
+  | 'ls_f5_lab'
+  | 'ls_f6_dorms'
+  | 'ls_f7_clock'
+  | 'ls_f8_flooded'
+  | 'ls_f9_theater'
+  | 'ls_f10_chapel'
+  | 'ls_f11_portraits'
+  | 'ls_f12_observatory'
+  | 'ls_f13_ward'
+  | 'ls_f14_mirrors'
+  | 'ls_f15_council'
+  | 'ls_f16_power'
+  | 'ls_f17_belfry'
+  | 'ls_f18_ritual_hall'
+  | 'ls_f19_antechamber'
+  | 'ls_f20_mirror_sanctum'
+  | 'secret_ls_boiler'
+  | 'secret_ls_bath_crypt'
+  | 'secret_ls_archive'
+  | 'secret_ls_chapel'
+  | 'secret_ls_vault'
+  // História Extra — Capítulo 1: O Pedido de Yumo (Piso 3 + Biblioteca Oculta 9 Pisos)
+  | 'es_f3_lounge'
+  | 'es_f3_dormitory'
+  | 'es_f3_archive_north'
+  | 'es_lib_1'
+  | 'es_lib_2'
+  | 'es_lib_3'
+  | 'es_lib_4'
+  | 'es_lib_5'
+  | 'es_lib_6'
+  | 'es_lib_7'
+  | 'es_lib_8'
+  | 'es_lib_9'
+  | 'es_secret_scriptorium'
+  | 'es_secret_vault'
+  | 'es_secret_sanctum'
+  | 'es_secret_tear_room'
+  // História Extra — Capítulo 2: Desaparecido de 1985 (Memória P&B · 26 Out 1985)
+  | 'es2_atrium'
+  | 'es2_classroom'
+  | 'es2_library'
+  | 'es2_courtyard_annex'
+  | 'es2_infirmary'
+  | 'es2_boiler_annex'
+  | 'es2_archive_west'
+  | 'es2_janitor_quarters'
+  | 'es2_director'
+  | 'es2_secret_counselor'
+  | 'es2_secret_west_vault'
+  | 'es2_secret_ritual_cellar'
+  | 'es2_f2_corridor'
+  | 'es2_f2_study'
+  // História Extra — Capítulo 3: Ano de 1984 (1.º Desaparecido: Mateus · Outono 1984)
+  | 'es4_atrium'
+  | 'es4_classroom'
+  | 'es4_archive'
+  | 'es4_secret_vestry'
+  | 'es4_director'
+  | 'es4_secret_oratory'
+  | 'es4_basement'
+  | 'es4_f2_hall'
+  | 'es4_art_storage'
+  | 'es4_f3_hall'
+  | 'es4_secret_sanctum'
+  | 'es4_f4_gallery'
+  // História Extra — Capítulo 4: A Mudança (Lake Street / Duelo RPG / Casa de Manhã)
+  | 'es5_f2_hall'
+  | 'es5_home_upstairs'
+  | 'es5_home_downstairs';
+
+export type ItemId =
+  | 'bronze_seal'
+  | 'silver_seal'
+  | 'gold_seal'
+  | 'crowbar'
+  | 'quiet_boots'
+  | 'amber_amulet'
+  | 'tactical_flashlight'
+  | 'blessed_rosary'
+  | 'shadow_cloak'
+  | 'crystal_charm'
+  | 'yumo_ribbon'
+  | 'foundation_relic'
+  | 'diary_1'
+  | 'diary_2'
+  | 'diary_3'
+  | 'bandage'
+  | 'calming_pill'
+  | 'medkit'
+  | 'music_key'
+  | 'lab_key'
+  | 'floor2_key'
+  | 'art_pigment'
+  | 'tuning_fork'
+  | 'council_sigil'
+  | 'floor4_key'
+  | 'stage_fuse'
+  | 'floor5_key'
+  | 'attic_key'
+  | 'clock_gear_1'
+  | 'clock_gear_2'
+  | 'fountain_code_note'
+  | 'knight_sword'
+  | 'purification_clue'
+  | 'exit_key'
+  | 'cheat_smartphone'
+  // DLC 1: Lake Street items
+  | 'ls_nurse_key'
+  | 'ls_wing_key'
+  | 'ls_f2_key'
+  | 'ls_consecrated_salt'
+  | 'ls_silver_shard'
+  | 'ls_black_candle'
+  | 'ls_summoning_note'
+  | 'ls_lucy_ribbon'
+  | 'ls_lucy_amulet'
+  | 'ls_f12_emblem'
+  | 'ls_lab_diary'
+  | 'ls_diary_1'
+  | 'ls_diary_2'
+  | 'ls_diary_3'
+  | 'ls_diary_4'
+  | 'ls_diary_5'
+  | 'ls_diary_6'
+  | 'ls_infinite_pistol'
+  // História Extra — Capítulo 1 items
+  | 'es_lib_key_1'
+  | 'es_lib_key_2'
+  | 'es_lib_key_3'
+  | 'es_library_note'
+  | 'es_curse_book'
+  | 'es_golden_ball'
+  | 'es_tear_stone'
+  // História Extra — Capítulo 2 items (Sebastian 1985 & 1984 Diary Pages)
+  | 'es2_diary_1'
+  | 'es2_diary_2'
+  | 'es2_diary_3'
+  | 'es2_diary_4'
+  | 'es2_diary_5'
+  | 'es2_diary_6'
+  | 'es2_valve_wheel'
+  | 'es2_wing_key'
+  | 'es2_director_key'
+  | 'es2_f2_key'
+  | 'es2_f3_key'
+  // História Extra — Capítulo 3 items (Ano de 1984 · Mateus)
+  | 'es4_dir_key'
+  | 'es4_basement_key'
+  | 'es4_f2_key'
+  | 'es4_f3_key'
+  | 'es4_knight_sword'
+  | 'es4_gate_seal'
+  | 'es4_diary_note'
+  // História Extra — Capítulo 4 items (A Mudança)
+  | 'es5_purifying_sword'
+  | 'es5_keepsake';
+
+export type CheatId =
+  | 'infinite_hp'
+  | 'super_speed'
+  | 'invisibility'
+  | 'infinite_sanity'
+  | 'night_vision'
+  | 'omni_flashlight'
+  | 'freeze_stalker'
+  | 'repel_stalker'
+  | 'silent_steps'
+  | 'noclip'
+  | 'unlock_all_doors'
+  | 'grant_all_seals'
+  | 'grant_all_keys'
+  | 'grant_secret_lore'
+  | 'instant_purify'
+  | 'stalker_radar'
+  | 'panic_immunity'
+  | 'auto_regen'
+  | 'teleport_atrium'
+  | 'god_aura';
+
+export interface DialogueChoice {
+  labelKey: string;
+  actionId: string;
+}
+
+export type SpeakerType =
+  | 'player'
+  | 'stalker'
+  | 'narrator'
+  | 'yumo'
+  | 'blonde_ghost'
+  | 'lucy'
+  | 'guardian_ghost'
+  | 'first_victim'
+  | 'sebastian'
+  | 'janitor'
+  | 'mateus_1984'
+  | 'night_guard'
+  | 'mother';
+
+export type DialogueEmotion =
+  | 'neutral'
+  | 'scared'
+  | 'panicked'
+  | 'determined'
+  | 'hurt'
+  | 'relieved'
+  | 'menacing';
+
+export interface DialogueLine {
+  speaker: SpeakerType;
+  customSpeaker?: string;
+  text: string;
+  emotion?: DialogueEmotion;
+  choices?: DialogueChoice[];
+}
+
+export interface InventoryItem {
+  id: ItemId;
+  quantity: number;
+}
+
+export type PropType =
+  | 'desk'
+  | 'desk_overturned'
+  | 'chair'
+  | 'chalkboard'
+  | 'bookshelf'
+  | 'bookshelf_secret'
+  | 'locker'
+  | 'locker_hide'
+  | 'locker_secret'
+  | 'lab_table'
+  | 'skeleton'
+  | 'specimen_jar'
+  | 'piano'
+  | 'music_stand'
+  | 'bed'
+  | 'medicine_cabinet'
+  | 'mirror'
+  | 'director_desk'
+  | 'portrait'
+  | 'portrait_secret'
+  | 'grandfather_clock'
+  | 'trophy_case'
+  | 'bulletin_board'
+  | 'reception_desk'
+  | 'plant_dead'
+  | 'grate_secret'
+  | 'altar'
+  | 'crimson_door'
+  | 'rooftop_door'
+  | 'main_gate'
+  | 'candle_table'
+  | 'carpet'
+  | 'bloodstain'
+  | 'window_moon'
+  | 'crate'
+  | 'rainbow_book'
+  | 'smartphone_prop'
+  | 'boiler'
+  | 'pipe_rack'
+  | 'statue_secret'
+  | 'brick_secret'
+  | 'dead_tree'
+  | 'fountain'
+  | 'pew'
+  | 'mask_pedestal'
+  | 'stairs_up'
+  | 'stairs_down'
+  | 'easel_painting'
+  | 'easel_secret'
+  | 'metronome'
+  | 'bunk_bed'
+  | 'map_table'
+  | 'council_safe'
+  | 'mirror_cracked_secret'
+  | 'telescope'
+  | 'star_chart'
+  | 'fuse_box'
+  | 'theater_seat'
+  | 'stage_curtain'
+  | 'grand_bell'
+  | 'clock_vault'
+  | 'yumo_corpse'
+  | 'railing'
+  | 'special_fountain'
+  | 'sword_pedestal'
+  | 'knight_guardian'
+  | 'past_mirror'
+  | 'purification_scroll'
+  | 'past_echo'
+  | 'toilet_stall'
+  | 'toilet_stall_secret'
+  | 'bathroom_sink'
+  | 'cursed_mirror'
+  | 'summoning_circle'
+  | 'lake_gate'
+  | 'blood_code_wall'
+  | 'elevator_shortcut'
+  | 'water_fountain'
+  | 'wall_clock'
+  | 'fire_cabinet'
+  | 'diary_page'
+  | 'lab_diary_book'
+  | 'ls_nightmare_mirror'
+  | 'ls_random_toilet'
+  | 'curse_book_pedestal'
+  | 'ritual_lever'
+  | 'golden_ball_spot'
+  | 'tear_stone_pedestal'
+  | 'typewriter_desk'
+  | 'rotary_phone'
+  | 'valve_panel'
+  | 'janitor_cart'
+  | 'escape_window'
+  | 'moving_box'
+  | 'family_car'
+  | 'sunlit_window';
+
+export interface WorldProp {
+  id: string;
+  type: PropType;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  solid: boolean;
+  interactId?: string;
+  labelKey?: string;
+  isHideSpot?: boolean;
+  isSecretTrigger?: boolean;
+  requiresRainbowSpawn?: boolean;
+  hasJumpscare?: boolean;
+}
+
+export interface RoomDoor {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  targetRoom: RoomId;
+  targetX: number;
+  targetY: number;
+  lockedBy?: ItemId;
+  secretFlag?: string;
+  labelKey: string;
+  plaque?: string;
+}
+
+export interface RoomLight {
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  flicker?: boolean;
+}
+
+export interface RoomDefinition {
+  id: RoomId;
+  floor?: number;
+  width: number;
+  height: number;
+  floorStyle: 'marble' | 'wood' | 'tile' | 'stone';
+  ambientDarkness: number;
+  isSafeRoom?: boolean;
+  props: WorldProp[];
+  doors: RoomDoor[];
+  lights: RoomLight[];
+  spawnX: number;
+  spawnY: number;
+}
+
+export interface PlayerProfile {
+  name: string;
+  gender: Gender;
+}
+
+export type DualScreenMode = 'auto' | 'single';
+
+export type DualScreenDeviceProfile =
+  | 'auto'
+  | 'ayn_thor'
+  | 'retroid_duo'
+  | 'anbernic_rg_ds'
+  | 'anbernic_rg_dds'
+  | 'surface_duo'
+  | 'custom_2screen';
+
+export interface GameSettings {
+  language: Language;
+  difficulty: Difficulty;
+  controlMode: ControlMode;
+  controlModeAuto?: boolean;
+  dualScreenMode?: DualScreenMode;
+  dualScreenDevice?: DualScreenDeviceProfile;
+  muted: boolean;
+  volume: number;
+}
+
+export interface MinigameRecords {
+  kartLevelsWon?: number[];
+  kartBestTimeSec?: number;
+  candyBestScore?: number;
+  tetrisBestScore?: number;
+  runnerBestDistance?: number;
+  angryBestScore?: number;
+  slenderBestBooks?: number;
+  slenderBestTimeSec?: number;
+}
+
+export type AchievementId =
+  | 'story_f2_rescue'
+  | 'story_seals_3'
+  | 'story_knight_sword'
+  | 'story_past_1984'
+  | 'story_altar_purified'
+  | 'story_all_endings'
+  | 'secret_first'
+  | 'secret_lower_wings'
+  | 'secret_upper_wings'
+  | 'secret_all_11'
+  | 'secret_fountain_chamber'
+  | 'secret_not_for_weak'
+  | 'secret_rainbow_book'
+  | 'dlc_ls_clear'
+  | 'dlc_ls_hard'
+  | 'dlc_ls_nightmare'
+  | 'dlc_ls_pistol'
+  | 'dlc_ls_trap_escape'
+  | 'dlc_ls_all_secrets';
+
+export interface SavedProgress {
+  unlockedEndings: EndingId[];
+  bestTimeSeconds: number | null;
+  gamesPlayed: number;
+  minigameRecords?: MinigameRecords;
+  unlockedAchievements?: AchievementId[];
+  discoveredSecrets?: string[];
+  storyMilestones?: string[];
+  certificateEarnedAt?: string | null;
+  certificatePlayerName?: string | null;
+  completedDlcs?: DlcChapterId[];
+  dlcBestTimes?: Partial<Record<DlcChapterId, number>>;
+  completedExtras?: ExtraChapterId[];
+  extraBestTimes?: Partial<Record<ExtraChapterId, number>>;
+  lucyAmuletObtained?: boolean;
+}
+
+export interface HudSnapshot {
+  hp: number;
+  maxHp: number;
+  sanity: number;
+  maxSanity: number;
+  roomId: RoomId;
+  sealsCount: number;
+  secretsFound: number;
+  stalkerDistance: number;
+  stalkerRoom: RoomId;
+  isChased: boolean;
+  isHiding: boolean;
+  isIllusion?: boolean;
+  nearbyPrompt: string | null;
+  elapsedSeconds: number;
+  gamepadConnected: boolean;
+  hasSmartphone: boolean;
+  activeCheatCount: number;
+  hasInfinitePistol?: boolean;
+  pistolCooldown?: number;
+  stalkerStunTimer?: number;
+}
+
+export type ManualSaveSlotId = 'slot_1' | 'slot_2' | 'slot_3';
+
+export type SaveSlotKey = ManualSaveSlotId | 'main' | DlcChapterId | ExtraChapterId;
+
+export interface GameSaveSlot {
+  version: 1;
+  slotKey: SaveSlotKey;
+  dlcChapter: DlcChapterId | null;
+  extraChapter?: ExtraChapterId | null;
+  savedAt: string;
+  difficulty: Difficulty;
+  profile: PlayerProfile;
+  roomId: RoomId;
+  playerX: number;
+  playerY: number;
+  playerAngle: number;
+  hp: number;
+  sanity: number;
+  isHiding?: boolean;
+  amuletUsed: boolean;
+  warnedLowSanity: boolean;
+  rainbowBookSpawned: boolean;
+  elapsedSeconds: number;
+  inventory: InventoryItem[];
+  collectedIds: string[];
+  triggeredJumpscares: string[];
+  unlockedFlags: string[];
+  secretsFound: string[];
+  pastActProgress: number;
+  lsPastProgress: number;
+  activeCheats: CheatId[];
+  stalkerRoom: RoomId;
+  stalkerX: number;
+  stalkerY: number;
+  stalkerMode: 'patrol' | 'investigate' | 'chase' | 'search_locker';
+  stalkerChasing: boolean;
+  stalkerSuspicion: number;
+  stalkerStunTimer: number;
+  stalkerLastKnownRoom: RoomId | null;
+  stalkerLastKnownX: number;
+  stalkerLastKnownY: number;
+  stalkerPatrolTimer: number;
+  blondeAmbushCooldown: number;
+  nightmareTraps: Array<{ id: string; roomId: RoomId; x: number; y: number; active: boolean }>;
+  trapSpawnTimer: number;
+  lsNightmareToiletPos: { x: number; y: number };
+  lucyX: number;
+  lucyY: number;
+  dialogueQueue?: DialogueLine[];
+}
+
+export type SavedRunsMap = Partial<Record<SaveSlotKey, GameSaveSlot>>;
+
