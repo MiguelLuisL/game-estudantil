@@ -708,6 +708,31 @@ const DownloadCenterModalInner: React.FC<DownloadCenterModalProps> = ({
     onBack: onClose,
   });
 
+  // Auto-trigger native anchor download when handed off from sandboxed iframe to direct tab via ?auto=...
+  useEffect(() => {
+    if (!open || inIframe || !autoDownloadPkg || isInstalledApp || isStandaloneOfflineApp()) return;
+    if (autoTriggeredRef.current === autoDownloadPkg) return;
+    const pkg = DOWNLOAD_PACKAGES[autoDownloadPkg];
+    if (!pkg) return;
+    autoTriggeredRef.current = autoDownloadPkg;
+    setActiveTab(pkg.tab);
+    if (autoDownloadPkg === 'ios-html') setMobileOS('ios');
+    try {
+      const a = document.createElement('a');
+      a.href = pkg.url;
+      a.download = pkg.filename;
+      a.rel = 'noopener noreferrer';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      window.setTimeout(() => a.remove(), 4000);
+      setFeedbackMsg(copy.downloadStarted);
+    } catch {
+      // User can tap the direct highlighted <a download> button in the banner/card
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, inIframe, autoDownloadPkg, isInstalledApp]);
+
   if (!open || isInstalledApp || isStandaloneOfflineApp()) return null;
 
   const screenClassLabel =
@@ -795,31 +820,6 @@ const DownloadCenterModalInner: React.FC<DownloadCenterModalProps> = ({
       setBusyKey((k) => (k === pkgKey ? null : k));
     }
   };
-
-  // Auto-trigger native anchor download when handed off from sandboxed iframe to direct tab via ?auto=...
-  useEffect(() => {
-    if (!open || inIframe || !autoDownloadPkg) return;
-    if (autoTriggeredRef.current === autoDownloadPkg) return;
-    const pkg = DOWNLOAD_PACKAGES[autoDownloadPkg];
-    if (!pkg) return;
-    autoTriggeredRef.current = autoDownloadPkg;
-    setActiveTab(pkg.tab);
-    if (autoDownloadPkg === 'ios-html') setMobileOS('ios');
-    try {
-      const a = document.createElement('a');
-      a.href = pkg.url;
-      a.download = pkg.filename;
-      a.rel = 'noopener noreferrer';
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      window.setTimeout(() => a.remove(), 4000);
-      setFeedbackMsg(copy.downloadStarted);
-    } catch {
-      // User can tap the direct highlighted <a download> button in the banner/card
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, inIframe, autoDownloadPkg]);
 
   const canUseMobileShare =
     typeof navigator !== 'undefined' &&
