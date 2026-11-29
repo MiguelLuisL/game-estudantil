@@ -29,7 +29,11 @@ for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
   if (entry.name === 'downloads') continue;
   const src = path.join(distDir, entry.name);
   const dest = path.join(androidWwwDir, entry.name);
-  fs.cpSync(src, dest, { recursive: true, force: true });
+  fs.cpSync(src, dest, {
+    recursive: true,
+    force: true,
+    filter: (itemSrc) => !itemSrc.includes(`${path.sep}assets${path.sep}aistudio`),
+  });
 }
 
 if (fs.existsSync(iconSrc)) {

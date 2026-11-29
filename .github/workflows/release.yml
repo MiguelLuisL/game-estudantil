@@ -41,6 +41,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.7'
+          cache-provider: basic
+          validate-wrappers: false
       - name: Decode optional release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -50,12 +52,14 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release.keystore"
             echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
           fi
-      - name: Build APKs
+      - name: Build Debug APK
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
+      - name: Build Release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle -p android assembleDebug assembleRelease --no-daemon
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
       - uses: actions/upload-artifact@v7
         with:
           name: release-apk
