@@ -12,7 +12,8 @@
     "electron/**/*",
     "public/pwa-512x512.png",
     "package.json",
-    "!dist/downloads/**/*"
+    "!dist/downloads/**/*",
+    "!node_modules/**/*"
   ],
   "win": {
     "icon": "public/pwa-512x512.png",

@@ -1,7 +1,9 @@
 {
-  "name": "react-example",
+  "name": "maldicao-estudantil",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Jogo 2D de terror e visual novel estilo Ib ambientado numa escola assombrada.",
+  "author": "Maldicao Estudantil",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

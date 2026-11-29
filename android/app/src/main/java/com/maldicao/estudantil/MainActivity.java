@@ -23,7 +23,7 @@ import androidx.webkit.WebViewClientCompat;
 
 public class MainActivity extends AppCompatActivity {
     private static final String ASSET_HOST = "appassets.androidplatform.net";
-    private static final String START_URL = "https://" + ASSET_HOST + "/assets/www/index.html";
+    private static final String START_URL = "https://" + ASSET_HOST + "/index.html";
 
     private WebView webView;
     private boolean isFullscreen = true;
@@ -70,22 +70,21 @@ public class MainActivity extends AppCompatActivity {
                 Uri uri = request.getUrl();
                 if (ASSET_HOST.equalsIgnoreCase(uri.getHost())) {
                     String path = uri.getPath();
-                    if (path == null || path.equals("/") || !path.startsWith("/assets/")) {
-                        String mapped = (path == null || path.equals("/"))
-                                ? "/assets/www/index.html"
-                                : "/assets/www" + path;
-                        Uri rewritten = uri.buildUpon().path(mapped).build();
-                        WebResourceResponse resp = assetLoader.shouldInterceptRequest(rewritten);
-                        if (resp != null) {
-                            return resp;
-                        }
+                    if (path == null || path.equals("/")) {
+                        path = "/index.html";
                     }
-                    WebResourceResponse direct = assetLoader.shouldInterceptRequest(uri);
-                    if (direct != null) {
-                        return direct;
+                    String mappedPath = path.startsWith("/assets/www/")
+                            ? path
+                            : "/assets/www" + path;
+                    Uri rewritten = uri.buildUpon().path(mappedPath).build();
+                    WebResourceResponse resp = assetLoader.shouldInterceptRequest(rewritten);
+                    if (resp != null) {
+                        return resp;
                     }
                     if (request.isForMainFrame()) {
-                        return assetLoader.shouldInterceptRequest(Uri.parse(START_URL));
+                        return assetLoader.shouldInterceptRequest(
+                                uri.buildUpon().path("/assets/www/index.html").build()
+                        );
                     }
                 }
                 return super.shouldInterceptRequest(view, request);

@@ -13,6 +13,8 @@ const mipmapDirs = [
   path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'mipmap-xxxhdpi'),
   path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'mipmap-xxhdpi'),
   path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'mipmap-xhdpi'),
+  path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'mipmap-hdpi'),
+  path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'mipmap-mdpi'),
 ];
 
 if (!fs.existsSync(path.join(distDir, 'index.html'))) {

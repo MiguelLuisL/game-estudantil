@@ -24,7 +24,8 @@ jobs:
           node-version: '20'
       - name: Install & build web
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm install --legacy-peer-deps
+          npm run lint
           npm run build
           npm run android:sync
       - uses: actions/setup-java@v4
@@ -32,15 +33,20 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
       - name: Decode optional release keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         shell: bash
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "${{ runner.temp }}/release.keystore"
-          echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+          fi
       - name: Build APKs
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -51,6 +57,7 @@ jobs:
         with:
           name: release-apk
           path: android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
 
   build-exe:
     runs-on: windows-latest
@@ -60,14 +67,19 @@ jobs:
         with:
           node-version: '20'
       - name: Install & build web
-        shell: pwsh
+        shell: bash
         run: |
-          if (Test-Path package-lock.json) { npm ci } else { npm install }
+          npm install --legacy-peer-deps
+          npm run lint
           npm run build
       - name: Build Windows EXE
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
-          npm install --no-save electron electron-builder
-          npx electron-builder --win --publish never
+          npm install --legacy-peer-deps --no-save electron electron-builder
+          ELECTRON_VER=$(node -p "require('./node_modules/electron/package.json').version")
+          npx electron-builder --win --publish never -c.electronVersion="$ELECTRON_VER"
       - uses: actions/upload-artifact@v4
         with:
           name: release-exe
@@ -75,6 +87,7 @@ jobs:
             release/*.exe
             dist/downloads/Maldicao-Estudantil-PC.zip
             dist/downloads/Maldicao-Estudantil-Offline.html
+          if-no-files-found: error
 
   publish-release:
     needs: [build-apk, build-exe]

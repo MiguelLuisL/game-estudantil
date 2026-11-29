@@ -49,171 +49,171 @@ protocol.registerSchemesAsPrivileged([
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
-}
+} else {
+  let mainWindow = null;
 
-let mainWindow = null;
-
-function resolveDistFile(requestUrl) {
-  let reqPath = '/';
-  try {
-    const parsed = new URL(requestUrl);
-    reqPath = decodeURIComponent(parsed.pathname || '/');
-  } catch {
-    reqPath = '/';
-  }
-
-  const trimmed = reqPath.replace(/^\/+/, '');
-  const candidateRel = trimmed.length === 0 ? 'index.html' : trimmed;
-  const resolved = path.resolve(DIST_DIR, candidateRel);
-
-  // Strict path-traversal guard: file must reside inside DIST_DIR
-  if (resolved !== DIST_DIR && !resolved.startsWith(DIST_DIR + path.sep)) {
-    return null;
-  }
-
-  if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
-    return resolved;
-  }
-
-  // SPA navigation fallback to dist/index.html or bundled standalone offline HTML
-  const indexFallback = path.join(DIST_DIR, 'index.html');
-  if (fs.existsSync(indexFallback)) {
-    return indexFallback;
-  }
-  if (fs.existsSync(OFFLINE_HTML)) {
-    return OFFLINE_HTML;
-  }
-  return null;
-}
-
-function registerAppProtocol() {
-  protocol.handle(APP_SCHEME, (request) => {
-    const filePath = resolveDistFile(request.url);
-    if (!filePath) {
-      return new Response('Not Found', {
-        status: 404,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      });
-    }
-
+  const resolveDistFile = (requestUrl) => {
+    let reqPath = '/';
     try {
-      const ext = path.extname(filePath).toLowerCase();
-      const mime = MIME_TYPES[ext] || 'application/octet-stream';
-      const data = fs.readFileSync(filePath);
-      return new Response(data, {
-        status: 200,
-        headers: {
-          'Content-Type': mime,
-          'X-Content-Type-Options': 'nosniff',
-        },
-      });
+      const parsed = new URL(requestUrl);
+      reqPath = decodeURIComponent(parsed.pathname || '/');
     } catch {
-      return new Response('Internal Error', {
-        status: 500,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      });
+      reqPath = '/';
     }
-  });
-}
 
-function createMainWindow() {
-  Menu.setApplicationMenu(null);
+    const trimmed = reqPath.replace(/^\/+/, '');
+    const candidateRel = trimmed.length === 0 ? 'index.html' : trimmed;
+    const resolved = path.resolve(DIST_DIR, candidateRel);
 
-  const windowOptions = {
-    width: 1280,
-    height: 760,
-    minWidth: 640,
-    minHeight: 400,
-    title: 'Maldição Estudantil',
-    backgroundColor: '#070709',
-    autoHideMenuBar: true,
-    show: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      devTools: !app.isPackaged,
-    },
+    // Strict path-traversal guard: file must reside inside DIST_DIR
+    if (resolved !== DIST_DIR && !resolved.startsWith(DIST_DIR + path.sep)) {
+      return null;
+    }
+
+    if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+      return resolved;
+    }
+
+    // SPA navigation fallback to dist/index.html or bundled standalone offline HTML
+    const indexFallback = path.join(DIST_DIR, 'index.html');
+    if (fs.existsSync(indexFallback)) {
+      return indexFallback;
+    }
+    if (fs.existsSync(OFFLINE_HTML)) {
+      return OFFLINE_HTML;
+    }
+    return null;
   };
 
-  if (fs.existsSync(ICON_PATH)) {
-    windowOptions.icon = ICON_PATH;
-  }
+  const registerAppProtocol = () => {
+    protocol.handle(APP_SCHEME, (request) => {
+      const filePath = resolveDistFile(request.url);
+      if (!filePath) {
+        return new Response('Not Found', {
+          status: 404,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
 
-  mainWindow = new BrowserWindow(windowOptions);
+      try {
+        const ext = path.extname(filePath).toLowerCase();
+        const mime = MIME_TYPES[ext] || 'application/octet-stream';
+        const data = fs.readFileSync(filePath);
+        return new Response(data, {
+          status: 200,
+          headers: {
+            'Content-Type': mime,
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      } catch {
+        return new Response('Internal Error', {
+          status: 500,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
+    });
+  };
 
-  mainWindow.once('ready-to-show', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
+  const createMainWindow = () => {
+    Menu.setApplicationMenu(null);
+
+    const windowOptions = {
+      width: 1280,
+      height: 760,
+      minWidth: 640,
+      minHeight: 400,
+      title: 'Maldição Estudantil',
+      backgroundColor: '#070709',
+      autoHideMenuBar: true,
+      show: false,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        devTools: !app.isPackaged,
+      },
+    };
+
+    if (fs.existsSync(ICON_PATH)) {
+      windowOptions.icon = ICON_PATH;
     }
-  });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) {
-      void shell.openExternal(url);
-    }
-    return { action: 'deny' };
-  });
+    mainWindow = new BrowserWindow(windowOptions);
 
-  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    if (!targetUrl.startsWith(APP_ORIGIN)) {
-      event.preventDefault();
-    }
-  });
+    mainWindow.once('ready-to-show', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+      }
+    });
 
-  mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown') return;
-    const isF11 = input.key === 'F11';
-    const isAltEnter = input.alt && input.key === 'Enter';
-    if ((isF11 || isAltEnter) && mainWindow && !mainWindow.isDestroyed()) {
-      event.preventDefault();
-      mainWindow.setFullScreen(!mainWindow.isFullScreen());
-    }
-  });
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) {
+        void shell.openExternal(url);
+      }
+      return { action: 'deny' };
+    });
 
-  mainWindow.on('closed', () => {
-    mainWindow = null;
-  });
+    mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+      if (!targetUrl.startsWith(APP_ORIGIN)) {
+        event.preventDefault();
+      }
+    });
 
-  void mainWindow.loadURL(`${APP_ORIGIN}/`);
-}
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      const isF11 = input.key === 'F11';
+      const isAltEnter = input.alt && input.key === 'Enter';
+      if ((isF11 || isAltEnter) && mainWindow && !mainWindow.isDestroyed()) {
+        event.preventDefault();
+        mainWindow.setFullScreen(!mainWindow.isFullScreen());
+      }
+    });
 
-ipcMain.handle('app:quit', () => {
-  app.quit();
-});
+    mainWindow.on('closed', () => {
+      mainWindow = null;
+    });
 
-ipcMain.handle('app:toggle-fullscreen', () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return false;
-  const next = !mainWindow.isFullScreen();
-  mainWindow.setFullScreen(next);
-  return next;
-});
+    void mainWindow.loadURL(`${APP_ORIGIN}/`);
+  };
 
-ipcMain.handle('app:is-fullscreen', () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return false;
-  return mainWindow.isFullScreen();
-});
-
-app.on('second-instance', () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.focus();
-});
-
-app.whenReady().then(() => {
-  registerAppProtocol();
-  createMainWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
-    }
-  });
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  ipcMain.handle('app:quit', () => {
     app.quit();
-  }
-});
+  });
+
+  ipcMain.handle('app:toggle-fullscreen', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const next = !mainWindow.isFullScreen();
+    mainWindow.setFullScreen(next);
+    return next;
+  });
+
+  ipcMain.handle('app:is-fullscreen', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    return mainWindow.isFullScreen();
+  });
+
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+
+  app.whenReady().then(() => {
+    registerAppProtocol();
+    createMainWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow();
+      }
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+}

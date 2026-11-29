@@ -10,12 +10,12 @@ def hasReleaseKeystore = keystorePath != null && !keystorePath.isEmpty() && file
 
 android {
     namespace 'com.maldicao.estudantil'
-    compileSdk 35
+    compileSdk 34
 
     defaultConfig {
         applicationId 'com.maldicao.estudantil'
         minSdk 24
-        targetSdk 35
+        targetSdk 34
         versionCode 1
         versionName '1.0.0'
     }
@@ -50,13 +50,13 @@ android {
     }
 
     androidResources {
-        noCompress 'png', 'jpg', 'jpeg', 'webp', 'mp3', 'ogg', 'wav', 'woff2'
+        noCompress += ['png', 'jpg', 'jpeg', 'webp', 'mp3', 'ogg', 'wav', 'woff2']
     }
 }
 
 dependencies {
-    implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.activity:activity:1.9.0'
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.webkit:webkit:1.11.0'
 }
