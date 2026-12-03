@@ -15,14 +15,17 @@ import {
   RotateCcw,
   Save,
   Shield,
+  Skull,
   Smartphone,
   Sparkles,
+  Sun,
   Trash2,
   Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
+import { voiceEngine } from './audio/voiceEngine';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
@@ -46,6 +49,7 @@ import { MinigamesHub } from './components/minigames/MinigamesHub';
 import { SlenderLibraryGame } from './components/minigames/SlenderLibraryGame';
 import { SpookyTetrisGame } from './components/minigames/SpookyTetrisGame';
 import { evaluateAchievements, getAchievementStats } from './game/achievements';
+import { ROOMS, TILE_SIZE } from './game/worldData';
 import { ACHIEVEMENT_TRANSLATIONS } from './i18n/achievementTranslations';
 import { DLC_CHAPTERS, DLC_TRANSLATIONS } from './i18n/dlcTranslations';
 import { EXTRA_CHAPTERS, EXTRA_TRANSLATIONS } from './i18n/extraTranslations';
@@ -58,6 +62,7 @@ import {
   DlcChapterId,
   EndingId,
   ExtraChapterId,
+  FinalGameEndingSummary,
   GameSaveSlot,
   GameSettings,
   Gender,
@@ -65,10 +70,12 @@ import {
   ManualSaveSlotId,
   MinigameId,
   PlayerProfile,
+  RedCurseEndingSummary,
   SavedProgress,
   SavedRunsMap,
   SaveSlotKey,
   ScreenState,
+  WhiteDayEndingSummary,
 } from './types/game';
 import {
   detectDeviceMetrics,
@@ -101,6 +108,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   dualScreenMode: 'single',
   muted: false,
   volume: 0.75,
+  voiceEnabled: true,
 };
 
 const DEFAULT_PROGRESS: SavedProgress = {
@@ -110,6 +118,7 @@ const DEFAULT_PROGRESS: SavedProgress = {
   unlockedAchievements: [],
   discoveredSecrets: [],
   storyMilestones: [],
+  smartphoneUnlocked: false,
   certificateEarnedAt: null,
   certificatePlayerName: null,
   completedDlcs: [],
@@ -119,22 +128,61 @@ const DEFAULT_PROGRESS: SavedProgress = {
   lucyAmuletObtained: false,
 };
 
+const VALID_LANGUAGES = new Set<Language>(['pt-PT', 'pt-BR', 'es', 'fr', 'en', 'it', 'zh-CN']);
+const VALID_DLC_IDS = new Set<DlcChapterId>([
+  'dlc_lake_street',
+  'dlc_red_curse',
+  'dlc_final_game',
+  'dlc_white_labyrinth',
+]);
+const VALID_EXTRA_IDS = new Set<ExtraChapterId>([
+  'extra_yumo_request',
+  'extra_missing_1985',
+  'extra_year_1984',
+  'extra_the_move',
+]);
+
 function loadSettings(): GameSettings {
   const detected = detectDeviceMetrics();
   try {
     const raw = safeGetStorageItem(STORAGE_SETTINGS_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<GameSettings>;
-      const auto = parsed.controlModeAuto !== false;
-      return {
-        ...DEFAULT_SETTINGS,
-        ...parsed,
-        dualScreenMode: 'single',
-        controlModeAuto: auto,
-        controlMode: auto
-          ? detected.recommendedControlMode
-          : parsed.controlMode ?? detected.recommendedControlMode,
-      };
+      const parsed = JSON.parse(raw) as Partial<GameSettings> | null;
+      if (parsed && typeof parsed === 'object') {
+        const auto = parsed.controlModeAuto !== false;
+        const safeLang: Language =
+          typeof parsed.language === 'string' && VALID_LANGUAGES.has(parsed.language as Language)
+            ? (parsed.language as Language)
+            : DEFAULT_SETTINGS.language;
+        const safeDiff: Difficulty =
+          parsed.difficulty === 'easy' ||
+          parsed.difficulty === 'medium' ||
+          parsed.difficulty === 'hard' ||
+          parsed.difficulty === 'nightmare'
+            ? parsed.difficulty
+            : DEFAULT_SETTINGS.difficulty;
+        const safeControlMode: ControlMode =
+          parsed.controlMode === 'keyboard' ||
+          parsed.controlMode === 'touch' ||
+          parsed.controlMode === 'gamepad'
+            ? parsed.controlMode
+            : detected.recommendedControlMode;
+        const safeVolume =
+          typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)
+            ? Math.max(0, Math.min(1, parsed.volume))
+            : DEFAULT_SETTINGS.volume;
+        return {
+          ...DEFAULT_SETTINGS,
+          language: safeLang,
+          difficulty: safeDiff,
+          muted: Boolean(parsed.muted),
+          volume: safeVolume,
+          voiceEnabled: parsed.voiceEnabled !== false,
+          dualScreenMode: 'single',
+          controlModeAuto: auto,
+          controlMode: auto ? detected.recommendedControlMode : safeControlMode,
+        };
+      }
     }
   } catch {}
   return {
@@ -149,10 +197,43 @@ function loadProgress(): SavedProgress {
   try {
     const raw = safeGetStorageItem(STORAGE_PROGRESS_KEY);
     if (raw) {
-      const parsed = { ...DEFAULT_PROGRESS, ...JSON.parse(raw) };
-      const evaluated = evaluateAchievements(parsed);
+      const rawParsed = JSON.parse(raw);
+      if (!rawParsed || typeof rawParsed !== 'object') {
+        return DEFAULT_PROGRESS;
+      }
+      const p = rawParsed as Partial<SavedProgress>;
+      const safeProgress: SavedProgress = {
+        unlockedEndings: Array.isArray(p.unlockedEndings) ? p.unlockedEndings : [],
+        bestTimeSeconds:
+          typeof p.bestTimeSeconds === 'number' && Number.isFinite(p.bestTimeSeconds)
+            ? p.bestTimeSeconds
+            : null,
+        gamesPlayed:
+          typeof p.gamesPlayed === 'number' && Number.isFinite(p.gamesPlayed) ? p.gamesPlayed : 0,
+        unlockedAchievements: Array.isArray(p.unlockedAchievements) ? p.unlockedAchievements : [],
+        discoveredSecrets: Array.isArray(p.discoveredSecrets) ? p.discoveredSecrets : [],
+        storyMilestones: Array.isArray(p.storyMilestones) ? p.storyMilestones : [],
+        smartphoneUnlocked: Boolean(p.smartphoneUnlocked),
+        certificateEarnedAt: typeof p.certificateEarnedAt === 'string' ? p.certificateEarnedAt : null,
+        certificatePlayerName:
+          typeof p.certificatePlayerName === 'string' ? p.certificatePlayerName : null,
+        completedDlcs: Array.isArray(p.completedDlcs) ? p.completedDlcs : [],
+        dlcBestTimes:
+          p.dlcBestTimes && typeof p.dlcBestTimes === 'object' && !Array.isArray(p.dlcBestTimes)
+            ? p.dlcBestTimes
+            : {},
+        completedExtras: Array.isArray(p.completedExtras) ? p.completedExtras : [],
+        extraBestTimes:
+          p.extraBestTimes &&
+          typeof p.extraBestTimes === 'object' &&
+          !Array.isArray(p.extraBestTimes)
+            ? p.extraBestTimes
+            : {},
+        lucyAmuletObtained: Boolean(p.lucyAmuletObtained),
+      };
+      const evaluated = evaluateAchievements(safeProgress);
       return {
-        ...parsed,
+        ...safeProgress,
         unlockedAchievements: evaluated.unlocked,
       };
     }
@@ -163,7 +244,8 @@ function loadProgress(): SavedProgress {
 function normalizeSaveEntry(rawEntry: unknown, fallbackKey: SaveSlotKey): GameSaveSlot | null {
   if (!rawEntry || typeof rawEntry !== 'object') return null;
   const entry = rawEntry as Partial<GameSaveSlot>;
-  if (typeof entry.roomId !== 'string' || !entry.roomId) return null;
+  if (typeof entry.roomId !== 'string' || !ROOMS[entry.roomId]) return null;
+  const room = ROOMS[entry.roomId];
   const safeProfile: PlayerProfile =
     entry.profile && typeof entry.profile.name === 'string'
       ? {
@@ -178,26 +260,119 @@ function normalizeSaveEntry(rawEntry: unknown, fallbackKey: SaveSlotKey): GameSa
     entry.difficulty === 'nightmare'
       ? entry.difficulty
       : 'medium';
+  const safeDlc: DlcChapterId | null =
+    typeof entry.dlcChapter === 'string' && VALID_DLC_IDS.has(entry.dlcChapter as DlcChapterId)
+      ? (entry.dlcChapter as DlcChapterId)
+      : null;
+  const safeExtra: ExtraChapterId | null =
+    typeof entry.extraChapter === 'string' &&
+    VALID_EXTRA_IDS.has(entry.extraChapter as ExtraChapterId)
+      ? (entry.extraChapter as ExtraChapterId)
+      : null;
+  const safeStalkerRoom =
+    typeof entry.stalkerRoom === 'string' && ROOMS[entry.stalkerRoom]
+      ? entry.stalkerRoom
+      : entry.roomId;
+  const fallbackX = room.spawnX * TILE_SIZE + TILE_SIZE / 2;
+  const fallbackY = room.spawnY * TILE_SIZE + TILE_SIZE / 2;
+  const safeHp =
+    typeof entry.hp === 'number' && Number.isFinite(entry.hp)
+      ? Math.max(1, Math.min(100, entry.hp))
+      : 100;
+  const safeSanity =
+    typeof entry.sanity === 'number' && Number.isFinite(entry.sanity)
+      ? Math.max(0, Math.min(100, entry.sanity))
+      : 100;
 
   return {
     ...(entry as GameSaveSlot),
     version: 1,
     slotKey: entry.slotKey ?? fallbackKey,
-    dlcChapter: entry.dlcChapter ?? null,
-    extraChapter: entry.extraChapter ?? null,
+    dlcChapter: safeDlc,
+    extraChapter: safeExtra,
     savedAt: typeof entry.savedAt === 'string' && entry.savedAt ? entry.savedAt : new Date().toISOString(),
     difficulty: validDiff,
     profile: safeProfile,
-    elapsedSeconds: typeof entry.elapsedSeconds === 'number' && Number.isFinite(entry.elapsedSeconds) ? entry.elapsedSeconds : 0,
-    hp: typeof entry.hp === 'number' ? entry.hp : 100,
-    sanity: typeof entry.sanity === 'number' ? entry.sanity : 100,
-    inventory: Array.isArray(entry.inventory) ? entry.inventory : [],
+    playerX:
+      typeof entry.playerX === 'number' && Number.isFinite(entry.playerX)
+        ? entry.playerX
+        : fallbackX,
+    playerY:
+      typeof entry.playerY === 'number' && Number.isFinite(entry.playerY)
+        ? entry.playerY
+        : fallbackY,
+    playerAngle:
+      typeof entry.playerAngle === 'number' && Number.isFinite(entry.playerAngle)
+        ? entry.playerAngle
+        : -Math.PI / 2,
+    stalkerRoom: safeStalkerRoom,
+    stalkerX:
+      typeof entry.stalkerX === 'number' && Number.isFinite(entry.stalkerX)
+        ? entry.stalkerX
+        : ROOMS[safeStalkerRoom].spawnX * TILE_SIZE + TILE_SIZE / 2,
+    stalkerY:
+      typeof entry.stalkerY === 'number' && Number.isFinite(entry.stalkerY)
+        ? entry.stalkerY
+        : ROOMS[safeStalkerRoom].spawnY * TILE_SIZE + TILE_SIZE / 2,
+    stalkerMode:
+      entry.stalkerMode === 'patrol' ||
+      entry.stalkerMode === 'chase' ||
+      entry.stalkerMode === 'investigate' ||
+      entry.stalkerMode === 'search_locker'
+        ? entry.stalkerMode
+        : 'patrol',
+    stalkerPatrolTimer:
+      typeof entry.stalkerPatrolTimer === 'number' && Number.isFinite(entry.stalkerPatrolTimer)
+        ? entry.stalkerPatrolTimer
+        : 10,
+    stalkerLastKnownRoom:
+      typeof entry.stalkerLastKnownRoom === 'string' && ROOMS[entry.stalkerLastKnownRoom]
+        ? entry.stalkerLastKnownRoom
+        : null,
+    stalkerLastKnownX:
+      typeof entry.stalkerLastKnownX === 'number' && Number.isFinite(entry.stalkerLastKnownX)
+        ? entry.stalkerLastKnownX
+        : fallbackX,
+    stalkerLastKnownY:
+      typeof entry.stalkerLastKnownY === 'number' && Number.isFinite(entry.stalkerLastKnownY)
+        ? entry.stalkerLastKnownY
+        : fallbackY,
+    stalkerSuspicion:
+      typeof entry.stalkerSuspicion === 'number' && Number.isFinite(entry.stalkerSuspicion)
+        ? entry.stalkerSuspicion
+        : 0,
+    elapsedSeconds:
+      typeof entry.elapsedSeconds === 'number' && Number.isFinite(entry.elapsedSeconds)
+        ? Math.max(0, entry.elapsedSeconds)
+        : 0,
+    hp: safeHp,
+    sanity: safeSanity,
+    inventory: Array.isArray(entry.inventory)
+      ? entry.inventory.filter(
+          (i) =>
+            Boolean(i) &&
+            typeof i === 'object' &&
+            typeof i.id === 'string' &&
+            typeof i.quantity === 'number' &&
+            Number.isFinite(i.quantity)
+        )
+      : [],
     collectedIds: Array.isArray(entry.collectedIds) ? entry.collectedIds : [],
     triggeredJumpscares: Array.isArray(entry.triggeredJumpscares) ? entry.triggeredJumpscares : [],
     unlockedFlags: Array.isArray(entry.unlockedFlags) ? entry.unlockedFlags : [],
     secretsFound: Array.isArray(entry.secretsFound) ? entry.secretsFound : [],
     activeCheats: Array.isArray(entry.activeCheats) ? entry.activeCheats : [],
     nightmareTraps: Array.isArray(entry.nightmareTraps) ? entry.nightmareTraps : [],
+    libraryExitCount:
+      typeof entry.libraryExitCount === 'number' && Number.isFinite(entry.libraryExitCount)
+        ? entry.libraryExitCount
+        : 0,
+    rcDeathCount:
+      typeof entry.rcDeathCount === 'number' && Number.isFinite(entry.rcDeathCount)
+        ? entry.rcDeathCount
+        : 0,
+    rcDiaryEntries: Array.isArray(entry.rcDiaryEntries) ? entry.rcDiaryEntries : [],
+    rcPlacedParts: Array.isArray(entry.rcPlacedParts) ? entry.rcPlacedParts : [],
   };
 }
 
@@ -220,6 +395,9 @@ function loadSaves(): SavedRunsMap {
           'slot_3',
           'main',
           'dlc_lake_street',
+          'dlc_red_curse',
+          'dlc_final_game',
+          'dlc_white_labyrinth',
           'extra_yumo_request',
           'extra_missing_1985',
           'extra_year_1984',
@@ -236,6 +414,9 @@ function loadSaves(): SavedRunsMap {
           const legacyList = [
             cleaned.main,
             cleaned.dlc_lake_street,
+            cleaned.dlc_red_curse,
+            cleaned.dlc_final_game,
+            cleaned.dlc_white_labyrinth,
             cleaned.extra_yumo_request,
             cleaned.extra_missing_1985,
             cleaned.extra_year_1984,
@@ -277,7 +458,14 @@ function MainGameApp() {
   const [activeMinigame, setActiveMinigame] = useState<MinigameId>('kart3d');
   const [activeDlc, setActiveDlc] = useState<DlcChapterId | null>(null);
   const [activeDlcDifficulty, setActiveDlcDifficulty] = useState<Difficulty>('medium');
-  const [activeDlcEnding, setActiveDlcEnding] = useState<{ id: DlcChapterId; time: number } | null>(null);
+  const [activeDlcEnding, setActiveDlcEnding] = useState<{
+    id: DlcChapterId;
+    time: number;
+    rcSummary?: RedCurseEndingSummary;
+    fgSummary?: FinalGameEndingSummary;
+    wlSummary?: WhiteDayEndingSummary;
+  } | null>(null);
+  const [rcEndingDiaryRead, setRcEndingDiaryRead] = useState(false);
   const [recentDlcVictory, setRecentDlcVictory] = useState<{ id: DlcChapterId; time: number } | null>(null);
   const [activeExtra, setActiveExtra] = useState<ExtraChapterId | null>(null);
   const [activeExtraDifficulty, setActiveExtraDifficulty] = useState<Difficulty>('medium');
@@ -353,6 +541,12 @@ function MainGameApp() {
   // Sync audio & persist settings (works across browsers, PWAs, and file:// APK WebViews)
   useEffect(() => {
     soundEngine.setSettings(settings.muted, settings.volume);
+    voiceEngine.setSettings({
+      muted: settings.muted,
+      volume: settings.volume,
+      voiceEnabled: settings.voiceEnabled,
+      language: settings.language,
+    });
     safeSetStorageItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
   }, [settings]);
 
@@ -431,6 +625,7 @@ function MainGameApp() {
       setScreen('MINIGAMES_MENU');
     } else if (screen === 'ENDING' && activeDlcEnding) {
       setActiveDlcEnding(null);
+      setRcEndingDiaryRead(false);
       setScreen('DLC_MENU');
     } else if (screen === 'ENDING' && activeExtraEnding) {
       setActiveExtraEnding(null);
@@ -444,6 +639,7 @@ function MainGameApp() {
       screen === 'GAME_OVER'
     ) {
       setActiveDlcEnding(null);
+      setRcEndingDiaryRead(false);
       setRecentDlcVictory(null);
       setActiveExtraEnding(null);
       setRecentExtraVictory(null);
@@ -514,6 +710,117 @@ function MainGameApp() {
     onStart: handleResumeFromPause,
   });
 
+  // Voice dubbing for Ending and Game Over screens across Main Game, DLCs, and Extra Stories
+  useEffect(() => {
+    if (settings.voiceEnabled === false || settings.muted) return;
+
+    if (screen === 'ENDING' && activeEnding) {
+      const endData = t.endings[activeEnding.id];
+      const emotion =
+        activeEnding.id === 'bad' || activeEnding.id === 'sacrifice'
+          ? 'hurt'
+          : activeEnding.id === 'secret'
+            ? 'determined'
+            : 'relieved';
+      voiceEngine.speak(
+        `${endData.title}. ${endData.subtitle}. ${endData.epilogue}`,
+        'narrator',
+        emotion,
+        profile.gender
+      );
+      return () => voiceEngine.stop();
+    }
+
+    if (screen === 'ENDING' && activeDlcEnding) {
+      const dlcCopy = dt.chapters[activeDlcEnding.id];
+      const epilogueText = dlcCopy.victoryEpilogue.replace('{name}', profile.name);
+      if (activeDlcEnding.id === 'dlc_red_curse') {
+        const rcEnd = dt.redCurseEnding;
+        if (!rcEndingDiaryRead) {
+          voiceEngine.speak(
+            `${rcEnd.amnesiaTitle}. ${rcEnd.amnesiaText}`,
+            'player',
+            'scared',
+            profile.gender
+          );
+        } else {
+          voiceEngine.speak(
+            `${rcEnd.rememberedTitle}. ${rcEnd.rememberedText} ${epilogueText}`,
+            'narrator',
+            'relieved',
+            profile.gender
+          );
+        }
+      } else if (activeDlcEnding.id === 'dlc_final_game') {
+        const fgEnd = dt.finalGameEnding;
+        const fgSummary = activeDlcEnding.fgSummary;
+        const fgArrested = fgSummary?.mode === 'stayed_fought_arrested';
+        const title = fgArrested ? fgEnd.arrestedTitle : fgEnd.escapedTitle;
+        const body = (fgArrested ? fgEnd.arrestedText : fgEnd.escapedText).replace(
+          '{saved}',
+          String(fgSummary?.savedCount ?? 11)
+        );
+        voiceEngine.speak(
+          `${title}. ${body} ${epilogueText}`,
+          'narrator',
+          fgArrested ? 'determined' : 'scared',
+          profile.gender
+        );
+      } else if (activeDlcEnding.id === 'dlc_white_labyrinth') {
+        const wlEnd = dt.whiteLabyrinthEnding;
+        const wlDawn = (activeDlcEnding.wlSummary?.mode ?? 'dawn_together') === 'dawn_together';
+        voiceEngine.speak(
+          `${wlDawn ? wlEnd.dawnTitle : wlEnd.sealedTitle}. ${wlDawn ? wlEnd.dawnText : wlEnd.sealedText} ${epilogueText}`,
+          'narrator',
+          'relieved',
+          profile.gender
+        );
+      } else {
+        voiceEngine.speak(
+          `${dlcCopy.victoryTitle}. ${epilogueText} ${dt.narratorContinuation}`,
+          'narrator',
+          'relieved',
+          profile.gender
+        );
+      }
+      return () => voiceEngine.stop();
+    }
+
+    if (screen === 'ENDING' && activeExtraEnding) {
+      const extraCopy = et.chapters[activeExtraEnding.id];
+      voiceEngine.speak(
+        `${extraCopy.victoryTitle}. ${extraCopy.victoryEpilogue} ${extraCopy.homeReflection}`,
+        'narrator',
+        'relieved',
+        profile.gender
+      );
+      return () => voiceEngine.stop();
+    }
+
+    if (screen === 'GAME_OVER') {
+      voiceEngine.speak(
+        `${t.gameOverTitle}. ${t.gameOverDesc}`,
+        'narrator',
+        'menacing',
+        profile.gender
+      );
+      return () => voiceEngine.stop();
+    }
+  }, [
+    activeDlcEnding,
+    activeEnding,
+    activeExtraEnding,
+    dt,
+    et,
+    profile.gender,
+    profile.name,
+    rcEndingDiaryRead,
+    screen,
+    settings.muted,
+    settings.voiceEnabled,
+    t,
+  ]);
+
   // Enter/Space on Title Screen triggers START
   useEffect(() => {
     if (screen !== 'TITLE' || downloadModalOpen) return;
@@ -541,6 +848,9 @@ function MainGameApp() {
       'slot_3',
       'main',
       'dlc_lake_street',
+      'dlc_red_curse',
+      'dlc_final_game',
+      'dlc_white_labyrinth',
       'extra_yumo_request',
       'extra_missing_1985',
       'extra_year_1984',
@@ -569,7 +879,14 @@ function MainGameApp() {
       const all = getAllCandidateSaves(slots);
       return all.find((s) => {
         if (target === 'main') return !s.dlcChapter && !s.extraChapter;
-        if (target === 'dlc_lake_street') return s.dlcChapter === target;
+        if (
+          target === 'dlc_lake_street' ||
+          target === 'dlc_red_curse' ||
+          target === 'dlc_final_game' ||
+          target === 'dlc_white_labyrinth'
+        ) {
+          return s.dlcChapter === target;
+        }
         return s.extraChapter === target;
       });
     },
@@ -595,6 +912,7 @@ function MainGameApp() {
     setActiveExtra(extraId);
     setActiveEnding(null);
     setActiveDlcEnding(null);
+    setRcEndingDiaryRead(false);
     setRecentDlcVictory(null);
     setActiveExtraEnding(null);
     setRecentExtraVictory(null);
@@ -613,6 +931,7 @@ function MainGameApp() {
     setActiveExtra(null);
     setActiveEnding(null);
     setActiveDlcEnding(null);
+    setRcEndingDiaryRead(false);
     setRecentDlcVictory(null);
     setActiveExtraEnding(null);
     setRecentExtraVictory(null);
@@ -658,6 +977,7 @@ function MainGameApp() {
     setActiveExtra(null);
     setActiveEnding(null);
     setActiveDlcEnding(null);
+    setRcEndingDiaryRead(false);
     setRecentDlcVictory(null);
     setActiveExtraEnding(null);
     setRecentExtraVictory(null);
@@ -785,12 +1105,19 @@ function MainGameApp() {
   };
 
   const handleDlcComplete = useCallback(
-    (dlcId: DlcChapterId, elapsedSeconds: number) => {
+    (
+      dlcId: DlcChapterId,
+      elapsedSeconds: number,
+      rcSummary?: RedCurseEndingSummary,
+      fgSummary?: FinalGameEndingSummary,
+      wlSummary?: WhiteDayEndingSummary
+    ) => {
       const clearedDiff = activeDlcDifficulty;
       setInventoryOpen(false);
       setActiveDlc(null);
       setActiveEnding(null);
       setActiveLoadSave(null);
+      setRcEndingDiaryRead(false);
       setSaveSlots((prev) => {
         if (!prev[dlcId]) return prev;
         const next = { ...prev };
@@ -815,6 +1142,53 @@ function MainGameApp() {
           }
           if (clearedDiff === 'nightmare') {
             extraMilestones.push('dlc_ls_cleared_nightmare');
+          }
+        }
+        if (dlcId === 'dlc_red_curse') {
+          const deaths = rcSummary?.deaths ?? 0;
+          if (clearedDiff === 'hard' || clearedDiff === 'nightmare') {
+            extraMilestones.push('dlc_rc_cleared_hard');
+          }
+          if (clearedDiff === 'nightmare') {
+            extraMilestones.push('dlc_rc_cleared_nightmare');
+          }
+          if (deaths > 0) {
+            extraMilestones.push('dlc_rc_cleared_with_diary');
+          } else {
+            extraMilestones.push('dlc_rc_cleared_no_death');
+          }
+        }
+        if (dlcId === 'dlc_final_game') {
+          if (fgSummary?.mode === 'stayed_fought_arrested') {
+            extraMilestones.push('dlc_fg_ending_arrested');
+          } else {
+            extraMilestones.push('dlc_fg_ending_escaped');
+          }
+          if ((fgSummary?.savedCount ?? 11) >= 11) {
+            extraMilestones.push('dlc_fg_all_11_saved');
+          }
+          if ((fgSummary?.secretsFound ?? 0) >= 3) {
+            extraMilestones.push('dlc_fg_all_3_secrets');
+          }
+          if (clearedDiff === 'nightmare') {
+            extraMilestones.push('dlc_fg_cleared_nightmare');
+          }
+        }
+        if (dlcId === 'dlc_white_labyrinth') {
+          if ((wlSummary?.diaryPagesCount ?? 0) >= 4) {
+            extraMilestones.push('dlc_wl_all_4_pages');
+          }
+          if ((wlSummary?.secretsFound ?? 0) >= 3) {
+            extraMilestones.push('dlc_wl_all_3_secrets');
+          }
+          if (wlSummary?.giftDelivered) {
+            extraMilestones.push('dlc_wl_gift_delivered');
+          }
+          if (clearedDiff === 'hard' || clearedDiff === 'nightmare') {
+            extraMilestones.push('dlc_wl_cleared_hard');
+          }
+          if (clearedDiff === 'nightmare') {
+            extraMilestones.push('dlc_wl_cleared_nightmare');
           }
         }
         const nextMilestones = Array.from(
@@ -856,7 +1230,7 @@ function MainGameApp() {
       } else {
         soundEngine.playCertificateFanfare();
       }
-      setActiveDlcEnding({ id: dlcId, time: elapsedSeconds });
+      setActiveDlcEnding({ id: dlcId, time: elapsedSeconds, rcSummary, fgSummary, wlSummary });
       setRecentDlcVictory({ id: dlcId, time: elapsedSeconds });
       setScreen('ENDING');
     },
@@ -901,7 +1275,7 @@ function MainGameApp() {
   };
 
   const handleRecordRunProgress = useCallback(
-    (update: { secrets?: string[]; storyMilestones?: string[] }) => {
+    (update: { secrets?: string[]; storyMilestones?: string[]; smartphoneUnlocked?: boolean }) => {
       let notifyId: AchievementId | null = null;
       let notify100 = false;
 
@@ -916,6 +1290,7 @@ function MainGameApp() {
           ...prev,
           discoveredSecrets: nextSecrets,
           storyMilestones: nextMilestones,
+          smartphoneUnlocked: prev.smartphoneUnlocked || Boolean(update.smartphoneUnlocked),
         };
         const evalRes = evaluateAchievements(candidate);
         if (evalRes.newlyUnlocked.length > 0) {
@@ -1749,6 +2124,9 @@ function MainGameApp() {
   if (screen === 'DLC_MENU') {
     const dlcSaves: Partial<Record<DlcChapterId, GameSaveSlot>> = {
       dlc_lake_street: getChapterLatestSave(saveSlots, 'dlc_lake_street'),
+      dlc_red_curse: getChapterLatestSave(saveSlots, 'dlc_red_curse'),
+      dlc_final_game: getChapterLatestSave(saveSlots, 'dlc_final_game'),
+      dlc_white_labyrinth: getChapterLatestSave(saveSlots, 'dlc_white_labyrinth'),
     };
     const content = (
       <DlcMenuScreen
@@ -1992,27 +2370,74 @@ function MainGameApp() {
             >
               <div className="space-y-2 min-w-0">
                 <h2 className="text-sm font-semibold text-zinc-300">{t.audioLabel}</h2>
-                <div className="flex items-center gap-3 bg-[#100e13] border border-[#28222a] p-3.5 min-w-0">
-                  <button
-                    data-gp-item="true"
-                    onClick={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
-                    className="min-h-[38px] px-3 py-1.5 bg-[#1b1720] border border-[#342c36] text-xs text-zinc-200 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    {settings.muted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
-                    <span>{settings.muted ? t.muted : t.unmuted}</span>
-                  </button>
-                  <input
-                    data-gp-item="true"
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={settings.volume}
-                    onChange={(e) =>
-                      setSettings((s) => ({ ...s, volume: Number(e.target.value), muted: false }))
-                    }
-                    className="w-full min-w-0 flex-1 accent-red-700 cursor-pointer"
-                  />
+                <div className="space-y-2 bg-[#100e13] border border-[#28222a] p-3.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      data-gp-item="true"
+                      onClick={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
+                      className="min-h-[38px] px-3 py-1.5 bg-[#1b1720] border border-[#342c36] text-xs text-zinc-200 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {settings.muted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
+                      <span>{settings.muted ? t.muted : t.unmuted}</span>
+                    </button>
+                    <input
+                      data-gp-item="true"
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={settings.volume}
+                      onChange={(e) =>
+                        setSettings((s) => ({ ...s, volume: Number(e.target.value), muted: false }))
+                      }
+                      className="w-full min-w-0 flex-1 accent-red-700 cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#221c25]">
+                    <span className="text-xs text-zinc-300">{t.voiceLabel}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        data-gp-item="true"
+                        data-testid="voice-test-btn"
+                        disabled={settings.voiceEnabled === false || settings.muted}
+                        onClick={() => {
+                          soundEngine.playUiClick();
+                          voiceEngine.speak(
+                            t.voiceTestLine,
+                            'narrator',
+                            'menacing',
+                            profile.gender
+                          );
+                        }}
+                        className={`min-h-[34px] px-2.5 py-1 border text-xs flex items-center gap-1 transition-colors whitespace-nowrap ${
+                          settings.voiceEnabled !== false && !settings.muted
+                            ? 'bg-[#1a1524] hover:bg-[#251d34] border-purple-700/60 text-purple-200 cursor-pointer'
+                            : 'bg-[#141118] border-[#28222a] text-zinc-600 cursor-not-allowed'
+                        }`}
+                      >
+                        <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t.voiceTestBtn}</span>
+                      </button>
+                      <button
+                        data-gp-item="true"
+                        data-testid="voice-toggle-btn"
+                        onClick={() => {
+                          soundEngine.playUiClick();
+                          setSettings((s) => ({
+                            ...s,
+                            voiceEnabled: s.voiceEnabled === false,
+                          }));
+                        }}
+                        className={`min-h-[34px] px-3 py-1 border text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                          settings.voiceEnabled !== false
+                            ? 'bg-emerald-950/75 border-emerald-500/70 text-emerald-200'
+                            : 'bg-[#1b1720] border-[#342c36] text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {settings.voiceEnabled !== false ? t.voiceOn : t.voiceOff}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -2256,6 +2681,7 @@ function MainGameApp() {
           t={mt}
           gender={profile.gender}
           controlMode={settings.controlMode}
+          wonLevels={progress.minigameRecords?.kartLevelsWon ?? []}
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
           onBack={goBackToHub}
@@ -2459,14 +2885,475 @@ function MainGameApp() {
     );
   }
 
-  // 7A. DLC ENDING SCREEN (Restored school corridor with happy protagonist & friends + Amulet + Narrator)
+  // 7A. DLC ENDING SCREEN (DLC 1: Restored School | DLC 2: Re/Member Amnesia -> Read Red Diary | DLC 3: Saw / Jogo Final)
   if (screen === 'ENDING' && activeDlcEnding) {
     const dlcCopy = dt.chapters[activeDlcEnding.id];
     const isLakeStreet = activeDlcEnding.id === 'dlc_lake_street';
+    const isRedCurse = activeDlcEnding.id === 'dlc_red_curse';
+    const isFinalGame = activeDlcEnding.id === 'dlc_final_game';
+    const isWhiteLabyrinth = activeDlcEnding.id === 'dlc_white_labyrinth';
     const epilogueText = dlcCopy.victoryEpilogue.replace('{name}', profile.name);
     const corridorCaption = dt.restoredCorridorCaption.replace('{name}', profile.name);
+    const rcEnd = dt.redCurseEnding;
+    const rcSummary = activeDlcEnding.rcSummary ?? {
+      deaths: 0,
+      diaryEntries: [],
+      placedPartsCount: 6,
+    };
+    const fgEnd = dt.finalGameEnding;
+    const fgSummary: FinalGameEndingSummary = activeDlcEnding.fgSummary ?? {
+      mode: 'escaped_uncaught',
+      savedCount: 11,
+      secretsFound: 0,
+      killerNameRevealed: false,
+    };
+    const fgArrested = fgSummary.mode === 'stayed_fought_arrested';
+    const wlEnd = dt.whiteLabyrinthEnding;
+    const wlSummary: WhiteDayEndingSummary = activeDlcEnding.wlSummary ?? {
+      mode: 'dawn_together',
+      talismansCount: 4,
+      diaryPagesCount: 0,
+      secretsFound: 0,
+      giftDelivered: true,
+    };
+    const wlDawn = wlSummary.mode === 'dawn_together';
 
-    const dlcEndingBody = (
+    const dlcEndingBody = isRedCurse ? (
+      <div
+        ref={menuContainerRef}
+        className="w-full h-[100dvh] bg-[#060406] overflow-y-auto overflow-x-hidden"
+      >
+        <div className="min-h-full w-full flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:p-6">
+          <div
+            className={`${
+              layout === 'pc' ? 'max-w-2xl' : 'max-w-lg'
+            } w-full bg-[#0e080c] border ${
+              rcEndingDiaryRead ? 'border-red-500/65' : 'border-amber-400/55'
+            } p-5 sm:p-8 space-y-4 sm:space-y-5`}
+          >
+            {!rcEndingDiaryRead ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular text-amber-300 tracking-wider uppercase">
+                  <span className="flex items-center gap-1.5">
+                    <Sun className="w-4 h-4 text-amber-300 shrink-0" />
+                    {rcEnd.amnesiaBadge}
+                  </span>
+                  <span className="text-zinc-400">{formatTime(activeDlcEnding.time)}</span>
+                </div>
+
+                <div>
+                  <h1 className="font-display text-xl sm:text-3xl text-[#f5ecec] mb-2">
+                    {rcEnd.amnesiaTitle}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                    {rcEnd.amnesiaText}
+                  </p>
+                </div>
+
+                <div className="bg-[#160b0f] border border-red-800/60 p-4 flex items-start gap-3">
+                  <div className="w-10 h-10 bg-red-950 border border-red-600/70 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-5 h-5 text-red-300" />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <div className="text-xs sm:text-sm font-semibold text-red-200">
+                      {t.items.rc_diary.name}
+                    </div>
+                    <p className="text-[11px] sm:text-xs text-zinc-400 leading-relaxed">
+                      {t.items.rc_diary.desc}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
+                  {settings.voiceEnabled !== false && !settings.muted && (
+                    <button
+                      data-gp-item="true"
+                      onClick={() => {
+                        soundEngine.playUiClick();
+                        voiceEngine.speak(
+                          `${rcEnd.amnesiaTitle}. ${rcEnd.amnesiaText}`,
+                          'player',
+                          'scared',
+                          profile.gender
+                        );
+                      }}
+                      className="min-h-[46px] px-4 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Volume2 className="w-4 h-4 text-purple-300" />
+                      <span>{t.voiceReplay}</span>
+                    </button>
+                  )}
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playItemPickup();
+                      setRcEndingDiaryRead(true);
+                    }}
+                    className="min-h-[46px] w-full sm:w-auto px-6 py-3 bg-red-800 hover:bg-red-700 text-white text-sm font-semibold border border-red-400/75 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    <span>{rcEnd.readDiaryButton}</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular text-red-300 tracking-wider uppercase">
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    {dt.victoryBadge} · {formatTime(activeDlcEnding.time)}
+                  </span>
+                  <span className="text-amber-300">{dlcCopy.subtitle}</span>
+                </div>
+
+                <div>
+                  <h1 className="font-display text-xl sm:text-3xl text-red-200 mb-1.5">
+                    {rcEnd.rememberedTitle}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                    {rcEnd.rememberedText}
+                  </p>
+                  <p className="text-xs text-zinc-400 leading-relaxed mt-2 border-l-2 border-red-600/80 pl-3">
+                    {epilogueText}
+                  </p>
+                </div>
+
+                <div className="bg-[#120a0d] border border-red-900/60 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-red-950/80 pb-2">
+                    <span className="text-xs font-semibold text-red-200 flex items-center gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5 text-red-400" />
+                      {rcEnd.diarySummaryBadge.replace('{count}', String(rcSummary.deaths))}
+                    </span>
+                    <span className="text-[11px] font-mono-tabular text-emerald-300">
+                      {rcSummary.placedPartsCount}/6
+                    </span>
+                  </div>
+
+                  {rcSummary.diaryEntries.length === 0 ? (
+                    <p className="text-xs sm:text-sm text-amber-200/90 italic leading-relaxed py-2">
+                      {rcEnd.diaryEmptyZeroDeaths}
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      {rcSummary.diaryEntries.map((entry) => (
+                        <div
+                          key={`${entry.loop}-${entry.roomId}`}
+                          className="p-2.5 bg-[#0b0608] border border-red-950/80 space-y-1 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-mono-tabular font-semibold text-red-300 flex items-center gap-1">
+                              <Skull className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                              {rcEnd.loopLabel.replace('{loop}', String(entry.loop))}
+                            </span>
+                            <span className="text-[11px] font-mono-tabular text-zinc-400">
+                              {t.rooms[entry.roomId] ?? entry.roomId} · {rcEnd.partsAtDeathLabel}: {entry.placedCount}/6
+                            </span>
+                          </div>
+                          <div className="text-zinc-300">{entry.cause}</div>
+                          <div className="text-[11px] text-amber-200/85">
+                            {rcEnd.hintRemainingLabel}: {entry.hint}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[#2a1d22]">
+                  {settings.voiceEnabled !== false && !settings.muted && (
+                    <button
+                      data-gp-item="true"
+                      onClick={() => {
+                        soundEngine.playUiClick();
+                        voiceEngine.speak(
+                          `${rcEnd.rememberedTitle}. ${rcEnd.rememberedText} ${epilogueText}`,
+                          'narrator',
+                          'relieved',
+                          profile.gender
+                        );
+                      }}
+                      className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Volume2 className="w-4 h-4 text-purple-300" />
+                      <span>{t.voiceReplay}</span>
+                    </button>
+                  )}
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
+                      setAchievementsModalOpen(true);
+                    }}
+                    className="min-h-[44px] px-4 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-amber-200 text-xs sm:text-sm font-medium border border-amber-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Trophy className="w-4 h-4 text-amber-300" />
+                    <span>{at.pauseButton}</span>
+                  </button>
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      setActiveDlcEnding(null);
+                      setRcEndingDiaryRead(false);
+                      setScreen('MAIN_MENU');
+                    }}
+                    className="min-h-[44px] px-4 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-zinc-200 text-xs sm:text-sm font-medium border border-[#322931] cursor-pointer whitespace-nowrap"
+                  >
+                    {t.returnToMenu}
+                  </button>
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      setActiveDlcEnding(null);
+                      setRcEndingDiaryRead(false);
+                      setScreen('DLC_MENU');
+                    }}
+                    className="min-h-[44px] px-6 py-2.5 bg-red-800 hover:bg-red-700 text-white text-sm font-semibold border border-red-400/80 cursor-pointer whitespace-nowrap"
+                  >
+                    {dt.backToDlcMenu}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    ) : isFinalGame ? (
+      <div
+        ref={menuContainerRef}
+        className="w-full h-[100dvh] bg-[#050807] overflow-y-auto overflow-x-hidden"
+      >
+        <div className="min-h-full w-full flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:p-6">
+          <div
+            className={`${
+              layout === 'pc' ? 'max-w-2xl' : 'max-w-lg'
+            } w-full bg-[#0b100e] border ${
+              fgArrested ? 'border-emerald-500/65' : 'border-amber-500/55'
+            } p-5 sm:p-8 space-y-4 sm:space-y-5`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular tracking-wider uppercase">
+              <span className={`flex items-center gap-1.5 ${fgArrested ? 'text-emerald-300' : 'text-amber-300'}`}>
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                {fgArrested ? fgEnd.arrestedBadge : fgEnd.escapedBadge} · {formatTime(activeDlcEnding.time)}
+              </span>
+              <span className="text-zinc-400">{dlcCopy.subtitle}</span>
+            </div>
+
+            <div>
+              <h1 className={`font-display text-xl sm:text-3xl mb-1.5 ${fgArrested ? 'text-emerald-200' : 'text-amber-200'}`}>
+                {fgArrested ? fgEnd.arrestedTitle : fgEnd.escapedTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                {(fgArrested ? fgEnd.arrestedText : fgEnd.escapedText).replace('{saved}', String(fgSummary.savedCount))}
+              </p>
+              <p className="text-xs text-zinc-400 leading-relaxed mt-2 border-l-2 border-emerald-600/70 pl-3">
+                {epilogueText}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#090d0b] border border-[#1d2a24] p-3.5 text-xs">
+              <div className="bg-[#0f1613] border border-emerald-900/60 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-zinc-400">{fgEnd.savedCounterLabel}</div>
+                <div className="font-mono-tabular text-base font-bold text-emerald-300 mt-0.5">
+                  {fgSummary.savedCount}/11
+                </div>
+              </div>
+              <div className="bg-[#0f1613] border border-emerald-900/60 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-zinc-400">{fgEnd.secretsCounterLabel}</div>
+                <div className="font-mono-tabular text-base font-bold text-amber-300 mt-0.5">
+                  {fgSummary.secretsFound}/3
+                </div>
+              </div>
+              <div className={`bg-[#0f1613] border p-2.5 ${fgArrested ? 'border-emerald-700/70' : 'border-red-800/70'}`}>
+                <div className="text-[10px] uppercase tracking-wider text-zinc-400">S. Julião</div>
+                <div className={`text-xs font-semibold mt-0.5 ${fgArrested ? 'text-emerald-300' : 'text-red-300'}`}>
+                  {fgArrested ? fgEnd.killerStatusArrested : fgEnd.killerStatusEscaped}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[#1e2923]">
+              {settings.voiceEnabled !== false && !settings.muted && (
+                <button
+                  data-gp-item="true"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    const title = fgArrested ? fgEnd.arrestedTitle : fgEnd.escapedTitle;
+                    const body = (fgArrested ? fgEnd.arrestedText : fgEnd.escapedText).replace(
+                      '{saved}',
+                      String(fgSummary.savedCount)
+                    );
+                    voiceEngine.speak(
+                      `${title}. ${body} ${epilogueText}`,
+                      'narrator',
+                      fgArrested ? 'determined' : 'scared',
+                      profile.gender
+                    );
+                  }}
+                  className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Volume2 className="w-4 h-4 text-purple-300" />
+                  <span>{t.voiceReplay}</span>
+                </button>
+              )}
+              <button
+                data-gp-item="true"
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
+                  setAchievementsModalOpen(true);
+                }}
+                className="min-h-[44px] px-4 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-amber-200 text-xs sm:text-sm font-medium border border-amber-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Trophy className="w-4 h-4 text-amber-300" />
+                <span>{at.pauseButton}</span>
+              </button>
+              <button
+                data-gp-item="true"
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  setActiveDlcEnding(null);
+                  setScreen('MAIN_MENU');
+                }}
+                className="min-h-[44px] px-4 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-zinc-200 text-xs sm:text-sm font-medium border border-[#322931] cursor-pointer whitespace-nowrap"
+              >
+                {t.returnToMenu}
+              </button>
+              <button
+                data-gp-item="true"
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  setActiveDlcEnding(null);
+                  setScreen('DLC_MENU');
+                }}
+                className="min-h-[44px] px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold border border-emerald-400/80 cursor-pointer whitespace-nowrap"
+              >
+                {dt.backToDlcMenu}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    ) : isWhiteLabyrinth ? (
+      <div
+        ref={menuContainerRef}
+        className="w-full h-[100dvh] bg-[#04070d] overflow-y-auto overflow-x-hidden"
+      >
+        <div className="min-h-full w-full flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:p-6">
+          <div
+            className={`${
+              layout === 'pc' ? 'max-w-2xl' : 'max-w-lg'
+            } w-full bg-[#080f1c] border ${
+              wlDawn ? 'border-sky-400/70' : 'border-indigo-400/65'
+            } p-5 sm:p-8 space-y-4 sm:space-y-5`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular tracking-wider uppercase">
+              <span className={`flex items-center gap-1.5 ${wlDawn ? 'text-sky-300' : 'text-indigo-300'}`}>
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                {wlDawn ? wlEnd.dawnBadge : wlEnd.sealedBadge} · {formatTime(activeDlcEnding.time)}
+              </span>
+              <span className="text-slate-400">{dlcCopy.subtitle}</span>
+            </div>
+
+            <div>
+              <h1 className={`font-display text-xl sm:text-3xl mb-1.5 ${wlDawn ? 'text-sky-100' : 'text-indigo-100'}`}>
+                {wlDawn ? wlEnd.dawnTitle : wlEnd.sealedTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {wlDawn ? wlEnd.dawnText : wlEnd.sealedText}
+              </p>
+              <p className="text-xs text-slate-400 leading-relaxed mt-2 border-l-2 border-sky-500/70 pl-3">
+                {epilogueText}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#060b14] border border-sky-900/50 p-3.5 text-xs">
+              <div className="bg-[#0b1322] border border-sky-800/60 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">{wlEnd.talismansCounterLabel}</div>
+                <div className="font-mono-tabular text-base font-bold text-sky-300 mt-0.5">
+                  {wlSummary.talismansCount}/4
+                </div>
+              </div>
+              <div className="bg-[#0b1322] border border-sky-800/60 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">{wlEnd.diaryPagesCounterLabel}</div>
+                <div className="font-mono-tabular text-base font-bold text-amber-200 mt-0.5">
+                  {wlSummary.diaryPagesCount}/4
+                </div>
+              </div>
+              <div className="bg-[#0b1322] border border-sky-800/60 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">{wlEnd.secretsCounterLabel}</div>
+                <div className="font-mono-tabular text-base font-bold text-emerald-300 mt-0.5">
+                  {wlSummary.secretsFound}/3
+                </div>
+              </div>
+              <div className={`bg-[#0b1322] border p-2.5 ${wlSummary.giftDelivered ? 'border-sky-500/70' : 'border-slate-700'}`}>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">{wlEnd.giftStatusLabel}</div>
+                <div className={`text-xs font-semibold mt-0.5 ${wlSummary.giftDelivered ? 'text-sky-200' : 'text-slate-300'}`}>
+                  {wlSummary.giftDelivered ? wlEnd.giftDeliveredYes : wlEnd.giftDeliveredNo}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-sky-950/80">
+              {settings.voiceEnabled !== false && !settings.muted && (
+                <button
+                  data-gp-item="true"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    voiceEngine.speak(
+                      `${wlDawn ? wlEnd.dawnTitle : wlEnd.sealedTitle}. ${wlDawn ? wlEnd.dawnText : wlEnd.sealedText} ${epilogueText}`,
+                      'narrator',
+                      'relieved',
+                      profile.gender
+                    );
+                  }}
+                  className="min-h-[44px] px-3.5 py-2.5 bg-[#121928] hover:bg-[#192338] text-sky-200 text-xs sm:text-sm font-medium border border-sky-600/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Volume2 className="w-4 h-4 text-sky-300" />
+                  <span>{t.voiceReplay}</span>
+                </button>
+              )}
+              <button
+                data-gp-item="true"
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
+                  setAchievementsModalOpen(true);
+                }}
+                className="min-h-[44px] px-4 py-2.5 bg-[#121928] hover:bg-[#192338] text-amber-200 text-xs sm:text-sm font-medium border border-amber-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Trophy className="w-4 h-4 text-amber-300" />
+                <span>{at.pauseButton}</span>
+              </button>
+              <button
+                data-gp-item="true"
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  setActiveDlcEnding(null);
+                  setScreen('MAIN_MENU');
+                }}
+                className="min-h-[44px] px-4 py-2.5 bg-[#121928] hover:bg-[#192338] text-zinc-200 text-xs sm:text-sm font-medium border border-slate-700 cursor-pointer whitespace-nowrap"
+              >
+                {t.returnToMenu}
+              </button>
+              <button
+                data-gp-item="true"
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  setActiveDlcEnding(null);
+                  setScreen('DLC_MENU');
+                }}
+                className="min-h-[44px] px-6 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold border border-sky-300/80 cursor-pointer whitespace-nowrap"
+              >
+                {dt.backToDlcMenu}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    ) : (
       <div
         ref={menuContainerRef}
         className="w-full h-[100dvh] bg-[#060608] overflow-y-auto overflow-x-hidden"
@@ -2531,6 +3418,24 @@ function MainGameApp() {
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[#262029]">
+              {settings.voiceEnabled !== false && !settings.muted && (
+                <button
+                  data-gp-item="true"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    voiceEngine.speak(
+                      `${dlcCopy.victoryTitle}. ${epilogueText} ${dt.narratorContinuation}`,
+                      'narrator',
+                      'relieved',
+                      profile.gender
+                    );
+                  }}
+                  className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Volume2 className="w-4 h-4 text-purple-300" />
+                  <span>{t.voiceReplay}</span>
+                </button>
+              )}
               <button
                 data-gp-item="true"
                 onClick={() => {
@@ -2562,9 +3467,35 @@ function MainGameApp() {
       return (
         <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
           <div style={topPaneStyle} className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-3 sm:p-5 text-center bg-gradient-to-b from-[#1a1114] to-[#060608]">
-            <Sparkles className="w-7 h-7 text-amber-300 mb-1.5 shrink-0" />
-            <div className="text-xs font-mono-tabular text-amber-300 uppercase tracking-wider">{dt.victoryBadge}</div>
-            <h1 className="font-display text-xl sm:text-3xl text-amber-200 mt-1">{dlcCopy.victoryTitle}</h1>
+            <Sparkles className={`w-7 h-7 ${isRedCurse ? 'text-red-400' : isFinalGame && fgArrested ? 'text-emerald-400' : isWhiteLabyrinth ? 'text-sky-300' : 'text-amber-300'} mb-1.5 shrink-0`} />
+            <div className={`text-xs font-mono-tabular uppercase tracking-wider ${isRedCurse ? 'text-red-300' : isFinalGame && fgArrested ? 'text-emerald-300' : isWhiteLabyrinth ? 'text-sky-300' : 'text-amber-300'}`}>
+              {isRedCurse && !rcEndingDiaryRead
+                ? rcEnd.amnesiaBadge
+                : isFinalGame
+                  ? fgArrested
+                    ? fgEnd.arrestedBadge
+                    : fgEnd.escapedBadge
+                  : isWhiteLabyrinth
+                    ? wlDawn
+                      ? wlEnd.dawnBadge
+                      : wlEnd.sealedBadge
+                    : dt.victoryBadge}
+            </div>
+            <h1 className={`font-display text-xl sm:text-3xl mt-1 ${isRedCurse ? 'text-red-200' : isFinalGame && fgArrested ? 'text-emerald-200' : isWhiteLabyrinth ? 'text-sky-100' : 'text-amber-200'}`}>
+              {isRedCurse
+                ? rcEndingDiaryRead
+                  ? rcEnd.rememberedTitle
+                  : rcEnd.amnesiaTitle
+                : isFinalGame
+                  ? fgArrested
+                    ? fgEnd.arrestedTitle
+                    : fgEnd.escapedTitle
+                  : isWhiteLabyrinth
+                    ? wlDawn
+                      ? wlEnd.dawnTitle
+                      : wlEnd.sealedTitle
+                    : dlcCopy.victoryTitle}
+            </h1>
           </div>
           <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
           <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
@@ -2640,6 +3571,24 @@ function MainGameApp() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[#262029]">
+              {settings.voiceEnabled !== false && !settings.muted && (
+                <button
+                  data-gp-item="true"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    voiceEngine.speak(
+                      `${extraCopy.victoryTitle}. ${extraCopy.victoryEpilogue} ${extraCopy.homeReflection}`,
+                      'narrator',
+                      'relieved',
+                      profile.gender
+                    );
+                  }}
+                  className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Volume2 className="w-4 h-4 text-purple-300" />
+                  <span>{t.voiceReplay}</span>
+                </button>
+              )}
               <button
                 data-gp-item="true"
                 onClick={() => {
@@ -2745,6 +3694,24 @@ function MainGameApp() {
               {t.endingsUnlocked}: {progress.unlockedEndings.length} / 5 · {achievementStats.percent}%
             </span>
             <div className="flex items-center gap-2 ml-auto">
+              {settings.voiceEnabled !== false && !settings.muted && (
+                <button
+                  data-gp-item="true"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    voiceEngine.speak(
+                      `${endData.title}. ${endData.subtitle}. ${endData.epilogue}`,
+                      'narrator',
+                      'neutral',
+                      profile.gender
+                    );
+                  }}
+                  className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Volume2 className="w-4 h-4 text-purple-300" />
+                  <span>{t.voiceReplay}</span>
+                </button>
+              )}
               <button
                 data-gp-item="true"
                 onClick={() => {
@@ -2843,6 +3810,24 @@ function MainGameApp() {
         >
           {t.tryAgain}
         </button>
+        {settings.voiceEnabled !== false && !settings.muted && (
+          <button
+            data-gp-item="true"
+            onClick={() => {
+              soundEngine.playUiClick();
+              voiceEngine.speak(
+                `${t.gameOverTitle}. ${t.gameOverDesc}`,
+                'narrator',
+                'menacing',
+                profile.gender
+              );
+            }}
+            className="min-h-[44px] px-4 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Volume2 className="w-4 h-4 text-purple-300" />
+            <span>{t.voiceReplay}</span>
+          </button>
+        )}
       </div>
     );
 
@@ -2891,6 +3876,7 @@ function MainGameApp() {
         dlcChapter={activeDlc}
         extraChapter={activeExtra}
         initialSave={activeLoadSave}
+        smartphoneUnlocked={Boolean(progress.smartphoneUnlocked)}
         saveGetterRef={saveGetterRef}
         onSetInventoryOpen={setInventoryOpen}
         onPause={() => {

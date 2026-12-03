@@ -13,6 +13,7 @@ interface InventoryModalProps {
   t: TranslationDict;
   onUseItem: (id: ItemId) => void;
   onOpenSmartphone: () => void;
+  onOpenRedDiary?: () => void;
   onClose: () => void;
 }
 
@@ -51,6 +52,10 @@ const CLUE_ITEMS = new Set<ItemId>([
   'es2_diary_6',
   'es4_diary_note',
   'es5_keepsake',
+  'rc_diary',
+  'rc_old_note',
+  'fg_phone_msg',
+  'fg_janitor_clue',
 ]);
 
 export const InventoryModal: React.FC<InventoryModalProps> = ({
@@ -59,6 +64,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   t,
   onUseItem,
   onOpenSmartphone,
+  onOpenRedDiary,
   onClose,
 }) => {
   const ct = CHEAT_TRANSLATIONS[language];
@@ -150,6 +156,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                 const isConsumable = CONSUMABLE_ITEMS.has(item.id);
                 const isPhone = item.id === 'cheat_smartphone';
                 const isPistol = item.id === 'ls_infinite_pistol';
+                const isRedDiary = item.id === 'rc_diary';
                 const active = inspected?.id === item.id;
 
                 return (
@@ -200,6 +207,21 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                         className="min-h-[38px] px-3 py-1.5 text-xs font-semibold bg-sky-900/85 hover:bg-sky-800 text-white border border-sky-400/70 shrink-0 cursor-pointer whitespace-nowrap"
                       >
                         {t.hudShootPistol}
+                      </button>
+                    )}
+
+                    {isRedDiary && onOpenRedDiary && (
+                      <button
+                        data-gp-item="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          soundEngine.playUiClick();
+                          onClose();
+                          onOpenRedDiary();
+                        }}
+                        className="min-h-[38px] px-3 py-1.5 text-xs font-semibold bg-red-950/90 hover:bg-red-900 text-red-100 border border-red-500/70 shrink-0 cursor-pointer whitespace-nowrap"
+                      >
+                        {t.redDiaryReadAction}
                       </button>
                     )}
 
@@ -276,6 +298,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
               const isClue = CLUE_ITEMS.has(item.id);
               const isPhone = item.id === 'cheat_smartphone';
               const isPistol = item.id === 'ls_infinite_pistol';
+              const isRedDiary = item.id === 'rc_diary';
 
               return (
                 <div
@@ -336,6 +359,20 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       className="min-h-[44px] px-4 py-2 text-xs font-semibold bg-sky-900/85 hover:bg-sky-800 text-white border border-sky-400/70 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
                     >
                       {t.hudShootPistol}
+                    </button>
+                  )}
+
+                  {isRedDiary && onOpenRedDiary && (
+                    <button
+                      data-gp-item="true"
+                      onClick={() => {
+                        soundEngine.playUiClick();
+                        onClose();
+                        onOpenRedDiary();
+                      }}
+                      className="min-h-[44px] px-4 py-2 text-xs font-semibold bg-red-950/90 hover:bg-red-900 text-red-100 border border-red-500/70 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
+                    >
+                      {t.redDiaryReadAction}
                     </button>
                   )}
 

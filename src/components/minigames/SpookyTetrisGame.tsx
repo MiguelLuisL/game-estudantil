@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Ghost, Pause, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Ghost, Pause, RotateCcw, Trophy } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode } from '../../types/game';
@@ -32,6 +32,17 @@ const ROWS = 20;
 const CELL = 28;
 const BOARD_W = COLS * CELL;
 const BOARD_H = ROWS * CELL;
+
+const TETRIS_PHASES = [
+  { targetLines: 4 },
+  { targetLines: 6 },
+  { targetLines: 8 },
+  { targetLines: 10 },
+  { targetLines: 12 },
+  { targetLines: 14 },
+  { targetLines: 16 },
+  { targetLines: 20 },
+];
 
 type PieceKey = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
 
@@ -187,16 +198,27 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
   const nextCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const holdCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  const [stageIdx, setStageIdx] = useState(0);
   const [runSeed, setRunSeed] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
+
+  const onRecordScoreRef = useRef(onRecordScore);
+  onRecordScoreRef.current = onRecordScore;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+
+  const phaseCfg = TETRIS_PHASES[stageIdx] ?? TETRIS_PHASES[0];
 
   const [hud, setHud] = useState({
     score: 0,
     lines: 0,
     level: 1,
+    targetLines: phaseCfg.targetLines,
     gameOver: false,
+    won: false,
   });
 
   const actionQueueRef = useRef<('left' | 'right' | 'down' | 'rotate' | 'rotateCCW' | 'drop' | 'hold')[]>([]);
@@ -211,15 +233,53 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
   const fittedBoard = useAspectFitBox(boardBoxRef, BOARD_W / BOARD_H, 4);
 
   const handleRestart = useCallback(() => {
+    setAutoNextSec(null);
     setPaused(false);
     setRunSeed((s) => s + 1);
   }, []);
+
+  const handleNextStage = useCallback(() => {
+    setAutoNextSec(null);
+    setPaused(false);
+    setStageIdx((s) => Math.min(TETRIS_PHASES.length - 1, s + 1));
+    setRunSeed((s) => s + 1);
+  }, []);
+
+  const selectStage = useCallback((idx: number) => {
+    soundEngine.playUiClick();
+    setAutoNextSec(null);
+    setStageIdx(idx);
+    setPaused(false);
+    setRunSeed((s) => s + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!hud.gameOver || !hud.won || paused || stageIdx >= TETRIS_PHASES.length - 1) {
+      setAutoNextSec(null);
+      return;
+    }
+    setAutoNextSec(3);
+  }, [hud.gameOver, hud.won, paused, stageIdx]);
+
+  useEffect(() => {
+    if (autoNextSec === null || autoNextSec <= 0 || paused) return;
+    const timer = window.setTimeout(() => {
+      setAutoNextSec((s) => (s !== null && s > 0 ? s - 1 : s));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoNextSec, paused]);
+
+  useEffect(() => {
+    if (autoNextSec === 0 && !paused) {
+      handleNextStage();
+    }
+  }, [autoNextSec, paused, handleNextStage]);
 
   useGamepadNav({
     active: hud.gameOver && !paused,
     containerRef: endModalRef,
     onBack,
-    onStart: handleRestart,
+    onStart: hud.won && stageIdx < TETRIS_PHASES.length - 1 ? handleNextStage : handleRestart,
   });
 
   useEffect(() => {
@@ -239,9 +299,9 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
         ended: hud.gameOver,
         title: t.cards.spooky_tetris.title,
         stats: [
+          { label: t.stageLabel, value: `${stageIdx + 1}/${TETRIS_PHASES.length}`, tone: 'purple' },
           { label: t.tetris.score, value: String(hud.score), tone: 'amber' },
-          { label: t.tetris.lines, value: String(hud.lines), tone: 'cyan' },
-          { label: t.tetris.level, value: String(hud.level), tone: 'purple' },
+          { label: t.tetris.lines, value: `${hud.lines}/${hud.targetLines}`, tone: 'cyan' },
         ],
       },
     });
@@ -251,11 +311,12 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     hud.gameOver,
     hud.score,
     hud.lines,
-    hud.level,
+    hud.targetLines,
+    stageIdx,
     t.cards.spooky_tetris.title,
+    t.stageLabel,
     t.tetris.score,
     t.tetris.lines,
-    t.tetris.level,
   ]);
 
   useEffect(() => {
@@ -276,10 +337,10 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       } else if (cmd.action === 'restart') {
         handleRestart();
       } else if (cmd.action === 'back') {
-        onBack();
+        onBackRef.current();
       }
     });
-  }, [ds.externalDisplayActive, handleRestart, onBack]);
+  }, [ds.externalDisplayActive, handleRestart]);
 
   useEffect(() => {
     const boardCanvas = boardCanvasRef.current;
@@ -287,8 +348,17 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     const ctx = boardCanvas.getContext('2d');
     if (!ctx) return;
 
-    setHud({ score: 0, lines: 0, level: 1, gameOver: false });
-    soundEngine.startTetrisMusic(1);
+    const cfg = TETRIS_PHASES[stageIdx] ?? TETRIS_PHASES[0];
+    actionQueueRef.current.length = 0;
+    setHud({
+      score: 0,
+      lines: 0,
+      level: stageIdx + 1,
+      targetLines: cfg.targetLines,
+      gameOver: false,
+      won: false,
+    });
+    soundEngine.startTetrisMusic(stageIdx + 1);
 
     type CellData = { color: string; eyeColor: string } | null;
     const grid: CellData[][] = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -312,8 +382,9 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     let canHold = true;
     let score = 0;
     let linesCleared = 0;
-    let level = 1;
+    let level = stageIdx + 1;
     let gameOver = false;
+    let won = false;
     let lookDir = 0;
     let shakeTimer = 0;
 
@@ -344,12 +415,15 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       if (!specificKey) nextKey = nextFromBag();
       const mat = cloneMatrix(PIECES[k].shape);
       const startX = Math.floor((COLS - mat[0].length) / 2);
-      const p: ActivePiece = { key: k, matrix: mat, x: startX, y: -1 };
-      if (collides(p.matrix, p.x, 0)) {
+      const topRowEmpty = mat[0].every((v) => v === 0);
+      const startY = topRowEmpty ? -1 : 0;
+      const p: ActivePiece = { key: k, matrix: mat, x: startX, y: startY };
+      if (collides(p.matrix, p.x, p.y)) {
         gameOver = true;
+        won = false;
         soundEngine.stopTetrisMusic();
         soundEngine.playMinigameFail();
-        onRecordScore(score);
+        onRecordScoreRef.current(score);
       }
       return p;
     };
@@ -420,10 +494,19 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
         const table = [0, 100, 300, 500, 800];
         score += (table[clearedNow] ?? 800) * level;
         linesCleared += clearedNow;
-        level = Math.floor(linesCleared / 10) + 1;
+        level = stageIdx + 1 + Math.floor(linesCleared / 10);
         soundEngine.setTetrisMusicLevel(level);
         if (clearedNow >= 4) shakeTimer = 0.25;
         soundEngine.playTetrisClear(clearedNow);
+        if (linesCleared >= cfg.targetLines) {
+          score += (stageIdx + 1) * 250;
+          gameOver = true;
+          won = true;
+          soundEngine.stopTetrisMusic();
+          soundEngine.playMinigameVictory();
+          onRecordScoreRef.current(score);
+          return;
+        }
       }
 
       canHold = true;
@@ -487,10 +570,12 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || e.code === 'KeyP') {
         e.preventDefault();
-        setPaused((p) => !p);
+        if (!e.repeat && (!gameOver || pausedRef.current)) {
+          setPaused((p) => !p);
+        }
         return;
       }
-      if (pausedRef.current) return;
+      if (pausedRef.current || gameOver) return;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
         actionQueueRef.current.push('left');
@@ -502,16 +587,16 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
         actionQueueRef.current.push('down');
       } else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'KeyX') {
         e.preventDefault();
-        actionQueueRef.current.push('rotate');
+        if (!e.repeat) actionQueueRef.current.push('rotate');
       } else if (e.code === 'KeyZ') {
         e.preventDefault();
-        actionQueueRef.current.push('rotateCCW');
+        if (!e.repeat) actionQueueRef.current.push('rotateCCW');
       } else if (e.code === 'Space') {
         e.preventDefault();
-        actionQueueRef.current.push('drop');
+        if (!e.repeat) actionQueueRef.current.push('drop');
       } else if (e.code === 'KeyC' || e.code === 'ShiftLeft') {
         e.preventDefault();
-        actionQueueRef.current.push('hold');
+        if (!e.repeat) actionQueueRef.current.push('hold');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -554,6 +639,7 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     let lastTime = performance.now();
     let dropAccum = 0;
     let lastHudSync = 0;
+    let terminalHudSynced = false;
     let gpHorizDir: -1 | 0 | 1 = 0;
     let gpHorizTimer = 0;
     let gpDownTimer = 0;
@@ -747,9 +833,10 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       drawMiniPiece(nextCanvasRef.current, nextKey, now);
       drawMiniPiece(holdCanvasRef.current, holdKey, now);
 
-      if (now - lastHudSync > 80 || gameOver) {
+      if (now - lastHudSync > 80 || (gameOver && !terminalHudSynced)) {
         lastHudSync = now;
-        setHud({ score, lines: linesCleared, level, gameOver });
+        if (gameOver) terminalHudSynced = true;
+        setHud({ score, lines: linesCleared, level, targetLines: cfg.targetLines, gameOver, won });
       }
 
       rafId = requestAnimationFrame(tick);
@@ -761,9 +848,10 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       soundEngine.stopTetrisMusic();
     };
-  }, [onRecordScore, runSeed]);
+  }, [runSeed, stageIdx]);
 
   const queueAct = (a: 'left' | 'right' | 'down' | 'rotate' | 'drop' | 'hold') => {
+    if (pausedRef.current || hud.gameOver) return;
     actionQueueRef.current.push(a);
   };
 
@@ -799,8 +887,24 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
               </button>
               <span className="font-display text-sm text-purple-200 flex items-center gap-1.5 truncate">
                 <Ghost className="w-4 h-4 text-cyan-300 shrink-0" />
-                {t.cards.spooky_tetris.title}
+                {t.stageLabel} {stageIdx + 1}/{TETRIS_PHASES.length}
               </span>
+            </div>
+            <div className="flex items-center gap-1 overflow-x-auto max-w-[42vw]">
+              {TETRIS_PHASES.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => selectStage(i)}
+                  data-testid={`tetris-stage-btn-${i + 1}`}
+                  className={`min-h-[28px] min-w-[26px] px-1.5 text-[11px] font-mono-tabular border cursor-pointer shrink-0 ${
+                    stageIdx === i
+                      ? 'bg-purple-800 border-purple-400 text-white font-bold'
+                      : 'bg-[#181326] border-[#3a2f52] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {i + 1}
+                </button>
+              ))}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
@@ -846,12 +950,30 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
                   ref={endModalRef}
                   className="w-full max-w-xs bg-[#110c1b] border border-purple-500/70 p-4 text-center space-y-3 max-h-[94%] overflow-y-auto"
                 >
-                  <h2 className="font-display text-xl text-white">{t.tetris.gameOver}</h2>
+                  {hud.won && (
+                    <div className="flex justify-center">
+                      <Trophy className="w-8 h-8 text-amber-400" />
+                    </div>
+                  )}
+                  <h2 className="font-display text-xl text-white">
+                    {hud.won
+                      ? stageIdx === TETRIS_PHASES.length - 1
+                        ? t.allStagesClearTitle
+                        : t.stageClearTitle
+                      : t.tetris.gameOver}
+                  </h2>
                   <div className="text-sm font-mono-tabular text-amber-300">
-                    {t.tetris.score}: {hud.score} · {t.tetris.lines}: {hud.lines}
+                    {t.tetris.score}: {hud.score} · {t.tetris.lines}: {hud.lines}/{hud.targetLines}
                   </div>
+                  {hud.won && autoNextSec !== null && stageIdx < TETRIS_PHASES.length - 1 && (
+                    <div className="text-xs font-mono-tabular text-emerald-300">
+                      {t.autoNextStageMsg
+                        .replace('{next}', `${stageIdx + 2}`)
+                        .replace('{sec}', `${autoNextSec}`)}
+                    </div>
+                  )}
                   {ds.externalDisplayActive && (
-                    <div className="flex items-center justify-center gap-2.5 pt-1">
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                       <button
                         data-gp-item="true"
                         onClick={() => {
@@ -868,10 +990,22 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
                           soundEngine.playUiClick();
                           handleRestart();
                         }}
-                        className="min-h-[42px] px-5 py-2 bg-purple-800 hover:bg-purple-700 border border-purple-400 text-xs font-semibold text-white cursor-pointer"
+                        className="min-h-[42px] px-4 py-2 bg-[#1a1428] border border-purple-400 text-xs font-semibold text-white cursor-pointer"
                       >
                         {t.restart}
                       </button>
+                      {hud.won && stageIdx < TETRIS_PHASES.length - 1 && (
+                        <button
+                          data-gp-item="true"
+                          onClick={() => {
+                            soundEngine.playUiClick();
+                            handleNextStage();
+                          }}
+                          className="min-h-[42px] px-4 py-2 bg-purple-800 hover:bg-purple-700 border border-purple-300 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          {t.nextStageLabel}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -913,11 +1047,11 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
                   </div>
                   <div className="flex justify-between gap-1">
                     <span className="text-zinc-400">{t.tetris.lines}</span>
-                    <span className="text-cyan-300 font-bold">{hud.lines}</span>
+                    <span className="text-cyan-300 font-bold">{hud.lines}/{hud.targetLines}</span>
                   </div>
                   <div className="flex justify-between gap-1">
-                    <span className="text-zinc-400">{t.tetris.level}</span>
-                    <span className="text-purple-300 font-bold">{hud.level}</span>
+                    <span className="text-zinc-400">{t.stageLabel}</span>
+                    <span className="text-purple-300 font-bold">{stageIdx + 1}/{TETRIS_PHASES.length}</span>
                   </div>
                 </div>
                 <div className="bg-[#0e0b16] border border-[#32274a] p-1.5 text-center">
@@ -927,13 +1061,13 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
               </div>
 
               {hud.gameOver && !paused ? (
-                <div className="flex-1 min-h-0 grid grid-cols-2 gap-3">
+                <div className="flex-1 min-h-0 flex flex-wrap items-center justify-center gap-2.5">
                   <button
                     onClick={() => {
                       soundEngine.playUiClick();
                       onBack();
                     }}
-                    className="w-full h-full min-h-[56px] bg-[#1a1428] hover:bg-[#231b37] border-2 border-zinc-600 text-sm font-semibold text-zinc-100 cursor-pointer"
+                    className="flex-1 min-w-[100px] min-h-[52px] bg-[#1a1428] hover:bg-[#231b37] border-2 border-zinc-600 text-sm font-semibold text-zinc-100 cursor-pointer"
                   >
                     {t.backHub}
                   </button>
@@ -942,45 +1076,56 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
                       soundEngine.playUiClick();
                       handleRestart();
                     }}
-                    className="w-full h-full min-h-[56px] bg-purple-800 hover:bg-purple-700 border-2 border-purple-400 text-sm font-bold text-white cursor-pointer"
+                    className="flex-1 min-w-[100px] min-h-[52px] bg-[#1a1428] hover:bg-[#231b37] border-2 border-purple-400 text-sm font-bold text-white cursor-pointer"
                   >
                     {t.restart}
                   </button>
+                  {hud.won && stageIdx < TETRIS_PHASES.length - 1 && (
+                    <button
+                      onClick={() => {
+                        soundEngine.playUiClick();
+                        handleNextStage();
+                      }}
+                      className="flex-1 min-w-[120px] min-h-[52px] bg-purple-800 hover:bg-purple-700 border-2 border-purple-300 text-sm font-bold text-white cursor-pointer"
+                    >
+                      {t.nextStageLabel}
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="flex-1 min-h-0 grid grid-cols-3 gap-2">
                   <button
-                    onClick={() => queueAct('left')}
+                    onPointerDown={() => queueAct('left')}
                     className="min-h-[44px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer"
                   >
                     {t.tetris.left}
                   </button>
                   <button
-                    onClick={() => queueAct('down')}
+                    onPointerDown={() => queueAct('down')}
                     className="min-h-[44px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer"
                   >
                     {t.tetris.down}
                   </button>
                   <button
-                    onClick={() => queueAct('right')}
+                    onPointerDown={() => queueAct('right')}
                     className="min-h-[44px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer"
                   >
                     {t.tetris.right}
                   </button>
                   <button
-                    onClick={() => queueAct('rotate')}
+                    onPointerDown={() => queueAct('rotate')}
                     className="min-h-[44px] bg-purple-900/80 active:bg-purple-700 border border-purple-500 text-xs sm:text-sm font-semibold text-white touch-none cursor-pointer"
                   >
                     {t.tetris.rotate}
                   </button>
                   <button
-                    onClick={() => queueAct('drop')}
+                    onPointerDown={() => queueAct('drop')}
                     className="min-h-[44px] bg-cyan-900/80 active:bg-cyan-700 border border-cyan-500 text-xs sm:text-sm font-semibold text-white touch-none cursor-pointer"
                   >
                     {t.tetris.drop}
                   </button>
                   <button
-                    onClick={() => queueAct('hold')}
+                    onPointerDown={() => queueAct('hold')}
                     className="min-h-[44px] bg-[#1a1428] active:bg-zinc-800 border border-zinc-600 text-xs sm:text-sm text-zinc-200 touch-none cursor-pointer"
                   >
                     {t.tetris.holdBtn}
@@ -1021,10 +1166,30 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
             <ArrowLeft className="w-4 h-4" />
             {t.backHub}
           </button>
-          <span className="font-display text-sm sm:text-base text-purple-200 hidden sm:flex items-center gap-1.5 truncate">
+          <span className="font-display text-sm sm:text-base text-purple-200 hidden md:flex items-center gap-1.5 truncate">
             <Ghost className="w-4 h-4 text-cyan-300 shrink-0" />
             {t.cards.spooky_tetris.title}
           </span>
+        </div>
+
+        <div className="flex items-center gap-1 overflow-x-auto max-w-full">
+          <span className="text-[11px] font-mono-tabular text-zinc-400 hidden lg:inline mr-1">
+            {t.stageLabel}:
+          </span>
+          {TETRIS_PHASES.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => selectStage(i)}
+              data-testid={`tetris-stage-btn-${i + 1}`}
+              className={`min-h-[30px] min-w-[26px] px-1.5 py-0.5 text-[11px] font-mono-tabular border cursor-pointer shrink-0 ${
+                stageIdx === i
+                  ? 'bg-purple-800 border-purple-400 text-white font-bold'
+                  : 'bg-[#181326] border-[#3a2f52] text-zinc-400 hover:text-white'
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1077,11 +1242,11 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
               </div>
               <div className="flex justify-between gap-1">
                 <span className="text-zinc-400">{t.tetris.lines}</span>
-                <span className="text-cyan-300 font-bold">{hud.lines}</span>
+                <span className="text-cyan-300 font-bold">{hud.lines}/{hud.targetLines}</span>
               </div>
               <div className="flex justify-between gap-1">
-                <span className="text-zinc-400">{t.tetris.level}</span>
-                <span className="text-purple-300 font-bold">{hud.level}</span>
+                <span className="text-zinc-400">{t.stageLabel}</span>
+                <span className="text-purple-300 font-bold">{stageIdx + 1}/{TETRIS_PHASES.length}</span>
               </div>
             </div>
             <div className="bg-[#0e0b16] border border-[#32274a] px-2 py-1 text-center">
@@ -1112,11 +1277,11 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
               </div>
               <div>
                 <span className="text-zinc-400">{t.tetris.lines}: </span>
-                <span className="text-cyan-300 font-bold">{hud.lines}</span>
+                <span className="text-cyan-300 font-bold">{hud.lines}/{hud.targetLines}</span>
               </div>
               <div>
-                <span className="text-zinc-400">{t.tetris.level}: </span>
-                <span className="text-purple-300 font-bold">{hud.level}</span>
+                <span className="text-zinc-400">{t.stageLabel}: </span>
+                <span className="text-purple-300 font-bold">{stageIdx + 1}/{TETRIS_PHASES.length}</span>
               </div>
             </div>
           </div>
@@ -1145,11 +1310,29 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
                 ref={endModalRef}
                 className="w-full max-w-xs bg-[#110c1b] border border-purple-500/70 p-4 sm:p-5 text-center space-y-3 max-h-[92dvh] overflow-y-auto"
               >
-                <h2 className="font-display text-xl text-white">{t.tetris.gameOver}</h2>
+                {hud.won && (
+                  <div className="flex justify-center">
+                    <Trophy className="w-9 h-9 text-amber-400" />
+                  </div>
+                )}
+                <h2 className="font-display text-xl text-white">
+                  {hud.won
+                    ? stageIdx === TETRIS_PHASES.length - 1
+                      ? t.allStagesClearTitle
+                      : t.stageClearTitle
+                    : t.tetris.gameOver}
+                </h2>
                 <div className="text-sm font-mono-tabular text-amber-300">
-                  {t.tetris.score}: {hud.score} · {t.tetris.lines}: {hud.lines}
+                  {t.tetris.score}: {hud.score} · {t.tetris.lines}: {hud.lines}/{hud.targetLines}
                 </div>
-                <div className="flex items-center justify-center gap-2.5 pt-1">
+                {hud.won && autoNextSec !== null && stageIdx < TETRIS_PHASES.length - 1 && (
+                  <div className="text-xs font-mono-tabular text-emerald-300">
+                    {t.autoNextStageMsg
+                      .replace('{next}', `${stageIdx + 2}`)
+                      .replace('{sec}', `${autoNextSec}`)}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                   <button
                     data-gp-item="true"
                     onClick={() => {
@@ -1166,10 +1349,22 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
                       soundEngine.playUiClick();
                       handleRestart();
                     }}
-                    className="min-h-[42px] px-5 py-2 bg-purple-800 hover:bg-purple-700 border border-purple-400 text-xs font-semibold text-white cursor-pointer"
+                    className="min-h-[42px] px-4 py-2 bg-[#1a1428] border border-purple-400 text-xs font-semibold text-white cursor-pointer"
                   >
                     {t.restart}
                   </button>
+                  {hud.won && stageIdx < TETRIS_PHASES.length - 1 && (
+                    <button
+                      data-gp-item="true"
+                      onClick={() => {
+                        soundEngine.playUiClick();
+                        handleNextStage();
+                      }}
+                      className="min-h-[42px] px-4 py-2 bg-purple-800 hover:bg-purple-700 border border-purple-300 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      {t.nextStageLabel}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1194,38 +1389,38 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
             {showTouchControls && isLandscapePhone && (
               <div className="grid grid-cols-2 gap-1.5">
                 <button
-                  onClick={() => queueAct('left')}
-                  className="min-w-[46px] min-h-[42px] bg-[#1a1428] border border-purple-700/60 text-sm text-white"
+                  onPointerDown={() => queueAct('left')}
+                  className="min-w-[46px] min-h-[42px] bg-[#1a1428] border border-purple-700/60 text-sm text-white touch-none"
                 >
                   {t.tetris.left}
                 </button>
                 <button
-                  onClick={() => queueAct('right')}
-                  className="min-w-[46px] min-h-[42px] bg-[#1a1428] border border-purple-700/60 text-sm text-white"
+                  onPointerDown={() => queueAct('right')}
+                  className="min-w-[46px] min-h-[42px] bg-[#1a1428] border border-purple-700/60 text-sm text-white touch-none"
                 >
                   {t.tetris.right}
                 </button>
                 <button
-                  onClick={() => queueAct('down')}
-                  className="min-w-[46px] min-h-[42px] bg-[#1a1428] border border-purple-700/60 text-sm text-white"
+                  onPointerDown={() => queueAct('down')}
+                  className="min-w-[46px] min-h-[42px] bg-[#1a1428] border border-purple-700/60 text-sm text-white touch-none"
                 >
                   {t.tetris.down}
                 </button>
                 <button
-                  onClick={() => queueAct('rotate')}
-                  className="min-h-[42px] px-2 bg-purple-900/80 border border-purple-500 text-xs font-semibold text-white"
+                  onPointerDown={() => queueAct('rotate')}
+                  className="min-h-[42px] px-2 bg-purple-900/80 border border-purple-500 text-xs font-semibold text-white touch-none"
                 >
                   {t.tetris.rotate}
                 </button>
                 <button
-                  onClick={() => queueAct('drop')}
-                  className="min-h-[42px] px-2 bg-cyan-900/80 border border-cyan-500 text-xs font-semibold text-white"
+                  onPointerDown={() => queueAct('drop')}
+                  className="min-h-[42px] px-2 bg-cyan-900/80 border border-cyan-500 text-xs font-semibold text-white touch-none"
                 >
                   {t.tetris.drop}
                 </button>
                 <button
-                  onClick={() => queueAct('hold')}
-                  className="min-h-[42px] px-2 bg-[#1a1428] border border-zinc-600 text-xs text-zinc-200"
+                  onPointerDown={() => queueAct('hold')}
+                  className="min-h-[42px] px-2 bg-[#1a1428] border border-zinc-600 text-xs text-zinc-200 touch-none"
                 >
                   {t.tetris.holdBtn}
                 </button>
@@ -1239,37 +1434,37 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       {showTouchControls && !isLandscapePhone && (
         <div className="px-2 pb-2 pt-1 grid grid-cols-3 sm:flex sm:items-center sm:justify-center gap-1.5 bg-[#0b0812] border-t border-[#261d36] shrink-0">
           <button
-            onClick={() => queueAct('left')}
+            onPointerDown={() => queueAct('left')}
             className="min-h-[40px] sm:min-h-[46px] sm:min-w-[56px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-sm text-white touch-none"
           >
             {t.tetris.left}
           </button>
           <button
-            onClick={() => queueAct('down')}
+            onPointerDown={() => queueAct('down')}
             className="min-h-[40px] sm:min-h-[46px] sm:min-w-[56px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-sm text-white touch-none"
           >
             {t.tetris.down}
           </button>
           <button
-            onClick={() => queueAct('right')}
+            onPointerDown={() => queueAct('right')}
             className="min-h-[40px] sm:min-h-[46px] sm:min-w-[56px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-sm text-white touch-none"
           >
             {t.tetris.right}
           </button>
           <button
-            onClick={() => queueAct('rotate')}
+            onPointerDown={() => queueAct('rotate')}
             className="min-h-[40px] sm:min-h-[46px] px-3 bg-purple-900/80 active:bg-purple-700 border border-purple-500 text-xs font-semibold text-white touch-none"
           >
             {t.tetris.rotate}
           </button>
           <button
-            onClick={() => queueAct('drop')}
+            onPointerDown={() => queueAct('drop')}
             className="min-h-[40px] sm:min-h-[46px] px-3 bg-cyan-900/80 active:bg-cyan-700 border border-cyan-500 text-xs font-semibold text-white touch-none"
           >
             {t.tetris.drop}
           </button>
           <button
-            onClick={() => queueAct('hold')}
+            onPointerDown={() => queueAct('hold')}
             className="min-h-[40px] sm:min-h-[46px] px-3 bg-[#1a1428] active:bg-zinc-800 border border-zinc-600 text-xs text-zinc-200 touch-none"
           >
             {t.tetris.holdBtn}

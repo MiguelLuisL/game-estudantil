@@ -8,6 +8,12 @@ function isStalkerForbiddenRoom(roomId: RoomId): boolean {
     roomId.startsWith('es2_secret_') ||
     roomId.startsWith('es4_secret_') ||
     roomId.startsWith('es5_home_') ||
+    roomId.startsWith('rc_secret_') ||
+    roomId.startsWith('fg_secret_') ||
+    roomId.startsWith('wl_secret_') ||
+    roomId === 'wl_main_foyer' ||
+    roomId === 'wl_inner_sanctum' ||
+    roomId === 'fg_janitor_lair' ||
     roomId === 'past_1984' ||
     roomId === 'ls_past_memory'
   );
@@ -290,6 +296,8 @@ export function findNextRoomStep(
       if (door.id === 'es2_boiler_to_janitor' && !unlockedFlags.has('es2_boiler_solved')) continue;
       if (door.id === 'es2_f2_to_f3_trap') continue;
       if (door.id === 'es4_f4_to_atrium' && !unlockedFlags.has('es4_escape_opened')) continue;
+      if (door.id === 'fg_foyer_to_lair' && !unlockedFlags.has('fg_lair_unlocked')) continue;
+      if (door.id === 'wl_foyer_to_sanctum' && !unlockedFlags.has('wl_sanctum_unlocked')) continue;
       const next = door.targetRoom;
       if (visited.has(next)) continue;
       if (isSafeRoom(next) || isStalkerForbiddenRoom(next)) continue;

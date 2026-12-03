@@ -7,10 +7,14 @@ import {
   Crown,
   Download,
   Ghost,
+  Gift,
   KeyRound,
   Lock,
+  Palette,
   Shield,
+  Skull,
   Sparkles,
+  Swords,
   Trophy,
   X,
 } from 'lucide-react';
@@ -530,6 +534,9 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
               visibleAchievements.map((def) => {
                 const earned = unlockedSet.has(def.id);
                 const copy = at.items[def.id];
+                const isMysteryLocked = Boolean(def.isMystery && !earned);
+                const displayTitle = isMysteryLocked ? at.mysteryLockedTitle : copy.title;
+                const displayDesc = isMysteryLocked ? at.mysteryLockedDesc : copy.desc;
                 return (
                   <div
                     key={def.id}
@@ -537,14 +544,29 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                       earned
                         ? def.isHardest
                           ? 'bg-[#191410] border-amber-500/70'
-                          : 'bg-[#141118] border-emerald-700/50'
-                        : 'bg-[#0f0d13] border-[#241e27]'
+                          : def.isMystery
+                            ? 'bg-[#131020] border-indigo-500/70'
+                            : 'bg-[#141118] border-emerald-700/50'
+                        : def.isMystery
+                          ? 'bg-[#100d1a] border-indigo-900/60'
+                          : 'bg-[#0f0d13] border-[#241e27]'
                     }`}
                   >
+                    {def.isMystery && (
+                      <div
+                        className={`w-7 h-7 shrink-0 flex items-center justify-center border font-display text-sm font-bold ${
+                          earned
+                            ? 'bg-indigo-950/70 border-indigo-400/70 text-indigo-200'
+                            : 'bg-indigo-950/40 border-indigo-700/50 text-indigo-300'
+                        }`}
+                      >
+                        ?
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className={`text-xs font-semibold ${earned ? 'text-[#f5f0ea]' : 'text-zinc-300'}`}>
-                          {copy.title}
+                          {displayTitle}
                         </h3>
                         {earned ? (
                           <Check className={`w-3.5 h-3.5 shrink-0 ${def.isHardest ? 'text-amber-300' : 'text-emerald-400'}`} />
@@ -552,7 +574,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                           <Lock className="w-3 h-3 shrink-0 text-zinc-500" />
                         )}
                       </div>
-                      <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">{copy.desc}</p>
+                      <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">{displayDesc}</p>
                     </div>
                   </div>
                 );
@@ -777,20 +799,45 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                 {visibleAchievements.map((def) => {
                   const earned = unlockedSet.has(def.id);
                   const copy = at.items[def.id];
+                  const isMystery = Boolean(def.isMystery);
+                  const isMysteryLocked = isMystery && !earned;
+                  const displayTitle = isMysteryLocked ? at.mysteryLockedTitle : copy.title;
+                  const displayDesc = isMysteryLocked ? at.mysteryLockedDesc : copy.desc;
                   const IconComp =
                     def.id === 'secret_rainbow_book'
                       ? Sparkles
                       : def.id === 'dlc_ls_pistol'
                         ? Crosshair
-                        : def.id === 'dlc_ls_nightmare'
+                        : def.id === 'dlc_ls_nightmare' ||
+                            def.id === 'dlc_rc_nightmare' ||
+                            def.id === 'dlc_fg_nightmare' ||
+                            def.id === 'dlc_wl_nightmare'
                           ? Crown
-                          : def.id === 'secret_not_for_weak' || def.id === 'dlc_ls_clear'
-                            ? Ghost
-                            : def.id === 'dlc_ls_hard' || def.id === 'dlc_ls_trap_escape'
-                              ? Shield
-                              : def.category === 'story'
-                                ? BookOpen
-                                : KeyRound;
+                          : def.id === 'dlc_fg_true_justice'
+                            ? Swords
+                            : def.id === 'dlc_wl_clear'
+                              ? Palette
+                              : def.id === 'dlc_wl_white_gift'
+                                ? Gift
+                                : def.id === 'secret_not_for_weak' ||
+                                    def.id === 'dlc_ls_clear' ||
+                                    def.id === 'dlc_rc_no_death' ||
+                                    def.id === 'dlc_fg_everyone_escapes'
+                                  ? Ghost
+                                  : def.id === 'dlc_rc_clear' || def.id === 'dlc_fg_clear'
+                                    ? Skull
+                                    : def.id === 'dlc_rc_diary_survivor' ||
+                                        def.id === 'dlc_wl_diary_complete'
+                                      ? BookOpen
+                                      : def.id === 'dlc_ls_hard' ||
+                                          def.id === 'dlc_ls_trap_escape' ||
+                                          def.id === 'dlc_rc_hard' ||
+                                          def.id === 'dlc_fg_all_11_saved' ||
+                                          def.id === 'dlc_wl_hard'
+                                        ? Shield
+                                        : def.category === 'story'
+                                          ? BookOpen
+                                          : KeyRound;
 
                   return (
                     <div
@@ -799,10 +846,14 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                         earned
                           ? def.isHardest
                             ? 'bg-[#191410] border-amber-500/70'
-                            : 'bg-[#141118] border-emerald-700/50'
+                            : isMystery
+                              ? 'bg-[#131020] border-indigo-500/70'
+                              : 'bg-[#141118] border-emerald-700/50'
                           : def.isHardest
                             ? 'bg-[#110e15] border-purple-900/60'
-                            : 'bg-[#0f0d13] border-[#241e27]'
+                            : isMystery
+                              ? 'bg-[#100d1a] border-indigo-900/60'
+                              : 'bg-[#0f0d13] border-[#241e27]'
                       }`}
                     >
                       <div
@@ -810,13 +861,23 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                           earned
                             ? def.isHardest
                               ? 'bg-amber-950/70 border-amber-400/70 text-amber-300'
-                              : 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300'
+                              : isMystery
+                                ? 'bg-indigo-950/70 border-indigo-400/70 text-indigo-200'
+                                : 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300'
                             : def.isHardest
                               ? 'bg-purple-950/40 border-purple-700/50 text-purple-300/80'
-                              : 'bg-[#17131d] border-[#2d2531] text-zinc-500'
+                              : isMystery
+                                ? 'bg-indigo-950/45 border-indigo-700/55 text-indigo-300'
+                                : 'bg-[#17131d] border-[#2d2531] text-zinc-500'
                         }`}
                       >
-                        <IconComp className="w-5 h-5" />
+                        {isMystery ? (
+                          <span className="font-display text-xl font-bold leading-none" aria-label="?">
+                            ?
+                          </span>
+                        ) : (
+                          <IconComp className="w-5 h-5" />
+                        )}
                       </div>
 
                       <div className="min-w-0 flex-1 space-y-1">
@@ -826,7 +887,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                               earned ? 'text-[#f5f0ea]' : 'text-zinc-300'
                             }`}
                           >
-                            {copy.title}
+                            {displayTitle}
                           </h3>
                           {earned ? (
                             <Check
@@ -844,9 +905,23 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                             {def.category === 'story'
                               ? at.storyCategoryLabel
                               : def.category === 'dlc'
-                                ? at.dlcCategoryLabel
+                                ? def.id.startsWith('dlc_wl_')
+                                  ? at.dlc4CategoryLabel
+                                  : def.id.startsWith('dlc_fg_')
+                                    ? at.dlc3CategoryLabel
+                                    : def.id.startsWith('dlc_rc_')
+                                      ? at.dlc2CategoryLabel
+                                      : at.dlcCategoryLabel
                                 : at.secretCategoryLabel}
                           </span>
+                          {isMystery && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-indigo-300 font-semibold">
+                                {at.mysteryBadgeLabel}
+                              </span>
+                            </>
+                          )}
                           {def.isHardest && def.id === 'secret_rainbow_book' && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -862,7 +937,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                         </div>
 
                         <p className="text-xs text-zinc-400 leading-relaxed pt-0.5">
-                          {copy.desc}
+                          {displayDesc}
                         </p>
                       </div>
                     </div>

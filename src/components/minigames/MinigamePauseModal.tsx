@@ -80,10 +80,21 @@ export const MinigamePauseModal: React.FC<MinigamePauseModalProps> = ({
   );
 
   if (ds.active) {
+    const isHorizSplit = !ds.externalDisplayActive && ds.orientation === 'horizontal';
     return (
-      <div className="fixed inset-0 z-50 bg-[#06050a]/95 flex flex-col overflow-hidden pointer-events-auto">
+      <div
+        className={`fixed inset-0 z-50 bg-[#06050a]/95 flex ${
+          isHorizSplit ? 'flex-row' : 'flex-col'
+        } overflow-hidden pointer-events-auto`}
+      >
         <div
-          style={{ height: ds.topPanePx }}
+          style={
+            ds.externalDisplayActive
+              ? { width: '100%', height: '100%' }
+              : isHorizSplit
+                ? { width: ds.topPanePx, height: '100%' }
+                : { height: ds.topPanePx, width: '100%' }
+          }
           className="shrink-0 flex flex-col items-center justify-center text-center p-4 bg-gradient-to-b from-[#171123] to-[#08070d]"
         >
           <div className="flex items-center justify-center gap-2 text-amber-300 mb-1.5">
@@ -95,9 +106,22 @@ export const MinigamePauseModal: React.FC<MinigamePauseModalProps> = ({
 
         {!ds.externalDisplayActive && (
           <>
-            <div style={{ height: ds.hingePx }} className="shrink-0 bg-[#040406] border-y border-zinc-900" />
             <div
-              style={{ height: ds.bottomPanePx }}
+              style={
+                isHorizSplit
+                  ? { width: ds.hingePx, height: '100%' }
+                  : { height: ds.hingePx, width: '100%' }
+              }
+              className={`shrink-0 bg-[#040406] ${
+                isHorizSplit ? 'border-x' : 'border-y'
+              } border-zinc-900`}
+            />
+            <div
+              style={
+                isHorizSplit
+                  ? { width: ds.bottomPanePx, height: '100%' }
+                  : { height: ds.bottomPanePx, width: '100%' }
+              }
               className="shrink-0 bg-[#0a0810] p-3 flex items-center justify-center overflow-y-auto"
             >
               {actionButtons}

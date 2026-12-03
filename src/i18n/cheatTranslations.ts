@@ -5,6 +5,8 @@ export interface CheatBundle {
   cheatSmartphoneItem: { name: string; desc: string };
   rainbowBookHint: string;
   rainbowBookFound: string;
+  easyRainbowShortcutNotice: string;
+  easyAutoSmartphoneFound: string;
   smartphoneFound: string;
   smartphoneTitle: string;
   smartphoneSubtitle: string;
@@ -27,6 +29,10 @@ const ptPTCheats: CheatBundle = {
     'Há um espaço vazio na estante com pó cintilante... parece esperar um livro raríssimo (0,00001%).',
   rainbowBookFound:
     'Um Livro Arco-Íris brilha na estante! Ao puxá-lo, abre-se uma passagem secreta nunca antes vista!',
+  easyRainbowShortcutNotice:
+    'Um brilho estranho ecoou na Biblioteca Antiga... um Livro Especial apareceu!',
+  easyAutoSmartphoneFound:
+    'O Livro Especial Arco-Íris brilhou na estante e entregou-te automaticamente o Smartphone com os 20 códigos! Agora podes usá-lo também nas dificuldades Média, Difícil e Pesadelo da história principal.',
   smartphoneFound:
     'Encontraste o Smartphone Secreto! Agora tens acesso a 20 vantagens de trapaça no topo do ecrã!',
   smartphoneTitle: 'Smartphone de Trapaças',
@@ -72,6 +78,10 @@ const ptBRCheats: CheatBundle = {
     'Há um espaço vazio na estante com poeira brilhante... parece esperar um livro raríssimo (0,00001%).',
   rainbowBookFound:
     'Um Livro Arco-Íris brilha na estante! Ao puxá-lo, abre-se uma passagem secreta nunca vista antes!',
+  easyRainbowShortcutNotice:
+    'Um brilho estranho ecoou na Biblioteca Antiga... um Livro Especial apareceu!',
+  easyAutoSmartphoneFound:
+    'O Livro Especial Arco-Íris brilhou na estante e entregou automaticamente o Smartphone com os 20 códigos! Agora você pode usá-lo também nas dificuldades Média, Difícil e Pesadelo da história principal.',
   smartphoneFound:
     'Você encontrou o Smartphone Secreto! Agora tem acesso a 20 vantagens de trapaça na tela!',
   smartphoneTitle: 'Smartphone de Trapaças',
@@ -96,6 +106,10 @@ const esCheats: CheatBundle = {
     'Hay un hueco vacío en la estantería con polvo prismático... parece esperar un libro rarísimo (0,00001%).',
   rainbowBookFound:
     '¡Un Libro Arcoíris resplandece en la estantería! ¡Al tirar de él se abre un pasaje secreto oculto!',
+  easyRainbowShortcutNotice:
+    'Un destello extraño resonó en la Biblioteca Antigua... ¡un Libro Especial ha aparecido!',
+  easyAutoSmartphoneFound:
+    '¡El Libro Especial Arcoíris brilló y te entregó automáticamente el Smartphone con los 20 códigos! Ahora puedes usarlo también en Media, Difícil y Pesadilla de la historia principal.',
   smartphoneFound:
     '¡Encontraste el Smartphone Secreto! ¡Ahora tienes 20 ventajas de trampa disponibles!',
   smartphoneTitle: 'Smartphone de Trampas',
@@ -140,6 +154,10 @@ const frCheats: CheatBundle = {
     'Un emplacement vide sur l’étagère scintille d’une poussière prismatique... il attend un livre rarissime (0,00001%).',
   rainbowBookFound:
     'Un Livre Arc-en-Ciel brille sur l’étagère ! En le tirant, un passage secret inédit s’ouvre !',
+  easyRainbowShortcutNotice:
+    'Une lueur étrange a résonné dans la Bibliothèque Ancienne... un Livre Spécial vient d’apparaître !',
+  easyAutoSmartphoneFound:
+    'Le Livre Spécial Arc-en-Ciel a brillé et vous a remis automatiquement le Smartphone avec les 20 codes ! Vous pouvez désormais l’utiliser aussi en modes Moyen, Difficile et Cauchemar de l’histoire principale.',
   smartphoneFound:
     'Vous avez trouvé le Smartphone Secret ! Vous disposez maintenant de 20 avantages de triche !',
   smartphoneTitle: 'Smartphone de Triche',
@@ -184,6 +202,10 @@ const enCheats: CheatBundle = {
     'An empty slot on the bookshelf glimmers with faint prismatic dust... as if awaiting an impossibly rare book (0.00001%).',
   rainbowBookFound:
     'A shimmering Rainbow Book appeared on the shelf! Pulling it reveals a hidden passage!',
+  easyRainbowShortcutNotice:
+    'A strange glimmer echoed from the Old Library... a Special Book has appeared!',
+  easyAutoSmartphoneFound:
+    'The Special Rainbow Book gleamed and automatically granted you the Smartphone with all 20 cheat codes! You can now use it in Medium, Hard, and Main Story Nightmare too.',
   smartphoneFound:
     'You found the Secret Smartphone! 20 cheat advantages are now unlocked!',
   smartphoneTitle: 'Cheat Smartphone',
@@ -228,6 +250,10 @@ const itCheats: CheatBundle = {
     'C’è uno spazio vuoto sullo scaffale con polvere prismatica... sembra attendere un libro rarissimo (0,00001%).',
   rainbowBookFound:
     'Un Libro Arcobaleno brilla sullo scaffale! Tirandolo si apre un passaggio segreto!',
+  easyRainbowShortcutNotice:
+    'Un bagliore misterioso è risuonato nella Biblioteca Antica... è apparso un Libro Speciale!',
+  easyAutoSmartphoneFound:
+    'Il Libro Speciale Arcobaleno ha brillato e ti ha consegnato automaticamente lo Smartphone con i 20 codici! Ora puoi usarlo anche alle difficoltà Media, Difficile e Incubo della storia principale.',
   smartphoneFound:
     'Hai trovato lo Smartphone Segreto! Ora hai accesso a 20 vantaggi esclusivi!',
   smartphoneTitle: 'Smartphone dei Trucchi',
@@ -272,6 +298,10 @@ const zhCNCheats: CheatBundle = {
     '书架上有一个空位闪烁着微弱的虹光尘埃……仿佛在等待一本极其稀有的书（0.00001%）。',
   rainbowBookFound:
     '书架上出现了一本闪耀的彩虹之书！拉动它后，一道从未见过的秘密入口打开了！',
+  easyRainbowShortcutNotice:
+    '古老图书馆里回荡起一阵异样微光……特别之书出现了！',
+  easyAutoSmartphoneFound:
+    '彩虹特别之书闪烁光芒，自动为你解锁并获得了装有 20 项作弊码的智能手机！现在你也可以在中等、困难以及主线噩梦难度中使用它。',
   smartphoneFound:
     '你找到了秘密智能手机！现已解锁全部 20 项作弊强化功能！',
   smartphoneTitle: '作弊智能手机',

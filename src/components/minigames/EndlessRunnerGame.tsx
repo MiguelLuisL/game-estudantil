@@ -32,6 +32,14 @@ const VIEW_W = 860;
 const VIEW_H = 440;
 const GROUND_Y = 360;
 
+const RUNNER_SECTORS = [
+  { startDist: 0, startMult: 1.0, skyTop: '#040611', skyMid: '#0d1126', skyBot: '#1a1633', horizon: '#2b1930' },
+  { startDist: 140, startMult: 1.22, skyTop: '#070515', skyMid: '#150d2b', skyBot: '#25153c', horizon: '#3b1838' },
+  { startDist: 300, startMult: 1.44, skyTop: '#0c0512', skyMid: '#1b0b22', skyBot: '#30102d', horizon: '#4c162b' },
+  { startDist: 480, startMult: 1.66, skyTop: '#11040b', skyMid: '#260816', skyBot: '#3e0d20', horizon: '#5f1422' },
+  { startDist: 680, startMult: 1.88, skyTop: '#160307', skyMid: '#31060c', skyBot: '#4c0a12', horizon: '#751218' },
+];
+
 type ObstacleKind =
   | 'barrier_low'
   | 'turnstile'
@@ -93,20 +101,30 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const arenaBoxRef = useRef<HTMLDivElement | null>(null);
   const endModalRef = useRef<HTMLDivElement | null>(null);
+  const [startStageIdx, setStartStageIdx] = useState(0);
   const [runSeed, setRunSeed] = useState(0);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
 
+  const onRecordDistanceRef = useRef(onRecordDistance);
+  onRecordDistanceRef.current = onRecordDistance;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+
   const [hud, setHud] = useState({
+    stageIdx: 0,
     distance: 0,
     speedMult: 1.0,
     orbs: 0,
     hasShield: false,
     magnetActive: false,
     speedAlert: false,
+    stageAlert: false,
     crashed: false,
   });
+  const crashedRef = useRef(false);
+  crashedRef.current = hud.crashed;
 
   const inputRef = useRef({
     jumpQueued: false,
@@ -115,6 +133,13 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     landSlideQueued: false,
   });
   const swipeStartRef = useRef<{ id: number; y: number; handled: boolean } | null>(null);
+
+  useEffect(() => {
+    if (paused) {
+      inputRef.current.duckHeld = false;
+      swipeStartRef.current = null;
+    }
+  }, [paused]);
 
   const triggerSlide = useCallback((hold = false) => {
     inputRef.current.slideTimer = 0.68;
@@ -151,6 +176,17 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     inputRef.current.duckHeld = false;
     inputRef.current.slideTimer = 0;
     inputRef.current.landSlideQueued = false;
+    setPaused(false);
+    setRunSeed((s) => s + 1);
+  }, []);
+
+  const selectStage = useCallback((idx: number) => {
+    soundEngine.playUiClick();
+    inputRef.current.jumpQueued = false;
+    inputRef.current.duckHeld = false;
+    inputRef.current.slideTimer = 0;
+    inputRef.current.landSlideQueued = false;
+    setStartStageIdx(idx);
     setPaused(false);
     setRunSeed((s) => s + 1);
   }, []);
@@ -202,9 +238,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     return subscribeDualScreenCommands((cmd) => {
       if (cmd.type !== 'minigame_action' || cmd.minigame !== 'endless_runner') return;
       if (cmd.action === 'jump') {
-        if (!hud.crashed && !pausedRef.current) triggerJump();
+        if (!crashedRef.current && !pausedRef.current) triggerJump();
       } else if (cmd.action === 'slide' || cmd.action === 'duck_down') {
-        if (!hud.crashed && !pausedRef.current) triggerSlide(true);
+        if (!crashedRef.current && !pausedRef.current) triggerSlide(true);
       } else if (cmd.action === 'slide_release' || cmd.action === 'duck_up') {
         inputRef.current.duckHeld = false;
       } else if (cmd.action === 'pause') {
@@ -212,16 +248,35 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       } else if (cmd.action === 'restart') {
         handleRestart();
       } else if (cmd.action === 'back') {
-        onBack();
+        onBackRef.current();
       }
     });
-  }, [ds.externalDisplayActive, hud.crashed, triggerJump, triggerSlide, handleRestart, onBack]);
+  }, [ds.externalDisplayActive, triggerJump, triggerSlide, handleRestart]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const startSector = RUNNER_SECTORS[startStageIdx] ?? RUNNER_SECTORS[0];
+    inputRef.current = {
+      jumpQueued: false,
+      duckHeld: false,
+      slideTimer: 0,
+      landSlideQueued: false,
+    };
+    setHud({
+      stageIdx: startStageIdx,
+      distance: startSector.startDist,
+      speedMult: startSector.startMult,
+      orbs: 0,
+      hasShield: false,
+      magnetActive: false,
+      speedAlert: false,
+      stageAlert: false,
+      crashed: false,
+    });
 
     const player = {
       x: 136,
@@ -231,14 +286,19 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       ducking: false,
       invuln: 0,
       onTrain: false,
+      squashY: 1,
     };
 
-    let distance = 0;
-    let aliveTime = 0;
-    let speedMult = 1.0;
-    let lastTier = 1;
+    let activeSectorIdx = startStageIdx;
+    let distance = startSector.startDist;
+    let aliveTime = (startSector.startMult - 1.0) / 0.04;
+    let speedMult = startSector.startMult;
+    let lastTier = Math.floor(speedMult * 2);
     let speedAlertTimer = 0;
+    let stageAlertTimer = 0;
     let orbs = 0;
+    let orbCombo = 0;
+    let orbComboTimer = 0;
     let hasShield = false;
     let magnetTimer = 0;
     let crashed = false;
@@ -246,11 +306,14 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     let bgScroll = 0;
     let shakeTimer = 0;
     let dustTimer = 0;
+    let stalkerRecoil = 0;
 
     const obstacles: Obstacle[] = [];
     const pickups: Pickup[] = [];
     const particles: Particle[] = [];
     const popups: FloatingPopup[] = [];
+    const afterimages: { x: number; y: number; ducking: boolean; alpha: number }[] = [];
+    const shockwaves: { x: number; y: number; r: number; life: number; color: string }[] = [];
 
     const spawnParticles = (
       x: number,
@@ -442,14 +505,18 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || e.code === 'KeyP') {
         e.preventDefault();
-        setPaused((p) => !p);
-      } else if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && !pausedRef.current) {
+        if (!e.repeat && (!crashed || pausedRef.current)) {
+          setPaused((p) => !p);
+        }
+      } else if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && !pausedRef.current && !crashed) {
         e.preventDefault();
-        inputRef.current.slideTimer = 0;
-        inputRef.current.duckHeld = false;
-        inputRef.current.landSlideQueued = false;
-        inputRef.current.jumpQueued = true;
-      } else if ((e.code === 'ArrowDown' || e.code === 'KeyS') && !pausedRef.current) {
+        if (!e.repeat) {
+          inputRef.current.slideTimer = 0;
+          inputRef.current.duckHeld = false;
+          inputRef.current.landSlideQueued = false;
+          inputRef.current.jumpQueued = true;
+        }
+      } else if ((e.code === 'ArrowDown' || e.code === 'KeyS') && !pausedRef.current && !crashed) {
         e.preventDefault();
         if (!e.repeat) {
           inputRef.current.slideTimer = 0.68;
@@ -463,12 +530,18 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         inputRef.current.duckHeld = false;
       }
     };
+    const onBlur = () => {
+      inputRef.current.duckHeld = false;
+      swipeStartRef.current = null;
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
 
     const gpTracker = new GamepadButtonTracker();
     let lastTime = performance.now();
     let lastHudSync = 0;
+    let terminalHudSynced = false;
     let rafId = 0;
     let gpStickUpPrev = false;
     let gpDuckHeld = false;
@@ -528,9 +601,16 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
           soundEngine.playRunnerSpeedUp();
         }
         if (speedAlertTimer > 0) speedAlertTimer -= dt;
+        if (stageAlertTimer > 0) stageAlertTimer -= dt;
         if (player.invuln > 0) player.invuln -= dt;
         if (magnetTimer > 0) magnetTimer = Math.max(0, magnetTimer - dt);
         if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+        if (orbComboTimer > 0) {
+          orbComboTimer = Math.max(0, orbComboTimer - dt);
+          if (orbComboTimer === 0) orbCombo = 0;
+        }
+        stalkerRecoil = Math.max(0, stalkerRecoil - dt * 1.8);
+        player.squashY += (1 - player.squashY) * Math.min(1, dt * 14);
 
         if (inputRef.current.slideTimer > 0) {
           inputRef.current.slideTimer = Math.max(0, inputRef.current.slideTimer - dt);
@@ -540,8 +620,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         player.ducking = inputRef.current.duckHeld || inputRef.current.slideTimer > 0;
         if (player.ducking && !prevDuck) {
           soundEngine.playRunnerSlide();
+          player.squashY = 0.85;
           if (player.y >= GROUND_Y - 2 || player.onTrain) {
-            spawnParticles(player.x - 10, player.y - 4, 6, '#fbbf24', -140, -40, -60, -10, 2.5);
+            spawnParticles(player.x - 10, player.y - 4, 8, '#fbbf24', -160, -40, -70, -10, 2.5);
           }
         }
 
@@ -552,19 +633,27 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
             player.vy = isDouble ? -600 : -665;
             player.jumpsLeft -= 1;
             player.ducking = false;
+            player.squashY = isDouble ? 1.18 : 1.14;
             inputRef.current.duckHeld = false;
             inputRef.current.slideTimer = 0;
             inputRef.current.landSlideQueued = false;
             soundEngine.playRunnerJump(isDouble);
+            shockwaves.push({
+              x: player.x + 6,
+              y: player.y - 3,
+              r: 6,
+              life: 0.28,
+              color: isDouble ? '#38bdf8' : '#cbd5e1',
+            });
             spawnParticles(
               player.x,
               player.y - 4,
-              isDouble ? 9 : 6,
+              isDouble ? 11 : 7,
               isDouble ? '#38bdf8' : '#cbd5e1',
-              -90,
-              60,
-              -80,
-              20,
+              -95,
+              65,
+              -85,
+              25,
               isDouble ? 3.5 : 2.8
             );
           }
@@ -592,7 +681,15 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
 
         if (player.y >= activeSurfaceY) {
           if (player.vy > 220) {
-            spawnParticles(player.x, activeSurfaceY - 2, 5, '#94a3b8', -90, 40, -70, -10, 2.4);
+            player.squashY = 0.82;
+            shockwaves.push({
+              x: player.x + 6,
+              y: activeSurfaceY - 2,
+              r: 5,
+              life: 0.24,
+              color: landedOnSurface ? '#fbbf24' : '#94a3b8',
+            });
+            spawnParticles(player.x, activeSurfaceY - 2, 6, '#94a3b8', -100, 45, -75, -10, 2.5);
           }
           player.y = activeSurfaceY;
           player.vy = 0;
@@ -606,21 +703,29 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
           player.onTrain = false;
         }
 
-        // Running / sliding dust trail
+        // Running / sliding dust & friction sparks trail
         dustTimer -= dt;
-        if (dustTimer <= 0 && (player.y >= GROUND_Y - 2 || player.onTrain)) {
-          dustTimer = player.ducking ? 0.045 : 0.11;
-          spawnParticles(
-            player.x - 14,
-            player.y - 3,
-            1,
-            player.ducking ? '#fbbf24' : 'rgba(203, 213, 225, 0.55)',
-            -120,
-            -50,
-            -35,
-            -5,
-            player.ducking ? 2.6 : 3
-          );
+        if (dustTimer <= 0) {
+          if (speedMult >= 1.25 || player.jumpsLeft === 0) {
+            afterimages.push({ x: player.x, y: player.y, ducking: player.ducking, alpha: 0.36 });
+            if (afterimages.length > 5) afterimages.shift();
+          }
+          if (player.y >= GROUND_Y - 2 || player.onTrain) {
+            dustTimer = player.ducking ? 0.038 : 0.095;
+            spawnParticles(
+              player.x - 14,
+              player.y - 3,
+              player.ducking ? 2 : 1,
+              player.ducking ? '#fde047' : 'rgba(203, 213, 225, 0.55)',
+              -145,
+              -55,
+              player.ducking ? -65 : -35,
+              -5,
+              player.ducking ? 2.4 : 3
+            );
+          } else {
+            dustTimer = 0.08;
+          }
         }
 
         distance += (currentSpeed * dt) / 28;
@@ -685,6 +790,7 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
               hasShield = false;
               player.invuln = 1.25;
               shakeTimer = 0.22;
+              stalkerRecoil = 1.0;
               spawnParticles(player.x, player.y - pH / 2, 18, '#38bdf8', -220, 220, -220, 120, 4);
               obstacles.splice(i, 1);
               soundEngine.playRunnerShieldBreak();
@@ -694,7 +800,7 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
               spawnParticles(player.x, player.y - pH / 2, 22, '#f87171', -240, 240, -260, 140, 4.2);
               soundEngine.playHitDamage();
               soundEngine.playMinigameFail();
-              onRecordDistance(Math.floor(distance));
+              onRecordDistanceRef.current(Math.floor(distance));
             }
           }
         }
@@ -724,26 +830,50 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
             pk.collected = true;
             if (pk.kind === 'shield') {
               hasShield = true;
+              stalkerRecoil = 0.7;
               soundEngine.playItemPickup();
-              spawnParticles(pk.x, pk.y, 12, '#38bdf8', -130, 130, -130, 130, 3.2);
+              spawnParticles(pk.x, pk.y, 14, '#38bdf8', -130, 130, -130, 130, 3.2);
               popups.push({ x: pk.x, y: pk.y - 10, vy: -55, text: 'SHIELD', color: '#38bdf8', life: 0.75 });
             } else if (pk.kind === 'magnet') {
               magnetTimer = 7.5;
+              stalkerRecoil = 0.7;
               soundEngine.playRunnerMagnet();
-              spawnParticles(pk.x, pk.y, 14, '#e879f9', -150, 150, -150, 150, 3.4);
+              spawnParticles(pk.x, pk.y, 16, '#e879f9', -150, 150, -150, 150, 3.4);
               popups.push({ x: pk.x, y: pk.y - 10, vy: -55, text: 'MAGNET', color: '#f0abfc', life: 0.8 });
             } else {
               orbs += 1;
-              distance += 5;
-              soundEngine.playCandyCollect(orbs % 6, false);
-              spawnParticles(pk.x, pk.y, 6, '#fbbf24', -90, 90, -120, 40, 2.6);
-              popups.push({ x: pk.x, y: pk.y - 8, vy: -48, text: '+5m', color: '#fde047', life: 0.55 });
+              orbCombo = Math.min(4, orbCombo + 1);
+              orbComboTimer = 1.45;
+              const bonusMeters = orbCombo >= 3 ? 10 : orbCombo === 2 ? 7 : 5;
+              distance += bonusMeters;
+              soundEngine.playCandyCollect(orbs % 6, orbCombo >= 3);
+              spawnParticles(pk.x, pk.y, 7, '#fbbf24', -95, 95, -125, 40, 2.7);
+              popups.push({
+                x: pk.x,
+                y: pk.y - 8,
+                vy: -52,
+                text: orbCombo >= 2 ? `+${bonusMeters}m ×${orbCombo}` : `+${bonusMeters}m`,
+                color: orbCombo >= 3 ? '#f472b6' : '#fde047',
+                life: 0.62,
+              });
             }
+          }
+        }
+
+        // Automatic sector progression based on distance milestones
+        for (let k = RUNNER_SECTORS.length - 1; k >= 0; k--) {
+          if (distance >= RUNNER_SECTORS[k].startDist) {
+            if (k > activeSectorIdx) {
+              activeSectorIdx = k;
+              stageAlertTimer = 2.0;
+              soundEngine.playRunnerSpeedUp();
+            }
+            break;
           }
         }
       }
 
-      // Update particles & floating popups even briefly after crash
+      // Update particles, shockwaves, afterimages & floating popups
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.x += pt.vx * dt;
@@ -751,6 +881,18 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         pt.vy += 420 * dt;
         pt.life -= dt;
         if (pt.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.r += 110 * dt;
+        sw.life -= dt;
+        if (sw.life <= 0) shockwaves.splice(i, 1);
+      }
+      for (let i = afterimages.length - 1; i >= 0; i--) {
+        const af = afterimages[i];
+        af.x -= 280 * dt;
+        af.alpha -= dt * 1.4;
+        if (af.alpha <= 0) afterimages.splice(i, 1);
       }
       for (let i = popups.length - 1; i >= 0; i--) {
         const pp = popups[i];
@@ -769,14 +911,21 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       const DX = 24;
       const DY = -16;
 
-      // 1. Atmospheric Twilight Sky + Stars + Drifting Clouds + Shaded Full Moon
+      // 1. Atmospheric Twilight / Blood-Eclipse Sky + Stars + Drifting Clouds + Shaded Moon
+      const dreadFactor = Math.min(1, (speedMult - 1.0) / 1.15);
+      const secPal = RUNNER_SECTORS[activeSectorIdx] ?? RUNNER_SECTORS[0];
       const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      skyGrad.addColorStop(0, '#040611');
-      skyGrad.addColorStop(0.42, '#0d1126');
-      skyGrad.addColorStop(0.78, '#1a1633');
-      skyGrad.addColorStop(1, '#2b1930');
+      skyGrad.addColorStop(0, secPal.skyTop);
+      skyGrad.addColorStop(0.42, secPal.skyMid);
+      skyGrad.addColorStop(0.78, secPal.skyBot);
+      skyGrad.addColorStop(1, secPal.horizon);
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      if (speedAlertTimer > 1.45) {
+        ctx.fillStyle = `rgba(220, 38, 38, ${((speedAlertTimer - 1.45) * 0.45).toFixed(2)})`;
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      }
 
       for (let i = 0; i < 36; i++) {
         const sx = ((i * 197 + 41) % (VIEW_W - 20)) + 10;
@@ -788,20 +937,20 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
 
       const moonX = 708;
       const moonY = 74;
-      const moonCorona = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 138);
-      moonCorona.addColorStop(0, 'rgba(226, 232, 240, 0.36)');
-      moonCorona.addColorStop(0.35, 'rgba(148, 163, 184, 0.14)');
-      moonCorona.addColorStop(0.7, 'rgba(139, 92, 246, 0.05)');
+      const moonCorona = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 146);
+      moonCorona.addColorStop(0, dreadFactor > 0.5 ? 'rgba(248, 113, 113, 0.42)' : 'rgba(226, 232, 240, 0.36)');
+      moonCorona.addColorStop(0.35, dreadFactor > 0.5 ? 'rgba(185, 28, 28, 0.18)' : 'rgba(148, 163, 184, 0.14)');
+      moonCorona.addColorStop(0.7, 'rgba(139, 92, 246, 0.06)');
       moonCorona.addColorStop(1, 'rgba(15, 23, 42, 0)');
       ctx.fillStyle = moonCorona;
       ctx.beginPath();
-      ctx.arc(moonX, moonY, 138, 0, Math.PI * 2);
+      ctx.arc(moonX, moonY, 146, 0, Math.PI * 2);
       ctx.fill();
 
       const moonBody = ctx.createRadialGradient(moonX - 8, moonY - 9, 4, moonX, moonY, 28);
-      moonBody.addColorStop(0, '#f8fafc');
-      moonBody.addColorStop(0.65, '#cbd5e1');
-      moonBody.addColorStop(1, '#64748b');
+      moonBody.addColorStop(0, dreadFactor > 0.5 ? '#fecaca' : '#f8fafc');
+      moonBody.addColorStop(0.65, dreadFactor > 0.5 ? '#ef4444' : '#cbd5e1');
+      moonBody.addColorStop(1, dreadFactor > 0.5 ? '#7f1d1d' : '#64748b');
       ctx.fillStyle = moonBody;
       ctx.beginPath();
       ctx.arc(moonX, moonY, 27, 0, Math.PI * 2);
@@ -1130,8 +1279,32 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       ctx.fillRect(0, GROUND_Y + 24, VIEW_W, 5);
       ctx.fillStyle = '#fde68a';
       ctx.fillRect(0, GROUND_Y + 24, VIEW_W, 1.5);
-      ctx.fillStyle = '#1b1623';
+      const apronGrad = ctx.createLinearGradient(0, GROUND_Y + 29, 0, VIEW_H);
+      apronGrad.addColorStop(0, '#1b1623');
+      apronGrad.addColorStop(0.5, '#120f1a');
+      apronGrad.addColorStop(1, '#08060d');
+      ctx.fillStyle = apronGrad;
       ctx.fillRect(0, GROUND_Y + 29, VIEW_W, VIEW_H - (GROUND_Y + 29));
+
+      // Wet platform specular reflections from station lamps + drifting spectral rail fog
+      for (let x = -wallScroll; x < VIEW_W + 280; x += 280) {
+        const reflGrad = ctx.createRadialGradient(x + 29, GROUND_Y + 52, 4, x + 29, GROUND_Y + 52, 56);
+        reflGrad.addColorStop(0, 'rgba(253, 224, 71, 0.16)');
+        reflGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = reflGrad;
+        ctx.fillRect(x - 30, GROUND_Y + 30, 120, 48);
+      }
+
+      const mistScroll = (bgScroll * 1.15) % 320;
+      for (let mx = -mistScroll - 100; mx < VIEW_W + 320; mx += 320) {
+        const mistGrad = ctx.createRadialGradient(mx + 140, GROUND_Y + 6, 10, mx + 140, GROUND_Y + 6, 140);
+        mistGrad.addColorStop(0, dreadFactor > 0.5 ? 'rgba(220, 38, 38, 0.14)' : 'rgba(148, 163, 184, 0.13)');
+        mistGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = mistGrad;
+        ctx.beginPath();
+        ctx.ellipse(mx + 140, GROUND_Y + 8, 145, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // 6. Oblique 2.5D Extruded Pickups (Coins with 3D rim, Shield & Magnet)
       pickups.forEach((pk) => {
@@ -1836,7 +2009,66 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         ctx.restore();
       });
 
-      // 8. Depth-Layered 2.5D Runner Character + Oblique Ground Contact Shadow
+      // 7.5 Haunted Spectral Stalker Gliding Behind Runner (Atmospheric Pursuer)
+      {
+        const stalkerX = 44 - stalkerRecoil * 24 + Math.sin(now * 0.0045) * 7;
+        const stalkerY = GROUND_Y - 12 + Math.sin(now * 0.006) * 6;
+        const aura = ctx.createRadialGradient(stalkerX, stalkerY - 34, 4, stalkerX, stalkerY - 34, 58);
+        aura.addColorStop(0, 'rgba(220, 38, 38, 0.44)');
+        aura.addColorStop(0.55, 'rgba(88, 28, 135, 0.22)');
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(stalkerX, stalkerY - 34, 58, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tattered spectral cloak body
+        ctx.fillStyle = '#09060d';
+        ctx.beginPath();
+        ctx.moveTo(stalkerX - 18, stalkerY + 4);
+        ctx.quadraticCurveTo(stalkerX - 16, stalkerY - 58, stalkerX + 4, stalkerY - 64);
+        ctx.quadraticCurveTo(stalkerX + 20, stalkerY - 52, stalkerX + 18, stalkerY - 2);
+        ctx.lineTo(stalkerX + 7, stalkerY - 9 + Math.sin(now * 0.015) * 4);
+        ctx.lineTo(stalkerX - 2, stalkerY + 2 + Math.cos(now * 0.015) * 4);
+        ctx.lineTo(stalkerX - 10, stalkerY - 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing crimson eyes
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(stalkerX + 5, stalkerY - 49, 2.4, 0, Math.PI * 2);
+        ctx.arc(stalkerX + 12, stalkerY - 49, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 8. Depth-Layered 2.5D Runner Character + Afterimages + Shockwaves + Ground Contact Shadow
+      for (const sw of shockwaves) {
+        const alpha = Math.max(0, sw.life / 0.28);
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = alpha * 0.7;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(sw.x, sw.y, sw.r, sw.r * 0.28, -0.08, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const af of afterimages) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, af.alpha * 0.55);
+        ctx.translate(af.x + 5, af.y + DY * 0.22);
+        ctx.fillStyle = magnetTimer > 0 ? '#e879f9' : '#38bdf8';
+        ctx.beginPath();
+        if (af.ducking) {
+          ctx.ellipse(-2, -14, 18, 9, -0.2, 0, Math.PI * 2);
+        } else {
+          ctx.ellipse(0, -30, 12, 24, 0.14, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
       const shadowDist = Math.max(0, GROUND_Y - player.y);
       const shadowScale = Math.max(0.35, 1 - shadowDist / 220);
       ctx.fillStyle = `rgba(0, 0, 0, ${(0.5 * shadowScale).toFixed(2)})`;
@@ -1857,6 +2089,8 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         ctx.globalAlpha = 0.45;
       }
       ctx.translate(player.x + 5, player.y + (player.onTrain ? DY * 0.28 : DY * 0.22));
+      const stretchX = 1 / Math.sqrt(Math.max(0.72, player.squashY));
+      ctx.scale(stretchX, player.squashY);
 
       if (hasShield) {
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
@@ -1918,6 +2152,8 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         ctx.beginPath();
         ctx.arc(-11, -21, 8.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-7, -23, 2.2, 2.2);
         ctx.fillStyle = hairColor;
         ctx.beginPath();
         ctx.arc(-12, -23, 9, Math.PI * 0.8, Math.PI * 2.15);
@@ -1980,7 +2216,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         ctx.closePath();
         ctx.fill();
 
-        // 2.5D Torso + side shoulder bevel + collar
+        // 2.5D Torso + side shoulder bevel + collar + backpack
+        ctx.fillStyle = '#1e1b2e';
+        ctx.fillRect(-14, -42, 5, 18);
         ctx.fillStyle = blazerBot;
         ctx.beginPath();
         ctx.moveTo(10, -44);
@@ -2002,6 +2240,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         ctx.lineTo(1, -35);
         ctx.closePath();
         ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-1, -31, 2, 2);
+        ctx.fillRect(-1, -26, 2, 2);
 
         // Near lit arm
         ctx.strokeStyle = '#f2c8b8';
@@ -2018,6 +2259,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         ctx.beginPath();
         ctx.arc(1, -53, 9.5, 0, Math.PI * 2);
         ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(5, -55, 2.4, 2.8);
 
         ctx.fillStyle = hairColor;
         ctx.beginPath();
@@ -2050,20 +2294,26 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       });
       ctx.globalAlpha = 1;
 
-      // 10. Speed lines at high velocity
-      if (speedMult >= 1.35) {
-        const intensity = Math.min(0.45, (speedMult - 1.35) * 0.35);
+      // 10. Speed lines + subtle atmospheric edge vignette
+      if (speedMult >= 1.3) {
+        const intensity = Math.min(0.45, (speedMult - 1.3) * 0.35);
         ctx.strokeStyle = `rgba(226, 232, 240, ${intensity})`;
         ctx.lineWidth = 1.5;
-        for (let i = 0; i < 6; i++) {
-          const ly = 32 + ((i * 61) % (GROUND_Y - 50));
-          const lx = VIEW_W - (((now * 1.1 + i * 190) % (VIEW_W + 140)));
+        for (let i = 0; i < 7; i++) {
+          const ly = 32 + ((i * 57) % (GROUND_Y - 50));
+          const lx = VIEW_W - (((now * 1.15 + i * 190) % (VIEW_W + 140)));
           ctx.beginPath();
           ctx.moveTo(lx, ly);
-          ctx.lineTo(lx + 72, ly);
+          ctx.lineTo(lx + 78, ly);
           ctx.stroke();
         }
       }
+
+      const vig = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.38, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.68);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, `rgba(4, 2, 10, ${(0.34 + dreadFactor * 0.22).toFixed(2)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
       // Magnet active bar indicator on canvas
       if (magnetTimer > 0 && !crashed) {
@@ -2080,15 +2330,18 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
 
       ctx.restore();
 
-      if (now - lastHudSync > 80 || crashed) {
+      if (now - lastHudSync > 80 || (crashed && !terminalHudSynced)) {
         lastHudSync = now;
+        if (crashed) terminalHudSynced = true;
         setHud({
+          stageIdx: activeSectorIdx,
           distance: Math.floor(distance),
           speedMult: Number(speedMult.toFixed(1)),
           orbs,
           hasShield,
           magnetActive: magnetTimer > 0,
           speedAlert: speedAlertTimer > 0,
+          stageAlert: stageAlertTimer > 0,
           crashed,
         });
       }
@@ -2101,8 +2354,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
-  }, [gender, onRecordDistance, runSeed]);
+  }, [gender, runSeed, startStageIdx]);
 
   const headerBar = (
     <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 px-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] py-1.5 sm:py-2 pt-[max(0.35rem,env(safe-area-inset-top))] bg-[#0e0b12] border-b border-[#31242b] shrink-0">
@@ -2124,6 +2378,22 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono-tabular">
+        <div className="flex items-center gap-1">
+          {RUNNER_SECTORS.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => selectStage(i)}
+              data-testid={`runner-stage-btn-${i + 1}`}
+              className={`min-h-[28px] min-w-[26px] px-1.5 border cursor-pointer shrink-0 ${
+                hud.stageIdx === i
+                  ? 'bg-red-900 border-red-400 text-white font-bold'
+                  : 'bg-[#19131c] border-[#3d2e39] text-zinc-400 hover:text-white'
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
         <div className="bg-[#161119] border border-[#362832] px-2 py-1 text-zinc-100">
           {t.runner.distance}: <span className="text-amber-300 font-bold">{hud.distance}m</span>
         </div>
@@ -2210,9 +2480,11 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         className="block max-w-full max-h-full aspect-[860/440] border border-[#382631] shadow-2xl touch-none"
       />
 
-      {hud.speedAlert && !hud.crashed && !paused && (
+      {(hud.speedAlert || hud.stageAlert) && !hud.crashed && !paused && (
         <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 bg-red-900/95 border border-red-400 px-4 py-1 text-xs font-bold tracking-wider text-white">
-          {t.runner.speedUpAlert} x{hud.speedMult.toFixed(1)}
+          {hud.stageAlert
+            ? `${t.stageLabel} ${hud.stageIdx + 1}/${RUNNER_SECTORS.length}`
+            : `${t.runner.speedUpAlert} x${hud.speedMult.toFixed(1)}`}
         </div>
       )}
 

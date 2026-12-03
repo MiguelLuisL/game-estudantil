@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { ArrowLeft, Flag, Pause, RotateCcw, Trophy } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Pause, RotateCcw, Trophy } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode, Gender } from '../../types/game';
@@ -19,14 +19,28 @@ interface Kart3DGameProps {
   t: MinigameBundle;
   gender: Gender;
   controlMode?: ControlMode;
+  wonLevels?: number[];
   pauseLabel?: string;
   resumeLabel?: string;
   onBack: () => void;
   onRecordWin: (levelIndex: number, timeSec: number) => void;
 }
 
+type HorrorTheme =
+  | 'school_courtyard'
+  | 'cemetery'
+  | 'cursed_woods'
+  | 'asylum_ward'
+  | 'blood_lake'
+  | 'catacombs'
+  | 'forbidden_library'
+  | 'boiler_hell'
+  | 'crimson_cathedral'
+  | 'final_abyss';
+
 interface LevelSpec {
   id: number;
+  horrorTheme: HorrorTheme;
   skyColor: number;
   fogColor: number;
   fogDensity: number;
@@ -34,160 +48,399 @@ interface LevelSpec {
   hemiGround: number;
   sunColor: number;
   sunIntensity: number;
+  moonColor: number;
   groundColorA: string;
   groundColorB: string;
   curbColorA: string;
   curbColorB: string;
   barrierAccent: number;
+  lampColor: number;
   roadWidth: number;
   aiSpeedBase: number;
   boostCount: number;
-  nightLights: boolean;
   waypoints: [number, number, number][];
 }
 
 const LEVELS: LevelSpec[] = [
   {
     id: 0,
-    // Golden-Hour International Kartódromo
-    skyColor: 0x2b3e5d,
-    fogColor: 0x334766,
-    fogDensity: 0.0028,
-    hemiSky: 0x9ec5ff,
-    hemiGround: 0x263d24,
-    sunColor: 0xffdfad,
-    sunIntensity: 2.1,
-    groundColorA: '#233c22',
-    groundColorB: '#1c321b',
+    // 1. Midnight School Courtyard
+    horrorTheme: 'school_courtyard',
+    skyColor: 0x0b1022,
+    fogColor: 0x101730,
+    fogDensity: 0.0036,
+    hemiSky: 0x6f8cd6,
+    hemiGround: 0x18241d,
+    sunColor: 0xcbd5ff,
+    sunIntensity: 1.55,
+    moonColor: 0xe2e8f0,
+    groundColorA: '#17231e',
+    groundColorB: '#121b18',
     curbColorA: '#dc2626',
-    curbColorB: '#f8fafc',
+    curbColorB: '#cbd5e1',
     barrierAccent: 0xdc2626,
-    roadWidth: 13.5,
-    aiSpeedBase: 39,
+    lampColor: 0xfef08a,
+    roadWidth: 14.0,
+    aiSpeedBase: 37,
     boostCount: 4,
-    nightLights: false,
     waypoints: [
-      [0, 0, 74],
-      [48, 0, 74],
-      [82, 0, 56],
-      [88, 0, 14],
-      [62, 0, -14],
-      [78, 0, -56],
-      [44, 0, -82],
+      [0, 0, 76],
+      [48, 0, 76],
+      [84, 0, 56],
+      [90, 0, 14],
+      [64, 0, -14],
+      [82, 0, -56],
+      [44, 0, -84],
       [-6, 0, -68],
-      [-52, 0, -82],
-      [-86, 0, -52],
+      [-54, 0, -84],
+      [-88, 0, -52],
       [-76, 0, -6],
-      [-92, 0, 34],
-      [-62, 0, 70],
+      [-92, 0, 36],
+      [-62, 0, 72],
     ],
   },
   {
     id: 1,
-    // Sunset Forest Technical Kartway
-    skyColor: 0x1d2538,
-    fogColor: 0x252b3f,
-    fogDensity: 0.0033,
-    hemiSky: 0x89a8d8,
-    hemiGround: 0x1b2b1d,
-    sunColor: 0xffb370,
-    sunIntensity: 1.85,
-    groundColorA: '#1b2d1f',
-    groundColorB: '#142317',
-    curbColorA: '#f59e0b',
+    // 2. Misty Cemetery
+    horrorTheme: 'cemetery',
+    skyColor: 0x12161f,
+    fogColor: 0x1c232d,
+    fogDensity: 0.0046,
+    hemiSky: 0x8ea3bd,
+    hemiGround: 0x1c211e,
+    sunColor: 0xdbeafe,
+    sunIntensity: 1.35,
+    moonColor: 0xcbd5e1,
+    groundColorA: '#1e2421',
+    groundColorB: '#161b19',
+    curbColorA: '#64748b',
     curbColorB: '#1e293b',
-    barrierAccent: 0xf59e0b,
-    roadWidth: 12.6,
-    aiSpeedBase: 43,
+    barrierAccent: 0x38bdf8,
+    lampColor: 0x67e8f9,
+    roadWidth: 13.4,
+    aiSpeedBase: 40,
     boostCount: 4,
-    nightLights: true,
     waypoints: [
       [0, 0, 82],
       [56, 0, 82],
-      [96, 0, 58],
-      [98, 0, 12],
-      [56, 0, -4],
-      [88, 0, -44],
-      [68, 0, -84],
-      [14, 0, -76],
-      [-18, 0, -96],
-      [-72, 0, -76],
-      [-94, 0, -28],
-      [-54, 0, 2],
-      [-94, 0, 42],
-      [-64, 0, 78],
+      [96, 0, 52],
+      [84, 0, 8],
+      [98, 0, -38],
+      [62, 0, -82],
+      [10, 0, -62],
+      [-40, 0, -88],
+      [-88, 0, -62],
+      [-96, 0, -12],
+      [-62, 0, 18],
+      [-90, 0, 54],
+      [-58, 0, 82],
     ],
   },
   {
     id: 2,
-    // Midnight Floodlit Crimson Arena
-    skyColor: 0x0d0f1a,
-    fogColor: 0x130e1c,
-    fogDensity: 0.0038,
-    hemiSky: 0x5c72a6,
-    hemiGround: 0x191418,
-    sunColor: 0xe2e8f0,
-    sunIntensity: 1.4,
-    groundColorA: '#1c181d',
-    groundColorB: '#141115',
-    curbColorA: '#e11d48',
-    curbColorB: '#fde047',
-    barrierAccent: 0xe11d48,
-    roadWidth: 11.8,
-    aiSpeedBase: 47,
+    // 3. Whispering Cursed Woods
+    horrorTheme: 'cursed_woods',
+    skyColor: 0x0e1410,
+    fogColor: 0x161f16,
+    fogDensity: 0.0048,
+    hemiSky: 0x6f8f72,
+    hemiGround: 0x141a10,
+    sunColor: 0xfdba74,
+    sunIntensity: 1.45,
+    moonColor: 0xfef3c7,
+    groundColorA: '#172315',
+    groundColorB: '#111a0f',
+    curbColorA: '#f59e0b',
+    curbColorB: '#1c1917',
+    barrierAccent: 0xf59e0b,
+    lampColor: 0xfbbf24,
+    roadWidth: 12.8,
+    aiSpeedBase: 42,
     boostCount: 5,
-    nightLights: true,
     waypoints: [
-      [0, 0, 88],
-      [62, 0, 88],
-      [104, 0, 62],
-      [108, 0, 14],
-      [64, 0, -10],
-      [96, 0, -54],
-      [58, 0, -96],
-      [8, 0, -72],
-      [-26, 0, -102],
-      [-84, 0, -82],
-      [-104, 0, -30],
-      [-60, 0, 4],
-      [-98, 0, 48],
-      [-64, 0, 84],
+      [0, 0, 86],
+      [60, 0, 86],
+      [102, 0, 56],
+      [92, 0, 12],
+      [54, 0, -10],
+      [90, 0, -48],
+      [66, 0, -90],
+      [16, 0, -76],
+      [-22, 0, -98],
+      [-74, 0, -78],
+      [-98, 0, -30],
+      [-56, 0, 4],
+      [-96, 0, 44],
+      [-64, 0, 82],
     ],
   },
   {
     id: 3,
-    // Championship Night Endurance GP
-    skyColor: 0x070812,
-    fogColor: 0x0c0918,
-    fogDensity: 0.004,
-    hemiSky: 0x6b7fd1,
-    hemiGround: 0x13111c,
-    sunColor: 0xdbeafe,
-    sunIntensity: 1.35,
-    groundColorA: '#151320',
-    groundColorB: '#100e18',
-    curbColorA: '#9333ea',
+    // 4. Abandoned Asylum Ward
+    horrorTheme: 'asylum_ward',
+    skyColor: 0x081316,
+    fogColor: 0x0e1f22,
+    fogDensity: 0.0046,
+    hemiSky: 0x5ea8a5,
+    hemiGround: 0x13191b,
+    sunColor: 0xccfbf1,
+    sunIntensity: 1.38,
+    moonColor: 0x99f6e4,
+    groundColorA: '#1b2426',
+    groundColorB: '#131b1c',
+    curbColorA: '#14b8a6',
     curbColorB: '#f1f5f9',
-    barrierAccent: 0x9333ea,
-    roadWidth: 11.2,
-    aiSpeedBase: 51,
+    barrierAccent: 0x14b8a6,
+    lampColor: 0x5eead4,
+    roadWidth: 12.4,
+    aiSpeedBase: 44,
     boostCount: 5,
-    nightLights: true,
+    waypoints: [
+      [0, 0, 88],
+      [64, 0, 88],
+      [104, 0, 62],
+      [104, 0, 12],
+      [62, 0, -14],
+      [102, 0, -56],
+      [74, 0, -96],
+      [16, 0, -96],
+      [-14, 0, -68],
+      [-66, 0, -96],
+      [-104, 0, -60],
+      [-96, 0, -8],
+      [-58, 0, 22],
+      [-100, 0, 52],
+      [-68, 0, 88],
+    ],
+  },
+  {
+    id: 4,
+    // 5. Blood Lake (Lake Street Nightmare)
+    horrorTheme: 'blood_lake',
+    skyColor: 0x1a060b,
+    fogColor: 0x260911,
+    fogDensity: 0.0042,
+    hemiSky: 0xb91c1c,
+    hemiGround: 0x1a090d,
+    sunColor: 0xfca5a5,
+    sunIntensity: 1.45,
+    moonColor: 0xef4444,
+    groundColorA: '#231015',
+    groundColorB: '#180a0e',
+    curbColorA: '#e11d48',
+    curbColorB: '#0f172a',
+    barrierAccent: 0xe11d48,
+    lampColor: 0xf87171,
+    roadWidth: 12.0,
+    aiSpeedBase: 46,
+    boostCount: 5,
+    waypoints: [
+      [0, 0, 92],
+      [68, 0, 92],
+      [112, 0, 58],
+      [110, 0, 6],
+      [74, 0, -32],
+      [96, 0, -78],
+      [48, 0, -104],
+      [0, 0, -74],
+      [-52, 0, -102],
+      [-104, 0, -72],
+      [-106, 0, -18],
+      [-68, 0, 14],
+      [-104, 0, 54],
+      [-68, 0, 90],
+    ],
+  },
+  {
+    id: 5,
+    // 6. Cursed Catacombs & Crypt
+    horrorTheme: 'catacombs',
+    skyColor: 0x0c080a,
+    fogColor: 0x140d0e,
+    fogDensity: 0.005,
+    hemiSky: 0xa16207,
+    hemiGround: 0x160f0d,
+    sunColor: 0xfed7aa,
+    sunIntensity: 1.32,
+    moonColor: 0xfb923c,
+    groundColorA: '#1c1715',
+    groundColorB: '#14100e',
+    curbColorA: '#ea580c',
+    curbColorB: '#e7e5e4',
+    barrierAccent: 0xea580c,
+    lampColor: 0xfb923c,
+    roadWidth: 11.8,
+    aiSpeedBase: 48,
+    boostCount: 5,
     waypoints: [
       [0, 0, 94],
-      [70, 0, 94],
-      [114, 0, 66],
-      [116, 0, 12],
-      [66, 0, -8],
-      [108, 0, -56],
-      [72, 0, -104],
-      [18, 0, -82],
-      [-14, 0, -112],
-      [-74, 0, -98],
-      [-114, 0, -48],
-      [-72, 0, -14],
-      [-110, 0, 32],
-      [-76, 0, 88],
+      [62, 0, 94],
+      [106, 0, 64],
+      [102, 0, 14],
+      [56, 0, 2],
+      [98, 0, -44],
+      [78, 0, -98],
+      [22, 0, -102],
+      [-14, 0, -70],
+      [-58, 0, -104],
+      [-106, 0, -68],
+      [-102, 0, -16],
+      [-64, 0, 16],
+      [-102, 0, 58],
+      [-64, 0, 94],
+    ],
+  },
+  {
+    id: 6,
+    // 7. Forbidden Infinite Library
+    horrorTheme: 'forbidden_library',
+    skyColor: 0x090716,
+    fogColor: 0x110c24,
+    fogDensity: 0.0044,
+    hemiSky: 0x7c3aed,
+    hemiGround: 0x130d1e,
+    sunColor: 0xddd6fe,
+    sunIntensity: 1.38,
+    moonColor: 0xc084fc,
+    groundColorA: '#1a1329',
+    groundColorB: '#120d1d',
+    curbColorA: '#9333ea',
+    curbColorB: '#fde047',
+    barrierAccent: 0xa855f7,
+    lampColor: 0xfde047,
+    roadWidth: 11.5,
+    aiSpeedBase: 50,
+    boostCount: 6,
+    waypoints: [
+      [0, 0, 96],
+      [76, 0, 96],
+      [118, 0, 68],
+      [118, 0, 20],
+      [76, 0, -2],
+      [114, 0, -42],
+      [92, 0, -96],
+      [24, 0, -96],
+      [-24, 0, -76],
+      [-86, 0, -96],
+      [-118, 0, -54],
+      [-108, 0, -4],
+      [-66, 0, 24],
+      [-114, 0, 60],
+      [-76, 0, 96],
+    ],
+  },
+  {
+    id: 7,
+    // 8. Hell Boilers Factory
+    horrorTheme: 'boiler_hell',
+    skyColor: 0x190905,
+    fogColor: 0x261008,
+    fogDensity: 0.0046,
+    hemiSky: 0xea580c,
+    hemiGround: 0x1c0d07,
+    sunColor: 0xfdba74,
+    sunIntensity: 1.5,
+    moonColor: 0xf97316,
+    groundColorA: '#24140e',
+    groundColorB: '#190d09',
+    curbColorA: '#facc15',
+    curbColorB: '#18181b',
+    barrierAccent: 0xf97316,
+    lampColor: 0xfdba74,
+    roadWidth: 11.2,
+    aiSpeedBase: 52,
+    boostCount: 6,
+    waypoints: [
+      [0, 0, 98],
+      [72, 0, 98],
+      [116, 0, 64],
+      [110, 0, 12],
+      [62, 0, -10],
+      [108, 0, -58],
+      [68, 0, -106],
+      [12, 0, -84],
+      [-26, 0, -110],
+      [-86, 0, -94],
+      [-118, 0, -44],
+      [-74, 0, -8],
+      [-114, 0, 42],
+      [-74, 0, 94],
+    ],
+  },
+  {
+    id: 8,
+    // 9. Crimson Moon Cathedral
+    horrorTheme: 'crimson_cathedral',
+    skyColor: 0x14040a,
+    fogColor: 0x210710,
+    fogDensity: 0.0044,
+    hemiSky: 0xe11d48,
+    hemiGround: 0x17090f,
+    sunColor: 0xfecdd3,
+    sunIntensity: 1.4,
+    moonColor: 0xf43f5e,
+    groundColorA: '#1d121a',
+    groundColorB: '#140c12',
+    curbColorA: '#be123c',
+    curbColorB: '#f8fafc',
+    barrierAccent: 0xf43f5e,
+    lampColor: 0xfda4af,
+    roadWidth: 11.0,
+    aiSpeedBase: 54,
+    boostCount: 6,
+    waypoints: [
+      [0, 0, 102],
+      [78, 0, 102],
+      [122, 0, 66],
+      [122, 0, 10],
+      [72, 0, -16],
+      [112, 0, -64],
+      [68, 0, -110],
+      [12, 0, -88],
+      [-22, 0, -114],
+      [-84, 0, -100],
+      [-122, 0, -50],
+      [-78, 0, -12],
+      [-120, 0, 38],
+      [-78, 0, 96],
+    ],
+  },
+  {
+    id: 9,
+    // 10. Final Abyssal Cataclysm GP
+    horrorTheme: 'final_abyss',
+    skyColor: 0x05030a,
+    fogColor: 0x0c0617,
+    fogDensity: 0.0042,
+    hemiSky: 0x9333ea,
+    hemiGround: 0x140716,
+    sunColor: 0xf5d0fe,
+    sunIntensity: 1.45,
+    moonColor: 0xdc2626,
+    groundColorA: '#130c1c',
+    groundColorB: '#0b0711',
+    curbColorA: '#dc2626',
+    curbColorB: '#9333ea',
+    barrierAccent: 0xdc2626,
+    lampColor: 0xe879f9,
+    roadWidth: 10.7,
+    aiSpeedBase: 56,
+    boostCount: 7,
+    waypoints: [
+      [0, 0, 108],
+      [82, 0, 108],
+      [128, 0, 72],
+      [124, 0, 14],
+      [72, 0, -12],
+      [118, 0, -66],
+      [74, 0, -116],
+      [18, 0, -90],
+      [-24, 0, -118],
+      [-90, 0, -102],
+      [-126, 0, -48],
+      [-78, 0, -10],
+      [-122, 0, 42],
+      [-82, 0, 102],
     ],
   },
 ];
@@ -202,6 +455,120 @@ const _vRel = new THREE.Vector3();
 const _camTarget = new THREE.Vector3();
 const _lookTarget = new THREE.Vector3();
 const _dummyObj = new THREE.Object3D();
+
+function createCarbonFiberTextures(maxAniso: number): {
+  map: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 64;
+  const colCanvas = document.createElement('canvas');
+  colCanvas.width = size;
+  colCanvas.height = size;
+  const cCtx = colCanvas.getContext('2d')!;
+
+  const rghCanvas = document.createElement('canvas');
+  rghCanvas.width = size;
+  rghCanvas.height = size;
+  const rCtx = rghCanvas.getContext('2d')!;
+
+  cCtx.fillStyle = '#14171f';
+  cCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#5a5a5a';
+  rCtx.fillRect(0, 0, size, size);
+
+  const cell = 8;
+  for (let y = 0; y < size; y += cell) {
+    for (let x = 0; x < size; x += cell) {
+      const alt = ((x / cell + y / cell) % 2) === 0;
+      cCtx.fillStyle = alt ? '#232834' : '#0f1218';
+      cCtx.fillRect(x, y, cell, cell / 2);
+      cCtx.fillStyle = alt ? '#181b24' : '#2a303f';
+      cCtx.fillRect(x, y + cell / 2, cell, cell / 2);
+
+      rCtx.fillStyle = alt ? '#3c3c3c' : '#787878';
+      rCtx.fillRect(x, y, cell, cell / 2);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(colCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(8, 8);
+  map.anisotropy = maxAniso;
+
+  const roughnessMap = new THREE.CanvasTexture(rghCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(8, 8);
+  roughnessMap.anisotropy = maxAniso;
+
+  return { map, roughnessMap };
+}
+
+function createTireTreadTexture(accentCss: string, maxAniso: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#111216';
+  ctx.fillRect(0, 0, 128, 256);
+
+  // Diagonal racing tread grooves
+  ctx.strokeStyle = '#07080b';
+  ctx.lineWidth = 4;
+  for (let y = 0; y < 256; y += 20) {
+    ctx.beginPath();
+    ctx.moveTo(16, y);
+    ctx.lineTo(54, y + 10);
+    ctx.moveTo(112, y);
+    ctx.lineTo(74, y + 10);
+    ctx.stroke();
+  }
+  // Center water channel & worn rubber sheen
+  ctx.fillStyle = '#181a20';
+  ctx.fillRect(56, 0, 16, 256);
+  // Subtle racing sidewall accent stripe
+  ctx.fillStyle = accentCss;
+  ctx.fillRect(4, 0, 5, 256);
+  ctx.fillRect(119, 0, 5, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createDashDisplayTexture(maxAniso: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#040812';
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 124, 60);
+
+  // RPM shift LEDs
+  const ledColors = ['#22c55e', '#22c55e', '#22c55e', '#eab308', '#eab308', '#ef4444', '#ef4444'];
+  ledColors.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(10 + i * 16, 8, 12, 8);
+  });
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 26px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('198 RPM', 64, 48);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
 
 function createAsphaltTextures(maxAniso: number): {
   map: THREE.CanvasTexture;
@@ -219,51 +586,45 @@ function createAsphaltTextures(maxAniso: number): {
   rghCanvas.height = size;
   const rCtx = rghCanvas.getContext('2d')!;
 
-  // Base tarmac
-  cCtx.fillStyle = '#242730';
+  cCtx.fillStyle = '#20222a';
   cCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = '#c8c8c8'; // medium-rough tarmac
+  rCtx.fillStyle = '#c4c4c4';
   rCtx.fillRect(0, 0, size, size);
 
-  // Subtle rubbered racing lines (glossy & darker)
   const leftGroove = cCtx.createLinearGradient(size * 0.16, 0, size * 0.42, 0);
-  leftGroove.addColorStop(0, 'rgba(10,12,16,0)');
-  leftGroove.addColorStop(0.5, 'rgba(10,12,16,0.34)');
-  leftGroove.addColorStop(1, 'rgba(10,12,16,0)');
+  leftGroove.addColorStop(0, 'rgba(8,10,14,0)');
+  leftGroove.addColorStop(0.5, 'rgba(8,10,14,0.38)');
+  leftGroove.addColorStop(1, 'rgba(8,10,14,0)');
   cCtx.fillStyle = leftGroove;
   cCtx.fillRect(size * 0.16, 0, size * 0.26, size);
 
   const rightGroove = cCtx.createLinearGradient(size * 0.58, 0, size * 0.84, 0);
-  rightGroove.addColorStop(0, 'rgba(10,12,16,0)');
-  rightGroove.addColorStop(0.5, 'rgba(10,12,16,0.34)');
-  rightGroove.addColorStop(1, 'rgba(10,12,16,0)');
+  rightGroove.addColorStop(0, 'rgba(8,10,14,0)');
+  rightGroove.addColorStop(0.5, 'rgba(8,10,14,0.38)');
+  rightGroove.addColorStop(1, 'rgba(8,10,14,0)');
   cCtx.fillStyle = rightGroove;
   cCtx.fillRect(size * 0.58, 0, size * 0.26, size);
 
-  // Glossy rubber tracks on roughness map
-  rCtx.fillStyle = 'rgba(110,110,110,0.42)';
+  rCtx.fillStyle = 'rgba(105,105,105,0.45)';
   rCtx.fillRect(size * 0.23, 0, size * 0.12, size);
   rCtx.fillRect(size * 0.65, 0, size * 0.12, size);
 
-  // Mineral aggregate speckle
   for (let i = 0; i < 6500; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
     const w = 1 + (i % 3);
     const bright = i % 3 === 0;
-    cCtx.fillStyle = bright ? 'rgba(255,255,255,0.048)' : 'rgba(0,0,0,0.14)';
+    cCtx.fillStyle = bright ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.16)';
     cCtx.fillRect(x, y, w, w);
-    rCtx.fillStyle = bright ? 'rgba(235,235,235,0.22)' : 'rgba(140,140,140,0.22)';
+    rCtx.fillStyle = bright ? 'rgba(235,235,235,0.22)' : 'rgba(135,135,135,0.22)';
     rCtx.fillRect(x, y, w, w);
   }
 
-  // Crisp FIA outer white track edge lines
-  cCtx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+  cCtx.fillStyle = 'rgba(226, 232, 240, 0.85)';
   cCtx.fillRect(10, 0, 12, size);
   cCtx.fillRect(size - 22, 0, 12, size);
 
-  // Subtle dashed center lane marker
-  cCtx.fillStyle = 'rgba(226, 232, 240, 0.28)';
+  cCtx.fillStyle = 'rgba(226, 232, 240, 0.25)';
   for (let i = 0; i < 4; i++) {
     cCtx.fillRect(size / 2 - 3, i * 128 + 20, 6, 56);
   }
@@ -272,19 +633,19 @@ function createAsphaltTextures(maxAniso: number): {
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(1, 58);
+  map.repeat.set(1, 64);
   map.anisotropy = maxAniso;
 
   const roughnessMap = new THREE.CanvasTexture(rghCanvas);
   roughnessMap.wrapS = THREE.RepeatWrapping;
   roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.repeat.set(1, 58);
+  roughnessMap.repeat.set(1, 64);
   roughnessMap.anisotropy = maxAniso;
 
   const bumpMap = new THREE.CanvasTexture(rghCanvas);
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(1, 58);
+  bumpMap.repeat.set(1, 64);
   bumpMap.anisotropy = maxAniso;
 
   return { map, roughnessMap, bumpMap };
@@ -300,8 +661,7 @@ function createCurbTexture(curbA: string, curbB: string, maxAniso: number): THRE
   for (let i = 0; i < segs; i++) {
     ctx.fillStyle = i % 2 === 0 ? curbA : curbB;
     ctx.fillRect(0, i * h, 128, h);
-    // Scuff & rubber marks
-    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
     ctx.fillRect(8, i * h + 14, 24, h * 0.4);
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
     ctx.fillRect(0, i * h, 128, 4);
@@ -310,7 +670,7 @@ function createCurbTexture(curbA: string, curbB: string, maxAniso: number): THRE
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 95);
+  tex.repeat.set(1, 105);
   tex.anisotropy = maxAniso;
   return tex;
 }
@@ -326,15 +686,15 @@ function createTurfTexture(colorA: string, colorB: string, maxAniso: number): TH
   for (let y = 0; y < 512; y += 64) {
     ctx.fillRect(0, y, 512, 32);
   }
-  for (let i = 0; i < 4000; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)';
+  for (let i = 0; i < 4200; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.09)';
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(36, 36);
+  tex.repeat.set(42, 42);
   tex.anisotropy = maxAniso;
   return tex;
 }
@@ -344,18 +704,18 @@ function createGravelTexture(maxAniso: number): THREE.CanvasTexture {
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#4a463f';
+  ctx.fillStyle = '#3c3733';
   ctx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 3200; i++) {
-    const tone = 55 + (i % 55);
-    ctx.fillStyle = `rgb(${tone + 10}, ${tone + 5}, ${tone - 2})`;
+    const tone = 42 + (i % 50);
+    ctx.fillStyle = `rgb(${tone + 8}, ${tone + 4}, ${tone})`;
     ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 65);
+  tex.repeat.set(1, 70);
   tex.anisotropy = maxAniso;
   return tex;
 }
@@ -380,19 +740,28 @@ function createFinishTexture(maxAniso: number): THREE.CanvasTexture {
 
 function createBannerTexture(label: string, bgHex: string, accentHex: string, maxAniso: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 512;
+  c.width = 768;
   c.height = 128;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = bgHex;
-  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillRect(0, 0, 768, 128);
+  // Mario Kart style checkered end caps
+  const sq = 16;
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 4; col++) {
+      ctx.fillStyle = (row + col) % 2 === 0 ? '#f8fafc' : '#0f172a';
+      ctx.fillRect(col * sq, row * sq, sq, sq);
+      ctx.fillRect(768 - (col + 1) * sq, row * sq, sq, sq);
+    }
+  }
   ctx.fillStyle = accentHex;
-  ctx.fillRect(0, 0, 512, 14);
-  ctx.fillRect(0, 114, 512, 14);
+  ctx.fillRect(64, 0, 640, 14);
+  ctx.fillRect(64, 114, 640, 14);
   ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 44px sans-serif';
+  ctx.font = 'bold 36px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 256, 66);
+  ctx.fillText(label.toUpperCase(), 384, 66);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAniso;
@@ -426,8 +795,8 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   c.height = 128;
   const ctx = c.getContext('2d')!;
   const grad = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
-  grad.addColorStop(0, 'rgba(0,0,0,0.72)');
-  grad.addColorStop(0.55, 'rgba(0,0,0,0.42)');
+  grad.addColorStop(0, 'rgba(0,0,0,0.78)');
+  grad.addColorStop(0.55, 'rgba(0,0,0,0.44)');
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
@@ -437,10 +806,12 @@ function createContactShadowTexture(): THREE.CanvasTexture {
 interface KartBuild {
   group: THREE.Group;
   bodyGroup: THREE.Group;
+  driverHead: THREE.Group;
   frontWheels: THREE.Group[];
-  spinWheels: THREE.Mesh[];
-  steeringWheel: THREE.Mesh;
-  flame: THREE.Mesh;
+  spinWheels: THREE.Group[];
+  steeringWheel: THREE.Group;
+  flames: THREE.Mesh[];
+  brakeLightMat: THREE.MeshBasicMaterial;
   textures: THREE.Texture[];
 }
 
@@ -449,7 +820,10 @@ function buildKartMesh(
   accentHex: number,
   numberText: string,
   isFemale: boolean,
+  isPlayer: boolean,
   shadowTex: THREE.CanvasTexture,
+  carbonTex: { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture },
+  dashTex: THREE.CanvasTexture,
   maxAniso: number
 ): KartBuild {
   const group = new THREE.Group();
@@ -461,7 +835,7 @@ function buildKartMesh(
 
   // Ground contact shadow plane
   const contactShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.8, 4.1),
+    new THREE.PlaneGeometry(3.0, 4.35),
     new THREE.MeshBasicMaterial({
       map: shadowTex,
       transparent: true,
@@ -476,16 +850,16 @@ function buildKartMesh(
 
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: paintColor,
-    metalness: 0.55,
-    roughness: 0.22,
+    metalness: 0.62,
+    roughness: 0.18,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
+    clearcoatRoughness: 0.06,
   });
   const accentMat = new THREE.MeshPhysicalMaterial({
     color: accentColor,
-    metalness: 0.4,
-    roughness: 0.28,
-    clearcoat: 0.85,
+    metalness: 0.45,
+    roughness: 0.24,
+    clearcoat: 0.9,
   });
   const steelMat = new THREE.MeshStandardMaterial({
     color: 0x334155,
@@ -493,281 +867,488 @@ function buildKartMesh(
     roughness: 0.24,
   });
   const carbonMat = new THREE.MeshStandardMaterial({
-    color: 0x16181f,
-    metalness: 0.25,
-    roughness: 0.45,
+    map: carbonTex.map,
+    roughnessMap: carbonTex.roughnessMap,
+    color: 0xffffff,
+    metalness: 0.3,
+    roughness: 0.42,
   });
   const chromeMat = new THREE.MeshStandardMaterial({
     color: 0xe2e8f0,
-    metalness: 0.94,
-    roughness: 0.14,
+    metalness: 0.95,
+    roughness: 0.12,
   });
+  const burntPipeMat = new THREE.MeshPhysicalMaterial({
+    color: 0x93c5fd,
+    metalness: 0.94,
+    roughness: 0.18,
+    iridescence: 0.8,
+  });
+  const tireTex = createTireTreadTexture(`#${accentColor.getHexString()}`, maxAniso);
   const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x121318,
+    map: tireTex,
+    roughness: 0.84,
     metalness: 0.04,
-    roughness: 0.86,
+  });
+  const rotorMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    metalness: 0.9,
+    roughness: 0.22,
   });
   const brakeCaliperMat = new THREE.MeshStandardMaterial({
     color: 0xdc2626,
-    metalness: 0.4,
-    roughness: 0.3,
+    metalness: 0.45,
+    roughness: 0.28,
+  });
+  const grilleMat = new THREE.MeshStandardMaterial({
+    color: 0x090b10,
+    metalness: 0.6,
+    roughness: 0.72,
   });
 
-  // 1. Carbon Undertray Floor Pan
-  const floorTray = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.09, 2.75), carbonMat);
-  floorTray.position.set(0, 0.24, 0.02);
+  // 1. Carbon Undertray Floor Pan & Rear Aero Venturi Diffuser Strakes
+  const floorTray = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.09, 2.86), carbonMat);
+  floorTray.position.set(0, 0.23, 0.04);
   floorTray.castShadow = true;
   bodyGroup.add(floorTray);
 
-  // 2. Tubular Steel Racing Chassis Rails + Front Crash Bumper
+  const diffuserBase = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.12, 0.42), carbonMat);
+  diffuserBase.position.set(0, 0.24, 1.38);
+  diffuserBase.rotation.x = -0.22;
+  bodyGroup.add(diffuserBase);
+  [-0.52, -0.18, 0.18, 0.52].forEach((fx) => {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.44), carbonMat);
+    fin.position.set(fx, 0.22, 1.42);
+    bodyGroup.add(fin);
+  });
+
+  // 2. Tubular Steel Racing Chassis + Front Double-Wishbone Suspension Arms + Rear Live Axle
   [-0.56, 0.56].forEach((x) => {
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.85, 8), steelMat);
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 2.9, 8), steelMat);
     rail.rotation.x = Math.PI / 2;
-    rail.position.set(x, 0.31, 0.02);
+    rail.position.set(x, 0.3, 0.02);
     bodyGroup.add(rail);
   });
-  const rearAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.24, 10), chromeMat);
+  [-1, 1].forEach((side) => {
+    // Upper and lower front A-arms connecting chassis frame to wheel hubs
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.62, 6), steelMat);
+    upperArm.rotation.z = Math.PI / 2;
+    upperArm.position.set(side * 0.72, 0.42, -1.08);
+    bodyGroup.add(upperArm);
+
+    const lowerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.66, 6), steelMat);
+    lowerArm.rotation.z = Math.PI / 2;
+    lowerArm.position.set(side * 0.72, 0.3, -1.08);
+    bodyGroup.add(lowerArm);
+  });
+  const rearAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.26, 10), chromeMat);
   rearAxle.rotation.z = Math.PI / 2;
-  rearAxle.position.set(0, 0.44, 1.04);
+  rearAxle.position.set(0, 0.42, 1.04);
   bodyGroup.add(rearAxle);
 
-  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.16, 0.22), carbonMat);
-  frontBumper.position.set(0, 0.28, -1.78);
+  // Sculpted Front Aero Crash Bumper with wraparound winglet tips & Haunted Skull Crest
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.24, 0.3), carbonMat);
+  frontBumper.position.set(0, 0.29, -1.84);
   frontBumper.castShadow = true;
   bodyGroup.add(frontBumper);
+  const bumperGlowStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(1.76, 0.065, 0.06),
+    new THREE.MeshBasicMaterial({ color: accentHex })
+  );
+  bumperGlowStrip.position.set(0, 0.29, -1.99);
+  bodyGroup.add(bumperGlowStrip);
+  [-0.98, 0.98].forEach((x) => {
+    const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.42), paintMat);
+    winglet.position.set(x, 0.34, -1.72);
+    bodyGroup.add(winglet);
+  });
 
-  // 3. Sculpted Extruded Nosecone Fairing + Number Plate Decal
+  // 3. Sculpted Extruded Nosecone Fairing + Nassau Cowl + Racing Number Plate + Horror Bat/Skull Crest
   const noseShape = new THREE.Shape();
-  noseShape.moveTo(-0.56, 0);
-  noseShape.lineTo(0.56, 0);
-  noseShape.lineTo(0.38, 1.05);
-  noseShape.lineTo(-0.38, 1.05);
+  noseShape.moveTo(-0.62, 0);
+  noseShape.lineTo(0.62, 0);
+  noseShape.lineTo(0.42, 1.15);
+  noseShape.lineTo(-0.42, 1.15);
   noseShape.closePath();
   const noseGeo = new THREE.ExtrudeGeometry(noseShape, {
-    depth: 0.28,
+    depth: 0.3,
     bevelEnabled: true,
-    bevelThickness: 0.06,
-    bevelSize: 0.05,
+    bevelThickness: 0.07,
+    bevelSize: 0.06,
     bevelSegments: 2,
   });
   noseGeo.rotateX(Math.PI / 2 + 0.14);
   const noseMesh = new THREE.Mesh(noseGeo, paintMat);
-  noseMesh.position.set(0, 0.58, -1.62);
+  noseMesh.position.set(0, 0.6, -1.68);
   noseMesh.castShadow = true;
   bodyGroup.add(noseMesh);
+
+  // Haunted Skull & Bat Crest on Nosecone
+  const skullMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.15 });
+  const crestGroup = new THREE.Group();
+  crestGroup.position.set(0, 0.56, -1.74);
+  const skullDome = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), skullMat);
+  crestGroup.add(skullDome);
+  [-0.048, 0.048].forEach((ex) => {
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.032, 6, 6),
+      new THREE.MeshBasicMaterial({ color: accentHex })
+    );
+    eye.position.set(ex, 0.015, -0.105);
+    crestGroup.add(eye);
+  });
+  [-1, 1].forEach((side) => {
+    const batWing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.09), accentMat);
+    batWing.position.set(side * 0.2, 0.02, 0.02);
+    batWing.rotation.z = side * -0.28;
+    crestGroup.add(batWing);
+  });
+  bodyGroup.add(crestGroup);
+
+  // Nassau upper steering cowl
+  const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.36, 0.46), paintMat);
+  cowl.position.set(0, 0.7, -0.82);
+  cowl.rotation.x = -0.32;
+  cowl.castShadow = true;
+  bodyGroup.add(cowl);
 
   const plateTex = createNumberPlateTexture(numberText, `#${accentColor.getHexString()}`, maxAniso);
   const plateMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(0.46, 0.46),
-    new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.35 })
+    new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.32 })
   );
   plateMesh.rotation.x = -Math.PI / 2 + 0.24;
-  plateMesh.position.set(0, 0.65, -1.16);
+  plateMesh.position.set(0, 0.675, -1.16);
   bodyGroup.add(plateMesh);
 
-  // Dual LED front bumper lights
-  [-0.58, 0.58].forEach((x) => {
+  // Dual LED Projector Headlights + Additive Ground Beam (plus real SpotLight for player!)
+  [-0.62, 0.62].forEach((x) => {
+    const hlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.13, 0.12), carbonMat);
+    hlHousing.position.set(x, 0.38, -1.87);
+    bodyGroup.add(hlHousing);
     const hl = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.08, 0.08),
+      new THREE.BoxGeometry(0.2, 0.09, 0.06),
       new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
     );
-    hl.position.set(x, 0.34, -1.86);
+    hl.position.set(x, 0.38, -1.91);
     bodyGroup.add(hl);
   });
+  if (isPlayer) {
+    const headSpot = new THREE.SpotLight(0xfef9c3, 22, 58, Math.PI / 4.0, 0.65, 1.45);
+    headSpot.position.set(0, 0.72, -1.85);
+    headSpot.target.position.set(0, 0.1, -18);
+    bodyGroup.add(headSpot);
+    bodyGroup.add(headSpot.target);
+  }
 
-  // 4. Sculpted Aerodynamic Sidepods (Extruded bevels)
+  // 4. Sculpted Chunky Mario-Kart Sidepods + Recessed Intake + Neon Trim Rails
   const podShape = new THREE.Shape();
   podShape.moveTo(0, 0);
-  podShape.lineTo(1.55, 0);
-  podShape.lineTo(1.42, 0.34);
-  podShape.lineTo(0.2, 0.3);
+  podShape.lineTo(1.66, 0);
+  podShape.lineTo(1.5, 0.41);
+  podShape.lineTo(0.22, 0.36);
   podShape.closePath();
   const podGeo = new THREE.ExtrudeGeometry(podShape, {
-    depth: 0.32,
+    depth: 0.38,
     bevelEnabled: true,
-    bevelThickness: 0.04,
-    bevelSize: 0.04,
+    bevelThickness: 0.055,
+    bevelSize: 0.055,
     bevelSegments: 2,
   });
   podGeo.rotateY(Math.PI / 2);
 
-  [-0.98, 0.66].forEach((x) => {
+  [-1.06, 0.68].forEach((x) => {
     const pod = new THREE.Mesh(podGeo, paintMat);
-    pod.position.set(x, 0.24, 0.78);
+    pod.position.set(x, 0.24, 0.82);
     pod.castShadow = true;
     bodyGroup.add(pod);
   });
-  // Side accent trim stripes
-  [-1.01, 1.01].forEach((x) => {
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 1.32), accentMat);
-    trim.position.set(x, 0.44, 0.04);
+  // Side intake grilles & glowing racing accent stripes
+  [-0.86, 0.86].forEach((x) => {
+    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.06), grilleMat);
+    intake.position.set(x, 0.44, -0.78);
+    bodyGroup.add(intake);
+  });
+  [-1.1, 1.1].forEach((x) => {
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05, 0.11, 1.42),
+      new THREE.MeshBasicMaterial({ color: accentHex })
+    );
+    trim.position.set(x, 0.46, 0.04);
     bodyGroup.add(trim);
   });
 
-  // 5. Rear Engine Block + Cooling Fins + Angled Exhaust Muffler + Rear Rain Light
-  const engineBlock = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.42, 0.48), steelMat);
-  engineBlock.position.set(0.45, 0.56, 0.86);
+  // 5. Rear Engine Block + Anodized Head + Dual Flared Mario-Kart Mega-Pipes + Dual-Layer Turbo Flames
+  const engineBlock = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.46, 0.54), steelMat);
+  engineBlock.position.set(0.38, 0.56, 0.88);
   engineBlock.castShadow = true;
   bodyGroup.add(engineBlock);
 
-  const cylinderHead = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.28, 12), chromeMat);
-  cylinderHead.position.set(0.45, 0.85, 0.84);
+  const cylinderHead = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.32, 12), chromeMat);
+  cylinderHead.position.set(0.38, 0.88, 0.86);
   bodyGroup.add(cylinderHead);
 
-  const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.65, 12), chromeMat);
-  muffler.rotation.x = Math.PI / 2 - 0.16;
-  muffler.rotation.z = -0.18;
-  muffler.position.set(0.5, 0.66, 1.32);
-  bodyGroup.add(muffler);
+  const airFilter = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.26, 10), accentMat);
+  airFilter.rotation.x = Math.PI / 2;
+  airFilter.position.set(-0.38, 0.64, 0.94);
+  bodyGroup.add(airFilter);
 
-  const rainLight = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.14, 0.08),
-    new THREE.MeshBasicMaterial({ color: 0xff1e2d })
-  );
-  rainLight.position.set(0, 0.48, 1.44);
+  const flames: THREE.Mesh[] = [];
+  [-0.44, 0.44].forEach((exX) => {
+    const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.1, 0.72, 12), burntPipeMat);
+    muffler.rotation.x = Math.PI / 2 - 0.34;
+    muffler.rotation.z = exX > 0 ? -0.18 : 0.18;
+    muffler.position.set(exX, 0.72, 1.36);
+    bodyGroup.add(muffler);
+
+    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 8, 14), chromeMat);
+    rimRing.rotation.x = -0.34;
+    rimRing.position.set(exX * 1.08, 0.84, 1.69);
+    bodyGroup.add(rimRing);
+
+    const outerFlame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.22, 1.35, 10),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0 })
+    );
+    outerFlame.rotation.x = Math.PI / 2 - 0.25;
+    outerFlame.position.set(exX * 1.12, 0.92, 2.2);
+    bodyGroup.add(outerFlame);
+    flames.push(outerFlame);
+
+    const innerFlame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.13, 0.95, 10),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 })
+    );
+    innerFlame.rotation.x = Math.PI / 2 - 0.25;
+    innerFlame.position.set(exX * 1.1, 0.88, 2.04);
+    bodyGroup.add(innerFlame);
+    flames.push(innerFlame);
+  });
+
+  const brakeLightMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
+  const rainLight = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.08), brakeLightMat);
+  rainLight.position.set(0, 0.52, 1.48);
   bodyGroup.add(rainLight);
 
-  // Boost flame cone
-  const flame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.24, 1.15, 10),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 })
-  );
-  flame.rotation.x = Math.PI / 2;
-  flame.position.set(0.54, 0.72, 2.02);
-  bodyGroup.add(flame);
-
-  // 6. Dual-Plane Carbon Rear Wing + Aluminum Endplates
-  const mainWing = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.08, 0.42), carbonMat);
-  mainWing.position.set(0, 1.24, 1.32);
+  // 6. Dual-Plane Carbon Rear Wing + Neon Accent Bar + Painted Endplates
+  const mainWing = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.09, 0.46), carbonMat);
+  mainWing.position.set(0, 1.28, 1.32);
   mainWing.rotation.x = 0.14;
   mainWing.castShadow = true;
   bodyGroup.add(mainWing);
 
-  const flapWing = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.06, 0.2), accentMat);
-  flapWing.position.set(0, 1.33, 1.44);
+  const flapWing = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.07, 0.24), accentMat);
+  flapWing.position.set(0, 1.38, 1.46);
   flapWing.rotation.x = 0.28;
   bodyGroup.add(flapWing);
 
-  [-0.94, 0.94].forEach((x) => {
-    const endplate = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.56), paintMat);
-    endplate.position.set(x, 1.25, 1.34);
+  const wingLightBar = new THREE.Mesh(
+    new THREE.BoxGeometry(1.72, 0.045, 0.06),
+    new THREE.MeshBasicMaterial({ color: accentHex })
+  );
+  wingLightBar.position.set(0, 1.38, 1.58);
+  bodyGroup.add(wingLightBar);
+
+  [-1.02, 1.02].forEach((x) => {
+    const endplate = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.4, 0.62), paintMat);
+    endplate.position.set(x, 1.29, 1.34);
     bodyGroup.add(endplate);
   });
-  [-0.46, 0.46].forEach((x) => {
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.66, 0.14), steelMat);
-    strut.position.set(x, 0.9, 1.28);
+  [-0.48, 0.48].forEach((x) => {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.16), steelMat);
+    strut.position.set(x, 0.92, 1.28);
     bodyGroup.add(strut);
   });
 
-  // 7. Bucket Seat, Steering Column & Animated Steering Wheel
-  const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.68, 0.16), carbonMat);
-  seatBack.position.set(0, 0.72, 0.42);
+  // 7. Molded Bucket Seat + Harnesses + Steering Hub (Clean Axial Spin!) + Digital Dash
+  const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.7, 0.16), carbonMat);
+  seatBack.position.set(0, 0.74, 0.44);
   seatBack.rotation.x = -0.22;
   bodyGroup.add(seatBack);
 
-  const steerShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8), steelMat);
+  [-0.36, 0.36].forEach((bx) => {
+    const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.38), carbonMat);
+    bolster.position.set(bx, 0.62, 0.26);
+    bodyGroup.add(bolster);
+  });
+
+  const steerShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.64, 8), steelMat);
   steerShaft.rotation.x = Math.PI / 3;
   steerShaft.position.set(0, 0.72, -0.78);
   bodyGroup.add(steerShaft);
 
-  const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 8, 16), carbonMat);
-  steeringWheel.position.set(0, 0.9, -0.54);
-  steeringWheel.rotation.x = -Math.PI / 4;
-  bodyGroup.add(steeringWheel);
+  // Nested steering hub so .rotation.z spins wheel cleanly around column axis!
+  const steeringHub = new THREE.Group();
+  steeringHub.position.set(0, 0.9, -0.54);
+  steeringHub.rotation.x = -Math.PI / 4;
+  bodyGroup.add(steeringHub);
 
-  // 8. Racing Driver + Visored Helmet
+  const steeringRim = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.04, 10, 18), carbonMat);
+  steeringHub.add(steeringRim);
+  const steeringCross = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.07, 0.035), steelMat);
+  steeringHub.add(steeringCross);
+  const dashScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.18, 0.09),
+    new THREE.MeshBasicMaterial({ map: dashTex })
+  );
+  dashScreen.position.set(0, 0.04, 0.025);
+  steeringHub.add(dashScreen);
+
+  // 8. Expressive Mario-Kart Scale Driver + Animated Turning Head & Horror Visor Glow
   const suitMat = new THREE.MeshStandardMaterial({
     color: isFemale ? 0xbe123c : 0x1e293b,
-    roughness: 0.62,
+    roughness: 0.58,
   });
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.44), suitMat);
-  torso.position.set(0, 0.88, 0.14);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.66, 0.48), suitMat);
+  torso.position.set(0, 0.9, 0.14);
   torso.rotation.x = 0.1;
   torso.castShadow = true;
   bodyGroup.add(torso);
 
-  // Driver arms reaching steering wheel
-  [-0.36, 0.36].forEach((x) => {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.56, 8), suitMat);
-    arm.rotation.x = Math.PI / 2 - 0.18;
-    arm.rotation.z = x > 0 ? 0.34 : -0.34;
-    arm.position.set(x * 0.76, 0.96, -0.22);
-    bodyGroup.add(arm);
+  [-0.17, 0.17].forEach((hx) => {
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.58, 0.5), accentMat);
+    belt.position.set(hx, 0.92, 0.14);
+    belt.rotation.x = 0.1;
+    bodyGroup.add(belt);
   });
 
+  [-0.38, 0.38].forEach((x) => {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.56, 8), suitMat);
+    arm.rotation.x = Math.PI / 2 - 0.18;
+    arm.rotation.z = x > 0 ? 0.34 : -0.34;
+    arm.position.set(x * 0.76, 0.98, -0.22);
+    bodyGroup.add(arm);
+
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), accentMat);
+    glove.position.set(x * 0.56, 0.94, -0.5);
+    bodyGroup.add(glove);
+  });
+
+  const driverHead = new THREE.Group();
+  driverHead.position.set(0, 1.42, 0.1);
+  bodyGroup.add(driverHead);
+
   const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34, 18, 14),
+    new THREE.SphereGeometry(0.39, 20, 16),
     new THREE.MeshPhysicalMaterial({
       color: accentColor,
-      metalness: 0.35,
-      roughness: 0.18,
+      metalness: 0.42,
+      roughness: 0.14,
       clearcoat: 1.0,
     })
   );
-  helmet.position.set(0, 1.38, 0.1);
   helmet.castShadow = true;
-  bodyGroup.add(helmet);
+  driverHead.add(helmet);
+
+  const helmetSpoiler = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.25), paintMat);
+  helmetSpoiler.position.set(0, 0.32, 0.14);
+  helmetSpoiler.rotation.x = 0.25;
+  driverHead.add(helmetSpoiler);
 
   const visor = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.345, 0.345, 0.16, 16, 1, false, Math.PI * 0.65, Math.PI * 0.7),
+    new THREE.CylinderGeometry(0.398, 0.398, 0.19, 18, 1, false, Math.PI * 0.62, Math.PI * 0.76),
     new THREE.MeshPhysicalMaterial({
       color: 0x090d16,
-      metalness: 0.95,
-      roughness: 0.08,
+      metalness: 0.92,
+      roughness: 0.06,
       clearcoat: 1.0,
+      iridescence: 0.75,
     })
   );
-  visor.position.set(0, 1.38, 0.1);
-  bodyGroup.add(visor);
+  driverHead.add(visor);
+
+  // Subtle glowing visor slit eyes for horror arcade flair
+  [-0.11, 0.11].forEach((ex) => {
+    const vEye = new THREE.Mesh(
+      new THREE.BoxGeometry(0.09, 0.038, 0.04),
+      new THREE.MeshBasicMaterial({ color: isPlayer ? 0xfef08a : 0x38bdf8 })
+    );
+    vEye.position.set(ex, 0.01, -0.395);
+    driverHead.add(vEye);
+  });
 
   if (isFemale) {
     const ribbon = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.12, 0.24),
-      new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.45 })
+      new THREE.BoxGeometry(0.36, 0.14, 0.26),
+      new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.42 })
     );
-    ribbon.position.set(0, 1.32, 0.46);
-    bodyGroup.add(ribbon);
+    ribbon.position.set(0, -0.04, 0.38);
+    driverHead.add(ribbon);
   }
 
-  // 9. Four Detailed Racing Slick Tires + Alloy Rims + Brake Calipers (Front Pivoting!)
+  // 9. Four Chunky Mario-Kart Wide Slick Wheels + Glowing Rim Rings + Calipers
   const frontWheels: THREE.Group[] = [];
-  const spinWheels: THREE.Mesh[] = [];
+  const spinWheels: THREE.Group[] = [];
 
   const wheelDefs: { x: number; y: number; z: number; r: number; w: number; front: boolean }[] = [
-    { x: -1.04, y: 0.36, z: -1.08, r: 0.36, w: 0.34, front: true },
-    { x: 1.04, y: 0.36, z: -1.08, r: 0.36, w: 0.34, front: true },
-    { x: -1.12, y: 0.42, z: 1.04, r: 0.42, w: 0.5, front: false },
-    { x: 1.12, y: 0.42, z: 1.04, r: 0.42, w: 0.5, front: false },
+    { x: -1.12, y: 0.4, z: -1.1, r: 0.4, w: 0.4, front: true },
+    { x: 1.12, y: 0.4, z: -1.1, r: 0.4, w: 0.4, front: true },
+    { x: -1.2, y: 0.48, z: 1.06, r: 0.48, w: 0.58, front: false },
+    { x: 1.2, y: 0.48, z: 1.06, r: 0.48, w: 0.58, front: false },
   ];
 
   wheelDefs.forEach((wd) => {
     const pivot = new THREE.Group();
     pivot.position.set(wd.x, wd.y, wd.z);
 
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(wd.r, wd.r, wd.w, 20), tireMat);
+    // Roll group rotates cleanly around local X axis (axle)
+    const rollGroup = new THREE.Group();
+
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(wd.r, wd.r, wd.w, 22), tireMat);
     tire.rotation.z = Math.PI / 2;
     tire.castShadow = true;
+    rollGroup.add(tire);
 
-    const rim = new THREE.Mesh(
-      new THREE.CylinderGeometry(wd.r * 0.62, wd.r * 0.62, wd.w + 0.02, 14),
+    const rimBarrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(wd.r * 0.65, wd.r * 0.65, wd.w + 0.02, 16),
       chromeMat
     );
-    tire.add(rim);
+    rimBarrel.rotation.z = Math.PI / 2;
+    rollGroup.add(rimBarrel);
+
+    // Neon glowing rim ring for Mario Kart arcade readability at night
+    const rimRing = new THREE.Mesh(
+      new THREE.TorusGeometry(wd.r * 0.62, 0.024, 6, 16),
+      new THREE.MeshBasicMaterial({ color: accentHex })
+    );
+    rimRing.rotation.y = Math.PI / 2;
+    rimRing.position.x = wd.x > 0 ? wd.w * 0.5 + 0.015 : -(wd.w * 0.5 + 0.015);
+    rollGroup.add(rimRing);
+
+    // 6 radial alloy spokes so wheel rotation is visibly crisp at all speeds!
+    for (let s = 0; s < 3; s++) {
+      const spoke = new THREE.Mesh(
+        new THREE.BoxGeometry(wd.w + 0.04, wd.r * 1.18, 0.06),
+        steelMat
+      );
+      spoke.rotation.x = (s * Math.PI) / 3;
+      rollGroup.add(spoke);
+    }
 
     const hubCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(wd.r * 0.24, wd.r * 0.24, wd.w + 0.05, 8),
+      new THREE.CylinderGeometry(wd.r * 0.25, wd.r * 0.25, wd.w + 0.06, 10),
       accentMat
     );
-    tire.add(hubCap);
+    hubCap.rotation.z = Math.PI / 2;
+    rollGroup.add(hubCap);
 
-    // Brake caliper stays fixed inside wheel hub
-    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.14), brakeCaliperMat);
-    caliper.position.set(wd.x > 0 ? -wd.w * 0.35 : wd.w * 0.35, 0.05, 0.08);
+    // Metallic cross-drilled brake rotor inside inner barrel
+    const rotor = new THREE.Mesh(
+      new THREE.CylinderGeometry(wd.r * 0.54, wd.r * 0.54, 0.045, 16),
+      rotorMat
+    );
+    rotor.rotation.z = Math.PI / 2;
+    rotor.position.x = wd.x > 0 ? -wd.w * 0.42 : wd.w * 0.42;
+    rollGroup.add(rotor);
+
+    // Fixed brake caliper stays upright on pivot knuckle
+    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.19, 0.14), brakeCaliperMat);
+    caliper.position.set(wd.x > 0 ? -wd.w * 0.42 : wd.w * 0.42, 0.06, 0.1);
     pivot.add(caliper);
 
-    pivot.add(tire);
+    pivot.add(rollGroup);
     group.add(pivot);
-    spinWheels.push(tire);
+    spinWheels.push(rollGroup);
     if (wd.front) {
       frontWheels.push(pivot);
     }
@@ -776,11 +1357,13 @@ function buildKartMesh(
   return {
     group,
     bodyGroup,
+    driverHead,
     frontWheels,
     spinWheels,
-    steeringWheel,
-    flame,
-    textures: [plateTex],
+    steeringWheel: steeringHub,
+    flames,
+    brakeLightMat,
+    textures: [plateTex, tireTex],
   };
 }
 
@@ -880,6 +1463,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
   t,
   gender,
   controlMode,
+  wonLevels = [],
   pauseLabel = 'Pause',
   resumeLabel = 'Resume',
   onBack,
@@ -891,8 +1475,22 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
   const [levelIdx, setLevelIdx] = useState(0);
   const [runSeed, setRunSeed] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [webglError, setWebglError] = useState(false);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
+
+  const onRecordWinRef = useRef(onRecordWin);
+  onRecordWinRef.current = onRecordWin;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+  const trackLabelsRef = useRef(t.kart.levels);
+  trackLabelsRef.current = t.kart.levels;
+
+  const [sessionWonLevels, setSessionWonLevels] = useState<number[]>(wonLevels);
+  useEffect(() => {
+    setSessionWonLevels((prev) => Array.from(new Set([...prev, ...wonLevels])));
+  }, [wonLevels]);
+  const wonSet = useMemo(() => new Set(sessionWonLevels), [sessionWonLevels]);
 
   const [hud, setHud] = useState({
     lap: 1,
@@ -904,6 +1502,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     won: false,
     nitroCharge: 100,
   });
+  const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
 
   const touchStateRef = useRef({ left: false, right: false, gas: false, brake: false, boost: false });
   const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
@@ -917,22 +1516,56 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
 
   const handleBack = useCallback(() => {
     soundEngine.stopKartAudio();
-    onBack();
-  }, [onBack]);
+    onBackRef.current();
+  }, []);
 
   const handleRestart = useCallback(() => {
+    setAutoNextSec(null);
     setPaused(false);
     setRunSeed((s) => s + 1);
   }, []);
+
+  const handleAdvanceLevel = useCallback(() => {
+    setAutoNextSec(null);
+    setPaused(false);
+    setLevelIdx((i) => Math.min(LEVELS.length - 1, i + 1));
+    setRunSeed((s) => s + 1);
+  }, []);
+
+  // Automatically advance to the next horror level whenever the player wins (1st place)!
+  useEffect(() => {
+    if (!hud.finished || !hud.won || paused || levelIdx >= LEVELS.length - 1) {
+      setAutoNextSec(null);
+      return;
+    }
+    setAutoNextSec(3);
+  }, [hud.finished, hud.won, levelIdx, paused]);
+
+  useEffect(() => {
+    if (autoNextSec === null || autoNextSec <= 0 || paused) return;
+    const timer = window.setTimeout(() => {
+      setAutoNextSec((s) => (s !== null && s > 0 ? s - 1 : s));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoNextSec, paused]);
+
+  useEffect(() => {
+    if (autoNextSec === 0 && !paused) {
+      handleAdvanceLevel();
+    }
+  }, [autoNextSec, paused, handleAdvanceLevel]);
 
   useGamepadNav({
     active: hud.finished && !paused,
     containerRef: endModalRef,
     onBack: handleBack,
-    onStart: handleRestart,
+    onStart: hud.won && levelIdx < LEVELS.length - 1 ? handleAdvanceLevel : handleRestart,
   });
 
   useEffect(() => {
+    if (paused || hud.finished) {
+      touchStateRef.current = { left: false, right: false, gas: false, brake: false, boost: false };
+    }
     if (paused) {
       soundEngine.stopKartAudio();
     } else if (!hud.finished) {
@@ -951,6 +1584,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         handleBack();
       } else if (cmd.action === 'level' && typeof cmd.value === 'number') {
         const nextIdx = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(cmd.value)));
+        setAutoNextSec(null);
         setLevelIdx(nextIdx);
         setPaused(false);
         setRunSeed((s) => s + 1);
@@ -991,91 +1625,132 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
-    const spec = LEVELS[levelIdx];
+    touchStateRef.current = { left: false, right: false, gas: false, brake: false, boost: false };
+    setHud({
+      lap: 1,
+      position: 1,
+      speedKmh: 0,
+      elapsed: 0,
+      countdown: 3,
+      finished: false,
+      won: false,
+      nitroCharge: 100,
+    });
 
-    // Software WebGL detection per renderer capability (freed immediately)
+    const spec = LEVELS[levelIdx];
+    const trackLabel = trackLabelsRef.current[levelIdx] ?? `GP ${levelIdx + 1}`;
+
+    const width = Math.max(320, container.clientWidth);
+    const height = Math.max(240, container.clientHeight);
+
+    setWebglError(false);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglError(true);
+      return;
+    }
     const isSoftwareGl = (() => {
       try {
-        const probe = document.createElement('canvas');
-        const gl = probe.getContext('webgl2');
-        if (!gl) return true;
+        const gl = renderer.getContext();
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
         const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
         const gpu = String(gl.getParameter(param) || '');
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
         return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
       } catch {
         return false;
       }
     })();
 
-    const width = Math.max(320, container.clientWidth);
-    const height = Math.max(240, container.clientHeight);
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.15;
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.margin = '0 auto';
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(spec.skyColor);
     scene.fog = new THREE.FogExp2(spec.fogColor, spec.fogDensity);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envTarget.texture;
-    roomEnv.dispose();
+    let pmrem: THREE.PMREMGenerator | null = null;
+    let envTarget: THREE.WebGLRenderTarget | null = null;
+    if (!isSoftwareGl) {
+      pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      envTarget = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envTarget.texture;
+      roomEnv.dispose();
+    }
 
     const aspect0 = width / height;
     const initFov = aspect0 < 0.78 ? 82 : aspect0 < 1 ? 74 : 64;
-    const camera = new THREE.PerspectiveCamera(initFov, aspect0, 0.25, 520);
+    const camera = new THREE.PerspectiveCamera(initFov, aspect0, 0.25, 580);
 
-    // 3-Point Stadium Lighting Rig
-    const hemi = new THREE.HemisphereLight(spec.hemiSky, spec.hemiGround, 0.85);
+    // Horror 3-Point Night Rig + Sky Moon (lifted fill so Mario-Kart colors pop in horror atmosphere)
+    const hemi = new THREE.HemisphereLight(spec.hemiSky, spec.hemiGround, 1.1);
     scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(spec.sunColor, spec.sunIntensity);
-    sun.position.set(75, 115, 55);
+    sun.position.set(80, 120, 60);
     if (!isSoftwareGl) {
       sun.castShadow = true;
       const shadowRes = 'ontouchstart' in window || width < 1180 ? 1024 : 2048;
       sun.shadow.mapSize.set(shadowRes, shadowRes);
-      sun.shadow.camera.left = -155;
-      sun.shadow.camera.right = 155;
-      sun.shadow.camera.top = 155;
-      sun.shadow.camera.bottom = -155;
-      sun.shadow.camera.far = 320;
+      sun.shadow.camera.left = -165;
+      sun.shadow.camera.right = 165;
+      sun.shadow.camera.top = 165;
+      sun.shadow.camera.bottom = -165;
+      sun.shadow.camera.far = 360;
       sun.shadow.bias = -0.0004;
       sun.shadow.normalBias = 0.02;
     }
     scene.add(sun);
 
-    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
-    rimLight.position.set(-80, 50, -90);
+    const rimLight = new THREE.DirectionalLight(spec.lampColor, 0.45);
+    rimLight.position.set(-90, 55, -90);
     scene.add(rimLight);
 
-    // Ground Turf extending smoothly into horizon fog
+    // Eerie Horizon Moon (unaffected by fog so it looms over the horror circuit)
+    const moonDisc = new THREE.Mesh(
+      new THREE.SphereGeometry(22, 20, 16),
+      new THREE.MeshBasicMaterial({ color: spec.moonColor, fog: false })
+    );
+    moonDisc.position.set(-180, 118, -240);
+    scene.add(moonDisc);
+    const moonHalo = new THREE.Mesh(
+      new THREE.RingGeometry(24, 38, 28),
+      new THREE.MeshBasicMaterial({
+        color: spec.moonColor,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        fog: false,
+      })
+    );
+    moonHalo.position.copy(moonDisc.position);
+    moonHalo.lookAt(0, 0, 0);
+    scene.add(moonHalo);
+
+    // Ground Turf / Lake Surface extending into horizon fog
     const turfTex = createTurfTexture(spec.groundColorA, spec.groundColorB, maxAniso);
     const groundMat = new THREE.MeshStandardMaterial({
       map: turfTex,
-      roughness: 0.94,
-      metalness: 0.02,
+      roughness: spec.horrorTheme === 'blood_lake' ? 0.22 : 0.92,
+      metalness: spec.horrorTheme === 'blood_lake' ? 0.35 : 0.03,
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(860, 860), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
@@ -1083,13 +1758,23 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     // Build closed Catmull-Rom karting circuit
     const pts = spec.waypoints.map(([x, y, z]) => new THREE.Vector3(x, y, z));
     const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.48);
-    const SAMPLE_N = 280;
+    const SAMPLE_N = 300;
     const splinePoints: THREE.Vector3[] = [];
     const splineTangents: THREE.Vector3[] = [];
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+
     for (let i = 0; i < SAMPLE_N; i++) {
       const u = i / SAMPLE_N;
-      splinePoints.push(curve.getPointAt(u));
+      const p = curve.getPointAt(u);
+      splinePoints.push(p);
       splineTangents.push(curve.getTangentAt(u).normalize());
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
     }
 
     const halfRoad = spec.roadWidth / 2;
@@ -1098,11 +1783,11 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     const gravelTex = createGravelTexture(maxAniso);
     const apronMat = new THREE.MeshStandardMaterial({
       map: gravelTex,
-      roughness: 0.96,
+      roughness: 0.95,
       metalness: 0.02,
     });
     const apronMesh = new THREE.Mesh(
-      buildClosedRibbonGeometry(curve, 320, -halfRoad - 3.6, halfRoad + 3.6, 0.02, 0.02),
+      buildClosedRibbonGeometry(curve, 340, -halfRoad - 3.6, halfRoad + 3.6, 0.02, 0.02),
       apronMat
     );
     apronMesh.receiveShadow = true;
@@ -1114,74 +1799,75 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       map: asphalt.map,
       roughnessMap: asphalt.roughnessMap,
       bumpMap: asphalt.bumpMap,
-      bumpScale: 0.03,
-      roughness: 0.84,
-      metalness: 0.06,
+      bumpScale: 0.032,
+      roughness: 0.82,
+      metalness: 0.08,
     });
     const roadMesh = new THREE.Mesh(
-      buildClosedRibbonGeometry(curve, 320, -halfRoad, halfRoad, 0.045, 0.045),
+      buildClosedRibbonGeometry(curve, 340, -halfRoad, halfRoad, 0.045, 0.045),
       roadMat
     );
     roadMesh.receiveShadow = true;
     scene.add(roadMesh);
 
-    // 3. 3D Sloped Apex Curbs (Left & Right shoulders, y = 0.05..0.11)
+    // 3. 3D Sloped Apex Curbs (y = 0.05..0.11)
     const curbTex = createCurbTexture(spec.curbColorA, spec.curbColorB, maxAniso);
     const curbMat = new THREE.MeshStandardMaterial({
       map: curbTex,
       roughness: 0.68,
-      metalness: 0.06,
+      metalness: 0.08,
     });
     const leftCurbMesh = new THREE.Mesh(
-      buildClosedRibbonGeometry(curve, 320, -halfRoad - 1.15, -halfRoad + 0.12, 0.11, 0.052),
+      buildClosedRibbonGeometry(curve, 340, -halfRoad - 1.15, -halfRoad + 0.12, 0.11, 0.052),
       curbMat
     );
     leftCurbMesh.receiveShadow = true;
     const rightCurbMesh = new THREE.Mesh(
-      buildClosedRibbonGeometry(curve, 320, halfRoad - 0.12, halfRoad + 1.15, 0.052, 0.11),
+      buildClosedRibbonGeometry(curve, 340, halfRoad - 0.12, halfRoad + 1.15, 0.052, 0.11),
       curbMat
     );
     rightCurbMesh.receiveShadow = true;
     scene.add(leftCurbMesh, rightCurbMesh);
 
-    // 4. Continuous Trackside Armco / TecPro Barriers
+    // 4. Trackside Steel Guardrail Barriers & Posts
     const barrierMat = new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      metalness: 0.62,
-      roughness: 0.38,
+      color: 0x64748b,
+      metalness: 0.65,
+      roughness: 0.42,
       side: THREE.DoubleSide,
     });
     const barrierTrimMat = new THREE.MeshStandardMaterial({
       color: spec.barrierAccent,
       roughness: 0.45,
-      metalness: 0.2,
+      metalness: 0.25,
       side: THREE.DoubleSide,
     });
     const outerBarrier = new THREE.Mesh(
-      buildBarrierWallGeometry(curve, 300, halfRoad + 3.45, 0.78),
+      buildBarrierWallGeometry(curve, 320, halfRoad + 3.45, 0.78),
       barrierMat
     );
     const innerBarrier = new THREE.Mesh(
-      buildBarrierWallGeometry(curve, 300, -halfRoad - 3.45, 0.78),
+      buildBarrierWallGeometry(curve, 320, -halfRoad - 3.45, 0.78),
       barrierMat
     );
     const outerTopRail = new THREE.Mesh(
-      buildBarrierWallGeometry(curve, 300, halfRoad + 3.42, 0.24),
+      buildBarrierWallGeometry(curve, 320, halfRoad + 3.42, 0.24),
       barrierTrimMat
     );
     outerTopRail.position.y = 0.68;
     const innerTopRail = new THREE.Mesh(
-      buildBarrierWallGeometry(curve, 300, -halfRoad - 3.42, 0.24),
+      buildBarrierWallGeometry(curve, 320, -halfRoad - 3.42, 0.24),
       barrierTrimMat
     );
     innerTopRail.position.y = 0.68;
     scene.add(outerBarrier, innerBarrier, outerTopRail, innerTopRail);
 
-    // Instanced Steel Barrier Posts along both edges
-    const postCount = 150;
-    const postGeo = new THREE.BoxGeometry(0.14, 0.95, 0.14);
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.75, roughness: 0.3 });
-    const postInst = new THREE.InstancedMesh(postGeo, postMat, postCount * 2);
+    const postCount = 160;
+    const postInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.14, 0.95, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.3 }),
+      postCount * 2
+    );
     let pIdx = 0;
     for (let i = 0; i < postCount; i++) {
       const u = i / postCount;
@@ -1189,7 +1875,6 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       const tan = curve.getTangentAt(u).normalize();
       _vRight.crossVectors(tan, _vUp).normalize();
       const ang = Math.atan2(tan.x, tan.z);
-
       [-1, 1].forEach((side) => {
         _dummyObj.position.set(
           pt.x + _vRight.x * side * (halfRoad + 3.55),
@@ -1209,8 +1894,8 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     // 5. Finish Line, Starting Grid Boxes, Overhead Gantry & 5 FIA Start Lights
     const finishTex = createFinishTexture(maxAniso);
     const bannerTex = createBannerTexture(
-      `KARTÓDROMO SÃO SILVESTRE · GP ${levelIdx + 1}`,
-      '#0f172a',
+      `HORROR GP ${levelIdx + 1}/10 · ${trackLabel.replace(/^\d+\s*·\s*/, '')}`,
+      '#0b0912',
       spec.curbColorA,
       maxAniso
     );
@@ -1232,11 +1917,10 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     finishStrip.position.set(startPt.x, 0.06, startPt.z);
     scene.add(finishStrip);
 
-    // Starting Grid Chalk Boxes
     const gridMat = new THREE.MeshBasicMaterial({
       color: 0xf8fafc,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.62,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     });
@@ -1258,114 +1942,116 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       scene.add(box);
     });
 
-    // Overhead Starting Bridge & 5 FIA Signal Lamps
     const gantry = new THREE.Group();
     gantry.position.set(startPt.x, 0, startPt.z);
     gantry.rotation.y = finishAngle;
-    const gantrySteelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.3 });
+    const gantrySteelMat = new THREE.MeshStandardMaterial({ color: 0x16141f, metalness: 0.72, roughness: 0.34 });
     [-halfRoad - 1.8, halfRoad + 1.8].forEach((gx) => {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6.8, 1.1), gantrySteelMat);
-      col.position.set(gx, 3.4, 0);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.95, 7.0, 1.15), gantrySteelMat);
+      col.position.set(gx, 3.5, 0);
       col.castShadow = true;
       gantry.add(col);
     });
     const bridgeBeam = new THREE.Mesh(
-      new THREE.BoxGeometry(spec.roadWidth + 4.4, 1.45, 1.15),
-      new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.45, metalness: 0.2 })
+      new THREE.BoxGeometry(spec.roadWidth + 4.4, 1.5, 1.15),
+      new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.42, metalness: 0.22 })
     );
-    bridgeBeam.position.set(0, 6.1, 0);
+    bridgeBeam.position.set(0, 6.2, 0);
     bridgeBeam.castShadow = true;
     gantry.add(bridgeBeam);
 
     const startLightMats: THREE.MeshBasicMaterial[] = [];
     for (let l = 0; l < 5; l++) {
       const pod = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.24), gantrySteelMat);
-      pod.position.set(-2.2 + l * 1.1, 5.15, -0.58);
-      const bulbMat = new THREE.MeshBasicMaterial({ color: 0x3f1215 });
-      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 14), bulbMat);
+      pod.position.set(-2.2 + l * 1.1, 5.2, -0.58);
+      const bMat = new THREE.MeshBasicMaterial({ color: 0x3f1215 });
+      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 14), bMat);
       bulb.rotation.x = Math.PI / 2;
       bulb.position.set(0, 0, -0.14);
       pod.add(bulb);
       gantry.add(pod);
-      startLightMats.push(bulbMat);
+      startLightMats.push(bMat);
     }
+
+    // Swinging Gothic Pumpkin / Spirit Lanterns on Gantry Posts
+    const gantryLanterns: THREE.Group[] = [];
+    [-halfRoad - 1.2, halfRoad + 1.2].forEach((lx) => {
+      const lGrp = new THREE.Group();
+      lGrp.position.set(lx, 5.6, 0);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6), gantrySteelMat);
+      cord.position.y = -0.45;
+      const globe = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 10, 8),
+        new THREE.MeshStandardMaterial({
+          color: spec.lampColor,
+          emissive: spec.lampColor,
+          emissiveIntensity: 0.9,
+          roughness: 0.35,
+        })
+      );
+      globe.position.y = -1.0;
+      lGrp.add(cord, globe);
+      gantry.add(lGrp);
+      gantryLanterns.push(lGrp);
+    });
     scene.add(gantry);
 
-    // 6. Trackside Grandstands, Pit Garages & Race Control Tower along Front Straight
+    // 6. Haunted School / Crypt Grandstand & Race Control Complex along Front Straight
     const pitComplex = new THREE.Group();
     pitComplex.position.set(startPt.x, 0, startPt.z);
     pitComplex.rotation.y = finishAngle;
 
-    const standBaseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.35 });
-    const crowdColors = [0xef4444, 0x3b82f6, 0xfacc15, 0xf8fafc, 0xa855f7];
-
-    // Main Covered Grandstand (Left side of straight)
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x241e29, roughness: 0.85 });
+    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x110e18, metalness: 0.45, roughness: 0.4 });
     const stand = new THREE.Group();
-    stand.position.set(-halfRoad - 9.5, 0, -6);
+    stand.position.set(-halfRoad - 9.8, 0, -6);
     for (let step = 0; step < 5; step++) {
-      const tier = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 34), standBaseMat);
+      const tier = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 32), stoneMat);
       tier.position.set(-step * 1.4, 0.4 + step * 0.75, 0);
       tier.castShadow = true;
       tier.receiveShadow = true;
       stand.add(tier);
-      for (let sp = -14; sp <= 14; sp += 2.8) {
-        const fan = new THREE.Mesh(
-          new THREE.BoxGeometry(0.45, 0.65, 0.45),
-          new THREE.MeshStandardMaterial({
-            color: crowdColors[Math.abs(sp + step * 3) % crowdColors.length],
-            roughness: 0.8,
-          })
+      // Glowing eerie spirit lanterns along empty haunted stands
+      for (let sp = -12; sp <= 12; sp += 6) {
+        const wisp = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.55, 0.32),
+          new THREE.MeshBasicMaterial({ color: spec.lampColor })
         );
-        fan.position.set(-step * 1.4, 1.15 + step * 0.75, sp + (step % 2) * 0.6);
-        stand.add(fan);
+        wisp.position.set(-step * 1.4, 1.05 + step * 0.75, sp + (step % 2) * 1.2);
+        stand.add(wisp);
       }
     }
-    const standRoof = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.35, 35), roofMat);
+    const standRoof = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.35, 34), darkRoofMat);
     standRoof.position.set(-3.2, 6.4, 0);
     standRoof.rotation.z = 0.14;
     standRoof.castShadow = true;
     stand.add(standRoof);
     pitComplex.add(stand);
 
-    // Pit Garages & Race Control Tower (Right side of straight)
-    const pitBuilding = new THREE.Group();
-    pitBuilding.position.set(halfRoad + 9.2, 0, -8);
-    const pitWall = new THREE.Mesh(
-      new THREE.BoxGeometry(7.4, 3.6, 30),
-      new THREE.MeshStandardMaterial({ color: 0x1f2430, roughness: 0.7, metalness: 0.2 })
+    const watchTower = new THREE.Group();
+    watchTower.position.set(halfRoad + 9.4, 0, -8);
+    const towerBody = new THREE.Mesh(new THREE.BoxGeometry(6.8, 10.5, 6.8), stoneMat);
+    towerBody.position.set(0, 5.25, 0);
+    towerBody.castShadow = true;
+    watchTower.add(towerBody);
+    const towerSpire = new THREE.Mesh(new THREE.ConeGeometry(5.2, 6.2, 4), darkRoofMat);
+    towerSpire.position.set(0, 13.6, 0);
+    towerSpire.rotation.y = Math.PI / 4;
+    watchTower.add(towerSpire);
+    const towerWindow = new THREE.Mesh(
+      new THREE.BoxGeometry(7.05, 1.5, 4.2),
+      new THREE.MeshBasicMaterial({ color: spec.lampColor })
     );
-    pitWall.position.set(0, 1.8, 0);
-    pitWall.castShadow = true;
-    pitBuilding.add(pitWall);
-
-    for (let g = -11; g <= 11; g += 5.5) {
-      const bay = new THREE.Mesh(
-        new THREE.BoxGeometry(0.3, 2.5, 3.8),
-        new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
-      );
-      bay.position.set(-3.65, 1.35, g);
-      pitBuilding.add(bay);
-    }
-    const controlTower = new THREE.Mesh(
-      new THREE.BoxGeometry(5.6, 8.8, 6.2),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.3 })
-    );
-    controlTower.position.set(0.6, 4.4, -10);
-    controlTower.castShadow = true;
-    pitBuilding.add(controlTower);
-    const glassDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(5.9, 1.6, 6.5),
-      new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, metalness: 0.6, roughness: 0.1, clearcoat: 1 })
-    );
-    glassDeck.position.set(0.6, 7.6, -10);
-    pitBuilding.add(glassDeck);
-    pitComplex.add(pitBuilding);
+    towerWindow.position.set(0, 8.6, 0);
+    watchTower.add(towerWindow);
+    pitComplex.add(watchTower);
     scene.add(pitComplex);
 
-    // 7. Animated Boost Chevron Pads along the circuit
-    const boostPads: { pos: THREE.Vector3; mesh: THREE.Mesh }[] = [];
-    const boostMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    // 7. Animated Mario-Kart Boost Chevron Pads & Collectable Respawning Horror Turbo Crystals
+    const boostPads: { pos: THREE.Vector3; grp: THREE.Group; ring: THREE.Mesh }[] = [];
+    const boostPadMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const boostCoreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const boostRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 });
     for (let b = 0; b < spec.boostCount; b++) {
       const u = ((b + 1) / (spec.boostCount + 1)) * 0.9;
       const bPt = curve.getPointAt(u);
@@ -1373,17 +2059,57 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       _vRight.crossVectors(bTan, _vUp).normalize();
       const offset = b % 2 === 0 ? -spec.roadWidth * 0.2 : spec.roadWidth * 0.2;
       const pos = bPt.clone().addScaledVector(_vRight, offset);
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.04, 4.0), boostMat);
-      pad.position.set(pos.x, 0.068, pos.z);
-      pad.rotation.y = Math.atan2(bTan.x, bTan.z);
-      scene.add(pad);
-      boostPads.push({ pos, mesh: pad });
+      const padGrp = new THREE.Group();
+      padGrp.position.set(pos.x, 0.07, pos.z);
+      padGrp.rotation.y = Math.atan2(bTan.x, bTan.z);
+
+      const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.04, 4.2), boostPadMat);
+      padGrp.add(basePlate);
+      [-1.0, 0, 1.0].forEach((cz) => {
+        const chev = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.055, 0.55), boostCoreMat);
+        chev.position.set(0, 0.015, cz);
+        padGrp.add(chev);
+      });
+      const haloRing = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.06, 6, 16), boostRingMat);
+      haloRing.rotation.x = Math.PI / 2;
+      haloRing.position.y = 0.28;
+      padGrp.add(haloRing);
+
+      scene.add(padGrp);
+      boostPads.push({ pos, grp: padGrp, ring: haloRing });
     }
 
-    // 8. Stadium Floodlight Poles & Tire Barrier Stacks (InstancedMesh)
-    const lampCount = 16;
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.78, roughness: 0.28 });
-    const bulbMat = new THREE.MeshBasicMaterial({ color: spec.nightLights ? 0xfef9c3 : 0xe2e8f0 });
+    const boostOrbs: { pos: THREE.Vector3; grp: THREE.Group; cooldown: number; phase: number }[] = [];
+    const orbCrystalMat = new THREE.MeshPhysicalMaterial({
+      color: spec.lampColor,
+      emissive: spec.lampColor,
+      emissiveIntensity: 0.7,
+      roughness: 0.15,
+      metalness: 0.3,
+      clearcoat: 1.0,
+    });
+    const orbRingMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.75 });
+    for (let c = 0; c < 6; c++) {
+      const u = ((c + 0.5) / 6) * 0.88 + 0.06;
+      const cPt = curve.getPointAt(u);
+      const cTan = curve.getTangentAt(u).normalize();
+      _vRight.crossVectors(cTan, _vUp).normalize();
+      const laneOff = c % 2 === 0 ? spec.roadWidth * 0.16 : -spec.roadWidth * 0.16;
+      const pos = cPt.clone().addScaledVector(_vRight, laneOff);
+      const grp = new THREE.Group();
+      grp.position.set(pos.x, 1.15, pos.z);
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), orbCrystalMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.055, 6, 16), orbRingMat);
+      ring.rotation.x = Math.PI / 3;
+      grp.add(crystal, ring);
+      scene.add(grp);
+      boostOrbs.push({ pos, grp, cooldown: 0, phase: c * 1.1 });
+    }
+
+    // 8. Trackside Floodlight Poles & Painted Tire Stacks
+    const lampCount = 18;
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.78, roughness: 0.34 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: spec.lampColor });
     for (let i = 0; i < lampCount; i++) {
       const u = i / lampCount;
       const pt = curve.getPointAt(u);
@@ -1391,22 +2117,21 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       _vRight.crossVectors(tan, _vUp).normalize();
       const side = i % 2 === 0 ? 1 : -1;
       const lp = pt.clone().addScaledVector(_vRight, side * (halfRoad + 4.8));
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 8.2, 8), poleMat);
-      pole.position.set(lp.x, 4.1, lp.z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 8.4, 8), poleMat);
+      pole.position.set(lp.x, 4.2, lp.z);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.32, 0.85), bulbMat);
-      arm.position.set(lp.x - _vRight.x * side * 0.6, 8.15, lp.z - _vRight.z * side * 0.6);
+      arm.position.set(lp.x - _vRight.x * side * 0.6, 8.3, lp.z - _vRight.z * side * 0.6);
       arm.rotation.y = Math.atan2(tan.x, tan.z);
       scene.add(pole, arm);
     }
 
-    // Painted Tire Barrier Stacks around bends
     const tireStackGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.9, 10);
-    const tireStackMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 });
-    const tireInst = new THREE.InstancedMesh(tireStackGeo, tireStackMat, 70);
+    const tireStackMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 });
+    const tireInst = new THREE.InstancedMesh(tireStackGeo, tireStackMat, 76);
     const tireColorA = new THREE.Color(spec.curbColorA);
     const tireColorB = new THREE.Color(0x18181b);
-    for (let i = 0; i < 70; i++) {
-      const u = (i / 70 + 0.04) % 1;
+    for (let i = 0; i < 76; i++) {
+      const u = (i / 76 + 0.04) % 1;
       const pt = curve.getPointAt(u);
       const tan = curve.getTangentAt(u).normalize();
       _vRight.crossVectors(tan, _vUp).normalize();
@@ -1427,7 +2152,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     tireInst.computeBoundingSphere();
     scene.add(tireInst);
 
-    // Surrounding Forest Trees via InstancedMesh (outside safe perimeter)
+    // 8B. Horror Theme Trackside Scenery & Overhead Gothic Arches (InstancedMesh)
     const isNearTrack = (x: number, z: number, minDist: number) => {
       for (let i = 0; i < SAMPLE_N; i += 2) {
         const dx = splinePoints[i].x - x;
@@ -1437,46 +2162,216 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       return false;
     };
 
-    const treeCoords: { x: number; z: number; s: number }[] = [];
-    for (let k = 0; k < 220; k++) {
-      const ang = (k / 220) * Math.PI * 2 + (k % 7) * 0.11;
-      const rad = 28 + ((k * 43) % 195);
+    const propCoords: { x: number; z: number; s: number; rot: number }[] = [];
+    for (let k = 0; k < 230; k++) {
+      const ang = (k / 230) * Math.PI * 2 + (k % 7) * 0.13;
+      const rad = 22 + ((k * 47) % 210);
       const tx = Math.cos(ang) * rad * 1.25;
       const tz = Math.sin(ang) * rad * 1.25;
-      if (isNearTrack(tx, tz, halfRoad + 14)) continue;
-      treeCoords.push({ x: tx, z: tz, s: 0.85 + (k % 5) * 0.12 });
+      if (isNearTrack(tx, tz, halfRoad + 13.5)) continue;
+      propCoords.push({ x: tx, z: tz, s: 0.85 + (k % 5) * 0.14, rot: k * 0.85 });
     }
-    if (treeCoords.length > 0) {
-      const trunkInst = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.35, 0.55, 3.0, 7),
-        new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.92 }),
-        treeCoords.length
-      );
-      const crownInst = new THREE.InstancedMesh(
-        new THREE.ConeGeometry(2.6, 6.2, 8),
-        new THREE.MeshStandardMaterial({ color: 0x163826, roughness: 0.86 }),
-        treeCoords.length
-      );
-      treeCoords.forEach((tc, i) => {
-        _dummyObj.position.set(tc.x, 1.5 * tc.s, tc.z);
-        _dummyObj.rotation.set(0, i * 0.7, 0);
-        _dummyObj.scale.setScalar(tc.s);
-        _dummyObj.updateMatrix();
-        trunkInst.setMatrixAt(i, _dummyObj.matrix);
 
-        _dummyObj.position.set(tc.x, 5.2 * tc.s, tc.z);
-        _dummyObj.updateMatrix();
-        crownInst.setMatrixAt(i, _dummyObj.matrix);
-      });
-      trunkInst.instanceMatrix.needsUpdate = true;
-      crownInst.instanceMatrix.needsUpdate = true;
-      trunkInst.computeBoundingSphere();
-      crownInst.computeBoundingSphere();
-      scene.add(trunkInst, crownInst);
+    if (propCoords.length > 0) {
+      if (spec.horrorTheme === 'cemetery') {
+        // Tombstones + Glowing Cyan Wisps + Crosses
+        const slabInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(1.4, 2.5, 0.45),
+          new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.92 }),
+          propCoords.length
+        );
+        const wispInst = new THREE.InstancedMesh(
+          new THREE.SphereGeometry(0.28, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0x67e8f9 }),
+          Math.min(60, propCoords.length)
+        );
+        propCoords.forEach((pc, i) => {
+          _dummyObj.position.set(pc.x, 1.25 * pc.s, pc.z);
+          _dummyObj.rotation.set(((i % 5) - 2) * 0.05, pc.rot, ((i % 3) - 1) * 0.07);
+          _dummyObj.scale.setScalar(pc.s);
+          _dummyObj.updateMatrix();
+          slabInst.setMatrixAt(i, _dummyObj.matrix);
+          if (i < 60) {
+            _dummyObj.position.set(pc.x, 3.0 * pc.s, pc.z);
+            _dummyObj.scale.setScalar(1);
+            _dummyObj.updateMatrix();
+            wispInst.setMatrixAt(i, _dummyObj.matrix);
+          }
+        });
+        slabInst.instanceMatrix.needsUpdate = true;
+        wispInst.instanceMatrix.needsUpdate = true;
+        slabInst.computeBoundingSphere();
+        wispInst.computeBoundingSphere();
+        scene.add(slabInst, wispInst);
+      } else if (spec.horrorTheme === 'forbidden_library') {
+        // Towering Crooked Haunted Oak Bookshelves + Arcane Lanterns
+        const shelfInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(3.2, 9.5, 1.4),
+          new THREE.MeshStandardMaterial({ color: 0x2e1a12, roughness: 0.88 }),
+          propCoords.length
+        );
+        const bookGlowInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(2.6, 0.5, 1.48),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 }),
+          Math.min(70, propCoords.length)
+        );
+        propCoords.forEach((pc, i) => {
+          _dummyObj.position.set(pc.x, 4.75 * pc.s, pc.z);
+          _dummyObj.rotation.set(0, pc.rot, ((i % 5) - 2) * 0.03);
+          _dummyObj.scale.setScalar(pc.s);
+          _dummyObj.updateMatrix();
+          shelfInst.setMatrixAt(i, _dummyObj.matrix);
+          if (i < 70) {
+            _dummyObj.position.set(pc.x, 5.2 * pc.s, pc.z);
+            _dummyObj.updateMatrix();
+            bookGlowInst.setMatrixAt(i, _dummyObj.matrix);
+          }
+        });
+        shelfInst.instanceMatrix.needsUpdate = true;
+        bookGlowInst.instanceMatrix.needsUpdate = true;
+        shelfInst.computeBoundingSphere();
+        bookGlowInst.computeBoundingSphere();
+        scene.add(shelfInst, bookGlowInst);
+      } else if (spec.horrorTheme === 'boiler_hell' || spec.horrorTheme === 'asylum_ward') {
+        // Industrial Hell Smokestacks / Ruined Asylum Towers with glowing furnace slits
+        const stackInst = new THREE.InstancedMesh(
+          spec.horrorTheme === 'boiler_hell'
+            ? new THREE.CylinderGeometry(1.1, 1.5, 11.0, 10)
+            : new THREE.BoxGeometry(3.6, 8.5, 3.6),
+          new THREE.MeshStandardMaterial({
+            color: spec.horrorTheme === 'boiler_hell' ? 0x3b1f16 : 0x273235,
+            roughness: 0.78,
+            metalness: 0.42,
+          }),
+          propCoords.length
+        );
+        const ventInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(1.6, 0.65, 1.6),
+          new THREE.MeshBasicMaterial({
+            color: spec.horrorTheme === 'boiler_hell' ? 0xf97316 : 0x5eead4,
+          }),
+          Math.min(65, propCoords.length)
+        );
+        propCoords.forEach((pc, i) => {
+          const h = spec.horrorTheme === 'boiler_hell' ? 5.5 : 4.25;
+          _dummyObj.position.set(pc.x, h * pc.s, pc.z);
+          _dummyObj.rotation.set(0, pc.rot, 0);
+          _dummyObj.scale.setScalar(pc.s);
+          _dummyObj.updateMatrix();
+          stackInst.setMatrixAt(i, _dummyObj.matrix);
+          if (i < 65) {
+            _dummyObj.position.set(pc.x, 2.2 * pc.s, pc.z);
+            _dummyObj.updateMatrix();
+            ventInst.setMatrixAt(i, _dummyObj.matrix);
+          }
+        });
+        stackInst.instanceMatrix.needsUpdate = true;
+        ventInst.instanceMatrix.needsUpdate = true;
+        stackInst.computeBoundingSphere();
+        ventInst.computeBoundingSphere();
+        scene.add(stackInst, ventInst);
+      } else if (
+        spec.horrorTheme === 'catacombs' ||
+        spec.horrorTheme === 'crimson_cathedral' ||
+        spec.horrorTheme === 'final_abyss' ||
+        spec.horrorTheme === 'blood_lake'
+      ) {
+        // Ritual Obsidian Monoliths / Skull Braziers with Glowing Runes
+        const obeliskInst = new THREE.InstancedMesh(
+          new THREE.ConeGeometry(1.35, 9.2, 4),
+          new THREE.MeshStandardMaterial({ color: 0x16111c, roughness: 0.55, metalness: 0.35 }),
+          propCoords.length
+        );
+        const runeInst = new THREE.InstancedMesh(
+          new THREE.SphereGeometry(0.42, 8, 8),
+          new THREE.MeshBasicMaterial({ color: spec.lampColor }),
+          Math.min(75, propCoords.length)
+        );
+        propCoords.forEach((pc, i) => {
+          _dummyObj.position.set(pc.x, 4.6 * pc.s, pc.z);
+          _dummyObj.rotation.set(0, pc.rot, 0);
+          _dummyObj.scale.setScalar(pc.s);
+          _dummyObj.updateMatrix();
+          obeliskInst.setMatrixAt(i, _dummyObj.matrix);
+          if (i < 75) {
+            _dummyObj.position.set(pc.x, 9.5 * pc.s, pc.z);
+            _dummyObj.scale.setScalar(1);
+            _dummyObj.updateMatrix();
+            runeInst.setMatrixAt(i, _dummyObj.matrix);
+          }
+        });
+        obeliskInst.instanceMatrix.needsUpdate = true;
+        runeInst.instanceMatrix.needsUpdate = true;
+        obeliskInst.computeBoundingSphere();
+        runeInst.computeBoundingSphere();
+        scene.add(obeliskInst, runeInst);
+      } else {
+        // Dead Gnarled Horror Woods / Midnight Schoolyard Trees + Glowing Lanterns
+        const trunkInst = new THREE.InstancedMesh(
+          new THREE.CylinderGeometry(0.35, 0.62, 3.6, 7),
+          new THREE.MeshStandardMaterial({ color: 0x261812, roughness: 0.94 }),
+          propCoords.length
+        );
+        const crownInst = new THREE.InstancedMesh(
+          new THREE.ConeGeometry(2.4, 6.6, 7),
+          new THREE.MeshStandardMaterial({ color: 0x11241a, roughness: 0.9 }),
+          propCoords.length
+        );
+        propCoords.forEach((pc, i) => {
+          _dummyObj.position.set(pc.x, 1.8 * pc.s, pc.z);
+          _dummyObj.rotation.set(((i % 3) - 1) * 0.04, pc.rot, 0);
+          _dummyObj.scale.setScalar(pc.s);
+          _dummyObj.updateMatrix();
+          trunkInst.setMatrixAt(i, _dummyObj.matrix);
+
+          _dummyObj.position.set(pc.x, 5.6 * pc.s, pc.z);
+          _dummyObj.updateMatrix();
+          crownInst.setMatrixAt(i, _dummyObj.matrix);
+        });
+        trunkInst.instanceMatrix.needsUpdate = true;
+        crownInst.instanceMatrix.needsUpdate = true;
+        trunkInst.computeBoundingSphere();
+        crownInst.computeBoundingSphere();
+        scene.add(trunkInst, crownInst);
+      }
+    }
+
+    // Track-spanning Gothic Arches for Cathedral, Catacombs & Final Abyss!
+    if (
+      spec.horrorTheme === 'crimson_cathedral' ||
+      spec.horrorTheme === 'catacombs' ||
+      spec.horrorTheme === 'final_abyss'
+    ) {
+      const archStoneMat = new THREE.MeshStandardMaterial({ color: 0x1e141f, roughness: 0.78 });
+      const archGlowMat = new THREE.MeshBasicMaterial({ color: spec.barrierAccent });
+      for (let a = 1; a <= 10; a++) {
+        const u = (a / 11) * 0.92 + 0.04;
+        const pt = curve.getPointAt(u);
+        const tan = curve.getTangentAt(u).normalize();
+        const archGrp = new THREE.Group();
+        archGrp.position.set(pt.x, 0, pt.z);
+        archGrp.rotation.y = Math.atan2(tan.x, tan.z);
+
+        [-halfRoad - 2.6, halfRoad + 2.6].forEach((ax) => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 8.2, 1.4), archStoneMat);
+          pillar.position.set(ax, 4.1, 0);
+          archGrp.add(pillar);
+        });
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(spec.roadWidth + 6.4, 1.2, 1.45), archStoneMat);
+        lintel.position.set(0, 8.4, 0);
+        archGrp.add(lintel);
+
+        const runeBar = new THREE.Mesh(new THREE.BoxGeometry(spec.roadWidth + 4.4, 0.28, 1.52), archGlowMat);
+        runeBar.position.set(0, 8.0, 0);
+        archGrp.add(runeBar);
+        scene.add(archGrp);
+      }
     }
 
     // 9. Spawn Player + 3 AI Racing Karts
     const shadowTex = createContactShadowTexture();
+    const carbonTex = createCarbonFiberTextures(maxAniso);
+    const dashTex = createDashDisplayTexture(maxAniso);
 
     interface RacerState {
       isPlayer: boolean;
@@ -1493,6 +2388,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       totalProgress: number;
       finished: boolean;
       finishTime: number;
+      finishRank?: number;
       aiLaneOffset: number;
       aiSkill: number;
       boostTimer: number;
@@ -1504,13 +2400,23 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
 
     const configs = [
       { isPlayer: true, body: 0xdc2626, accent: 0xfef08a, num: '01', female: gender === 'female', lane: -2.4, back: -4.4, skill: 1.0 },
-      { isPlayer: false, body: 0x2563eb, accent: 0xe0f2fe, num: '04', female: false, lane: 2.4, back: -4.4, skill: 0.95 },
-      { isPlayer: false, body: 0x059669, accent: 0xd1fae5, num: '07', female: true, lane: -2.4, back: -9.2, skill: 1.01 },
-      { isPlayer: false, body: 0x9333ea, accent: 0xf3e8ff, num: '12', female: false, lane: 2.4, back: -9.2, skill: 1.06 },
+      { isPlayer: false, body: 0x2563eb, accent: 0xe0f2fe, num: '04', female: false, lane: 2.4, back: -4.4, skill: 0.94 },
+      { isPlayer: false, body: 0x059669, accent: 0xd1fae5, num: '07', female: true, lane: -2.4, back: -9.2, skill: 1.0 },
+      { isPlayer: false, body: 0x9333ea, accent: 0xf3e8ff, num: '12', female: false, lane: 2.4, back: -9.2, skill: 1.05 },
     ];
 
     configs.forEach((cfg) => {
-      const built = buildKartMesh(cfg.body, cfg.accent, cfg.num, cfg.female, shadowTex, maxAniso);
+      const built = buildKartMesh(
+        cfg.body,
+        cfg.accent,
+        cfg.num,
+        cfg.female,
+        cfg.isPlayer,
+        shadowTex,
+        carbonTex,
+        dashTex,
+        maxAniso
+      );
       const startPos = startPt
         .clone()
         .addScaledVector(startTan, cfg.back)
@@ -1541,23 +2447,76 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
 
     const player = racers[0];
 
+    // Pooled Tire Drift / Boost Smoke & Arcade Sparks Particles (zero runtime allocations!)
+    const SMOKE_N = 44;
+    const smokeGeo = new THREE.SphereGeometry(0.24, 6, 6);
+    const smokeMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.65,
+    });
+    const smokeInst = new THREE.InstancedMesh(smokeGeo, smokeMat, SMOKE_N);
+    smokeInst.frustumCulled = false;
+    const smokePool = Array.from({ length: SMOKE_N }, () => ({
+      x: 0,
+      y: -20,
+      z: 0,
+      vy: 0,
+      life: 0,
+      scale: 0.01,
+    }));
+    const sparkColorCyan = new THREE.Color(0x38bdf8);
+    const sparkColorGold = new THREE.Color(0xfbbf24);
+    const sparkColorSmoke = new THREE.Color(0xcbd5e1);
+    let smokeCursor = 0;
+    for (let i = 0; i < SMOKE_N; i++) {
+      _dummyObj.position.set(0, -20, 0);
+      _dummyObj.scale.setScalar(0.01);
+      _dummyObj.updateMatrix();
+      smokeInst.setMatrixAt(i, _dummyObj.matrix);
+      smokeInst.setColorAt(i, sparkColorSmoke);
+    }
+    smokeInst.instanceMatrix.needsUpdate = true;
+    if (smokeInst.instanceColor) smokeInst.instanceColor.needsUpdate = true;
+    scene.add(smokeInst);
+
+    const emitSmoke = (x: number, y: number, z: number, scale = 1, kind: 'smoke' | 'gold' | 'cyan' = 'smoke') => {
+      const idx = smokeCursor;
+      const p = smokePool[idx];
+      smokeCursor = (smokeCursor + 1) % SMOKE_N;
+      p.x = x;
+      p.y = y;
+      p.z = z;
+      p.vy = 0.8 + Math.random() * 0.7;
+      p.life = 0.44;
+      p.scale = scale;
+      smokeInst.setColorAt(idx, kind === 'cyan' ? sparkColorCyan : kind === 'gold' ? sparkColorGold : sparkColorSmoke);
+      if (smokeInst.instanceColor) smokeInst.instanceColor.needsUpdate = true;
+    };
+
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
     }
 
-    // Keyboard & Resize listeners
     const keys = new Set<string>();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || e.code === 'KeyP') {
         e.preventDefault();
-        setPaused((p) => !p);
+        if (!e.repeat && (!player.finished || pausedRef.current)) {
+          setPaused((p) => !p);
+        }
         return;
       }
       keys.add(e.code);
     };
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
+    const onBlur = () => {
+      keys.clear();
+      touchStateRef.current = { left: false, right: false, gas: false, brake: false, boost: false };
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
 
     const onResize = () => {
       if (!container) return;
@@ -1603,19 +2562,24 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         if (r.lap > TOTAL_LAPS && !r.finished) {
           r.finished = true;
           r.finishTime = raceTime;
+          r.finishRank = racers.filter((o) => o !== r && o.finished).length + 1;
           if (r.isPlayer) {
             soundEngine.stopKartAudio();
-            const rank = racers.filter((o) => o !== r && o.finished).length + 1;
-            soundEngine.playMinigameVictory();
-            if (rank === 1) {
-              onRecordWin(levelIdx, Math.round(raceTime));
+            if (r.finishRank === 1) {
+              soundEngine.playMinigameVictory();
+              setSessionWonLevels((prev) => (prev.includes(levelIdx) ? prev : [...prev, levelIdx]));
+              onRecordWinRef.current(levelIdx, Math.round(raceTime));
+            } else {
+              soundEngine.playKartLap();
             }
           }
         } else if (r.isPlayer) {
           soundEngine.playKartLap();
         }
       }
-      r.totalProgress = (r.lap - 1) + u;
+      // Keep racers sitting behind start line on Lap 1 negative rather than wrapping to +0.99!
+      const lapFraction = r.lap === 1 && !r.passedHalfway && bestIdx > SAMPLE_N * 0.72 ? u - 1 : u;
+      r.totalProgress = (r.lap - 1) + lapFraction;
     };
 
     const drawMinimap = () => {
@@ -1626,18 +2590,23 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       const W = mc.width;
       const H = mc.height;
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(10, 10, 15, 0.78)';
+      ctx.fillStyle = 'rgba(10, 10, 15, 0.82)';
       ctx.fillRect(0, 0, W, H);
 
-      const scale = 0.36;
+      const spanX = Math.max(40, maxX - minX);
+      const spanZ = Math.max(40, maxZ - minZ);
+      const scale = Math.min((W - 18) / spanX, (H - 18) / spanZ);
+      const midX = (minX + maxX) / 2;
+      const midZ = (minZ + maxZ) / 2;
       const cx = W / 2;
       const cy = H / 2;
+
       ctx.strokeStyle = '#64748b';
       ctx.lineWidth = 4;
       ctx.beginPath();
       splinePoints.forEach((p, i) => {
-        const sx = cx + p.x * scale;
-        const sy = cy + p.z * scale;
+        const sx = cx + (p.x - midX) * scale;
+        const sy = cy + (p.z - midZ) * scale;
         if (i === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
@@ -1647,22 +2616,31 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       racers.forEach((r) => {
         ctx.fillStyle = r.isPlayer ? '#ef4444' : '#38bdf8';
         ctx.beginPath();
-        ctx.arc(cx + r.pos.x * scale, cy + r.pos.z * scale, r.isPlayer ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.arc(
+          cx + (r.pos.x - midX) * scale,
+          cy + (r.pos.z - midZ) * scale,
+          r.isPlayer ? 4.5 : 3,
+          0,
+          Math.PI * 2
+        );
         ctx.fill();
       });
     };
 
     const gpTracker = new GamepadButtonTracker();
     let disposed = false;
-    let frameId = 0;
+    let rafId = 0;
+    let timeoutId = 0;
     let countdownSec = 3;
     let countdownTimer = 0;
     let raceElapsed = 0;
     let nitroCharge = 100;
     let lastHudUpdate = 0;
+    let terminalHudSynced = false;
     let bumpCooldown = 0;
     let camShake = 0;
-    const clock = new THREE.Clock();
+    let smokeTimer = 0;
+    let prevTimeMs = performance.now();
 
     soundEngine.startKartAudio();
     soundEngine.playKartCountdown(false);
@@ -1676,6 +2654,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         }
         if (!pausedRef.current && !player.finished && gpTracker.justPressed(pad, 4)) {
           soundEngine.playUiClick();
+          setAutoNextSec(null);
           setLevelIdx((i) => (i + 1) % LEVELS.length);
           setRunSeed((s) => s + 1);
           return;
@@ -1684,7 +2663,6 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
 
       if (pausedRef.current) return;
 
-      // Update 5 FIA starting lights during countdown
       startLightMats.forEach((mat, idx) => {
         if (countdownSec === 3 && idx < 2) mat.color.setHex(0xef4444);
         else if (countdownSec === 2 && idx < 4) mat.color.setHex(0xef4444);
@@ -1705,8 +2683,8 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
 
       if (bumpCooldown > 0) bumpCooldown -= dt;
       camShake = Math.max(0, camShake - dt * 2.5);
+      smokeTimer -= dt;
 
-      // Gamepad input
       let gpSteer = 0;
       let gpGas = false;
       let gpBrake = false;
@@ -1754,24 +2732,44 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
             nitroCharge = Math.min(100, nitroCharge + dt * 15);
           }
 
-          const maxSpd = r.boostTimer > 0 ? 68 : 50;
+          const maxSpd = r.boostTimer > 0 ? 69 : 51;
           if (isAccel) {
-            r.speed += (r.boostTimer > 0 ? 52 : 33) * dt;
+            r.speed += (r.boostTimer > 0 ? 53 : 34) * dt;
           } else if (isBrake) {
-            r.speed -= 44 * dt;
+            r.speed -= 45 * dt;
           } else {
             r.speed *= Math.pow(0.48, dt);
           }
           r.speed = THREE.MathUtils.clamp(r.speed, -15, maxSpd);
 
           const turnFactor = Math.min(1, Math.abs(r.speed) / 13) * (r.speed >= 0 ? 1 : -1);
-          r.heading += targetSteer * 2.2 * turnFactor * dt;
+          r.heading += targetSteer * 2.25 * turnFactor * dt;
 
-          const speedRatio = Math.abs(r.speed) / 50;
+          const speedRatio = Math.abs(r.speed) / 51;
           const drift = Math.abs(targetSteer) > 0.35 && r.speed > 26 ? Math.abs(targetSteer) * speedRatio : 0;
           soundEngine.updateKartAudio(speedRatio, isAccel, r.boostTimer > 0, drift);
+
+          if ((drift > 0.35 || r.boostTimer > 0) && smokeTimer <= 0) {
+            smokeTimer = 0.042;
+            const sinH = Math.sin(r.heading);
+            const cosH = Math.cos(r.heading);
+            const sparkKind = r.boostTimer > 0 ? 'cyan' : drift > 0.6 ? 'gold' : 'smoke';
+            emitSmoke(
+              r.pos.x - sinH * 1.2 - cosH * 0.95,
+              0.25,
+              r.pos.z - cosH * 1.2 + sinH * 0.95,
+              r.boostTimer > 0 ? 1.3 : 0.85,
+              sparkKind
+            );
+            emitSmoke(
+              r.pos.x - sinH * 1.2 + cosH * 0.95,
+              0.25,
+              r.pos.z - cosH * 1.2 - sinH * 0.95,
+              r.boostTimer > 0 ? 1.3 : 0.85,
+              sparkKind
+            );
+          }
         } else {
-          // AI or finished autopilot
           const targetIdx = (r.splineIdx + 8) % SAMPLE_N;
           const pt = splinePoints[targetIdx];
           const tan = splineTangents[targetIdx];
@@ -1789,25 +2787,21 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
           r.speed += (targetSpeed - r.speed) * Math.min(1, dt * 2.5);
         }
 
-        // Advance kart position
         r.pos.x += Math.sin(r.heading) * r.speed * dt;
         r.pos.z += Math.cos(r.heading) * r.speed * dt;
 
-        // Track boundary & curb rumble check
         const nearPt = splinePoints[r.splineIdx];
         const nearTan = splineTangents[r.splineIdx];
         _vRight.crossVectors(nearTan, _vUp).normalize();
         _vRel.copy(r.pos).sub(nearPt);
         const lat = _vRel.dot(_vRight);
 
-        // On painted apex curbs
         const onCurb = Math.abs(lat) > halfRoad * 0.84 && Math.abs(lat) < halfRoad + 1.2;
         if (r.isPlayer && onCurb && Math.abs(r.speed) > 12) {
           soundEngine.playKartCurbRumble();
           camShake = Math.max(camShake, 0.055);
         }
 
-        // Guardrail containment (smooth deflection with runoff margin)
         const maxLat = halfRoad + 2.35;
         if (Math.abs(lat) > maxLat) {
           const excess = lat - Math.sign(lat) * maxLat;
@@ -1820,20 +2814,31 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
           }
         }
 
-        // Boost pad pickup
         boostPads.forEach((bp) => {
-          if (r.pos.distanceToSquared(bp.pos) < 11) {
+          if (r.pos.distanceToSquared(bp.pos) < 11.5) {
             if (r.boostTimer <= 0.1 && r.isPlayer) soundEngine.playKartBoost();
-            r.boostTimer = 1.1;
+            r.boostTimer = 1.15;
+          }
+        });
+
+        boostOrbs.forEach((orb) => {
+          if (orb.cooldown <= 0 && r.pos.distanceToSquared(orb.pos) < 7.5) {
+            orb.cooldown = 6.0;
+            orb.grp.visible = false;
+            r.boostTimer = Math.max(r.boostTimer, 0.95);
+            if (r.isPlayer) {
+              nitroCharge = Math.min(100, nitroCharge + 35);
+              soundEngine.playKartBoost();
+              emitSmoke(orb.pos.x, 0.8, orb.pos.z, 1.8, 'gold');
+            }
           }
         });
 
         updateRacerProgress(r, raceElapsed);
 
-        // Smooth wheel steering, suspension chassis roll/pitch, and wheel spin
         r.steerVisual = THREE.MathUtils.damp(r.steerVisual, targetSteer * 0.42, 12, dt);
-        const targetRoll = targetSteer * Math.min(1, Math.abs(r.speed) / 40) * 0.065;
-        const targetPitch = (isBrake ? 0.04 : isAccel ? -0.025 : 0);
+        const targetRoll = targetSteer * Math.min(1, Math.abs(r.speed) / 40) * 0.075;
+        const targetPitch = isBrake ? 0.045 : r.boostTimer > 0 ? -0.045 : isAccel ? -0.025 : 0;
         r.rollVisual = THREE.MathUtils.damp(r.rollVisual, targetRoll, 9, dt);
         r.pitchVisual = THREE.MathUtils.damp(r.pitchVisual, targetPitch, 8, dt);
 
@@ -1841,7 +2846,10 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         r.build.group.rotation.y = r.heading + Math.PI;
         r.build.bodyGroup.rotation.z = r.rollVisual;
         r.build.bodyGroup.rotation.x = r.pitchVisual;
-        r.build.steeringWheel.rotation.y = r.steerVisual * 1.8;
+        r.build.driverHead.rotation.y = r.steerVisual * 0.72;
+        r.build.driverHead.rotation.z = -r.steerVisual * 0.25;
+        r.build.steeringWheel.rotation.z = r.steerVisual * 1.9;
+        r.build.brakeLightMat.color.setHex(isBrake ? 0xff2b3a : 0x991b1b);
 
         r.build.frontWheels.forEach((pivot) => {
           pivot.rotation.y = r.steerVisual;
@@ -1849,8 +2857,50 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         r.build.spinWheels.forEach((w) => {
           w.rotation.x -= r.speed * dt * 1.15;
         });
-        (r.build.flame.material as THREE.MeshBasicMaterial).opacity = r.boostTimer > 0 ? 0.88 : 0;
+        const flameOp = r.boostTimer > 0 ? 0.92 : 0;
+        const flamePulse = 0.88 + Math.sin(raceElapsed * 38) * 0.22;
+        r.build.flames.forEach((fl) => {
+          (fl.material as THREE.MeshBasicMaterial).opacity = flameOp;
+          fl.scale.set(1, flamePulse, 1);
+        });
       });
+
+      // Animate gantry lanterns, boost pads & spinning crystals
+      const animClock = performance.now() * 0.001;
+      gantryLanterns.forEach((glGrp, gi) => {
+        glGrp.rotation.z = Math.sin(animClock * 2.2 + gi * Math.PI) * 0.14;
+      });
+      boostPads.forEach((bp, bi) => {
+        bp.ring.scale.setScalar(1 + Math.sin(animClock * 5 + bi) * 0.12);
+      });
+      boostOrbs.forEach((orb) => {
+        if (orb.cooldown > 0) {
+          orb.cooldown = Math.max(0, orb.cooldown - dt);
+          if (orb.cooldown === 0) orb.grp.visible = true;
+        }
+        if (orb.grp.visible) {
+          orb.grp.rotation.y += dt * 2.4;
+          orb.grp.position.y = 1.15 + Math.sin(animClock * 3.4 + orb.phase) * 0.22;
+        }
+      });
+
+      // Update pooled smoke instanced mesh
+      for (let i = 0; i < SMOKE_N; i++) {
+        const p = smokePool[i];
+        if (p.life > 0) {
+          p.life = Math.max(0, p.life - dt);
+          p.y += p.vy * dt;
+          const sc = p.scale * (1.2 - p.life);
+          _dummyObj.position.set(p.x, p.y, p.z);
+          _dummyObj.scale.setScalar(Math.max(0.01, sc));
+        } else {
+          _dummyObj.position.set(0, -20, 0);
+          _dummyObj.scale.setScalar(0.01);
+        }
+        _dummyObj.updateMatrix();
+        smokeInst.setMatrixAt(i, _dummyObj.matrix);
+      }
+      smokeInst.instanceMatrix.needsUpdate = true;
 
       // Kart-to-kart gentle collision separation
       for (let i = 0; i < racers.length; i++) {
@@ -1878,7 +2928,6 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         }
       }
 
-      // Dynamic chase camera with speed-reactive FOV & exponential damping
       const camBack = 7.8 + (player.boostTimer > 0 ? 1.3 : 0);
       _camTarget.set(
         player.pos.x - Math.sin(player.heading) * camBack,
@@ -1895,19 +2944,27 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       );
       camera.lookAt(_lookTarget);
 
-      const desiredFov = 63 + Math.min(10, (Math.abs(player.speed) / 55) * 8) + (player.boostTimer > 0 ? 4 : 0);
+      const desiredFov =
+        63 + Math.min(10, (Math.abs(player.speed) / 55) * 8) + (player.boostTimer > 0 ? 4 : 0);
       if (Math.abs(camera.fov - desiredFov) > 0.05) {
         camera.fov = THREE.MathUtils.damp(camera.fov, desiredFov, 6, dt);
         camera.updateProjectionMatrix();
       }
 
-      // Update React HUD every ~90ms
       const now = performance.now();
-      if (now - lastHudUpdate > 90 || player.finished) {
+      if (now - lastHudUpdate > 90 || (player.finished && !terminalHudSynced)) {
         lastHudUpdate = now;
+        if (player.finished) terminalHudSynced = true;
         drawMinimap();
-        const sorted = [...racers].sort((a, b) => b.totalProgress - a.totalProgress);
-        const rank = sorted.indexOf(player) + 1;
+        const sorted = [...racers].sort((a, b) => {
+          if (a.finished && b.finished) return (a.finishRank ?? 999) - (b.finishRank ?? 999);
+          if (a.finished) return -1;
+          if (b.finished) return 1;
+          return b.totalProgress - a.totalProgress;
+        });
+        const rank = player.finished
+          ? (player.finishRank ?? sorted.indexOf(player) + 1)
+          : sorted.indexOf(player) + 1;
         setHud({
           lap: Math.min(TOTAL_LAPS, player.lap),
           position: rank,
@@ -1922,7 +2979,11 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     };
 
     const afterDraw = (cb: () => void) => {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const gl = renderer.getContext() as WebGL2RenderingContext | WebGLRenderingContext;
+      if (!('fenceSync' in gl) || typeof gl.fenceSync !== 'function') {
+        timeoutId = window.setTimeout(cb, 32);
+        return;
+      }
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       const poll = () => {
@@ -1932,37 +2993,44 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         }
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
+          timeoutId = window.setTimeout(poll, 5);
         } else {
           if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
+          timeoutId = window.setTimeout(cb, 80);
         }
       };
-      frameId = window.setTimeout(poll, 5);
+      timeoutId = window.setTimeout(poll, 5);
     };
 
     const tick = () => {
       if (disposed) return;
-      const dt = Math.min(0.05, Math.max(0.008, clock.getDelta()));
+      const nowMs = performance.now();
+      const dt = Math.min(0.05, Math.max(0.008, (nowMs - prevTimeMs) / 1000));
+      prevTimeMs = nowMs;
       stepSimulation(dt);
       renderer.render(scene, camera);
 
       if (isSoftwareGl) {
         afterDraw(tick);
       } else {
-        frameId = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
       }
     };
 
-    frameId = requestAnimationFrame(tick);
+    if (isSoftwareGl) {
+      tick();
+    } else {
+      rafId = requestAnimationFrame(tick);
+    }
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timeoutId);
       soundEngine.stopKartAudio();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
@@ -1982,6 +3050,9 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
           }
         }
       });
+      carbonTex.map.dispose();
+      carbonTex.roughnessMap.dispose();
+      dashTex.dispose();
       turfTex.dispose();
       gravelTex.dispose();
       asphalt.map.dispose();
@@ -1991,11 +3062,13 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       finishTex.dispose();
       bannerTex.dispose();
       shadowTex.dispose();
-      envTarget.dispose();
-      pmrem.dispose();
+      envTarget?.dispose();
+      pmrem?.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
+      container.innerHTML = '';
     };
-  }, [gender, levelIdx, onRecordWin, runSeed]);
+  }, [gender, levelIdx, runSeed]);
 
   const setTouch = (key: keyof typeof touchStateRef.current, val: boolean) => {
     touchStateRef.current[key] = val;
@@ -2003,6 +3076,16 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
 
   const isDualWindowSplit = ds.active && !ds.externalDisplayActive;
   const isHorizSplit = isDualWindowSplit && ds.orientation === 'horizontal';
+  const activeTrackName = t.kart.levels[levelIdx] ?? `GP ${levelIdx + 1}`;
+  const isGrandChampion = hud.finished && hud.won && levelIdx === LEVELS.length - 1;
+
+  const selectTrack = (idx: number) => {
+    soundEngine.playUiClick();
+    setAutoNextSec(null);
+    setLevelIdx(idx);
+    setPaused(false);
+    setRunSeed((s) => s + 1);
+  };
 
   return (
     <div
@@ -2010,7 +3093,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         isHorizSplit ? 'flex-row' : 'flex-col'
       } ${isDualWindowSplit ? '' : 'pb-[env(safe-area-inset-bottom)]'}`}
     >
-      {/* Top Screen (or Full Viewport on Single-Screen / Display 0 External Mode) */}
+      {/* Top Screen */}
       <div
         style={
           isDualWindowSplit
@@ -2028,54 +3111,74 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         {/* Top Bar */}
         <div
           className={`relative z-20 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 px-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] bg-[#0c0a10] border-b border-[#2e2632] shrink-0 ${
-            isDualWindowSplit ? 'py-1.5 pt-[max(0.25rem,env(safe-area-inset-top))]' : 'py-2 pt-[max(0.5rem,env(safe-area-inset-top))]'
+            isDualWindowSplit
+              ? 'py-1.5 pt-[max(0.25rem,env(safe-area-inset-top))]'
+              : 'py-2 pt-[max(0.5rem,env(safe-area-inset-top))]'
           }`}
         >
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={() => {
                 soundEngine.playUiClick();
                 handleBack();
               }}
-              className="min-h-[34px] px-2.5 sm:px-3 py-1 bg-[#17131d] hover:bg-[#231d2b] border border-[#3a303f] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[34px] px-2.5 sm:px-3 py-1 bg-[#17131d] hover:bg-[#231d2b] border border-[#3a303f] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               {t.backHub}
             </button>
             <span
-              className={`font-display text-sm sm:text-base text-[#f5f0ea] ${
-                isDualWindowSplit ? 'inline truncate max-w-[160px]' : 'hidden md:inline'
+              className={`font-display text-xs sm:text-sm text-[#f5f0ea] truncate ${
+                isDualWindowSplit ? 'max-w-[160px]' : 'hidden lg:inline max-w-[200px]'
               }`}
             >
-              {t.cards.kart3d.title}
+              {activeTrackName}
             </span>
           </div>
 
-          {/* 4 Level Selector Tabs (Top bar on single-screen; moves to Bottom screen on DS) */}
+          {/* 10 Horror Level Selector Strip */}
           {!ds.active && (
-            <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full">
-              {LEVELS.map((lvl, idx) => (
-                <button
-                  key={lvl.id}
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setLevelIdx(idx);
-                    setPaused(false);
-                    setRunSeed((s) => s + 1);
-                  }}
-                  className={`min-h-[34px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs border cursor-pointer whitespace-nowrap transition-colors ${
-                    levelIdx === idx
-                      ? 'bg-red-900 border-red-500 text-white font-semibold'
-                      : 'bg-[#141118] border-[#2d2531] text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {t.kart.levels[idx]}
-                </button>
-              ))}
+            <div className="flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
+              <button
+                onClick={() => selectTrack((levelIdx - 1 + LEVELS.length) % LEVELS.length)}
+                className="min-h-[32px] px-1.5 bg-[#141118] hover:bg-[#1f1a26] border border-[#2d2531] text-zinc-300 cursor-pointer shrink-0"
+                aria-label="Prev track"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              {LEVELS.map((lvl, idx) => {
+                const isWon = wonSet.has(idx);
+                const isActive = levelIdx === idx;
+                return (
+                  <button
+                    key={lvl.id}
+                    data-testid={`kart-stage-btn-${idx + 1}`}
+                    onClick={() => selectTrack(idx)}
+                    title={t.kart.levels[idx]}
+                    className={`min-h-[32px] min-w-[30px] px-2 py-1 text-[11px] font-mono-tabular border cursor-pointer whitespace-nowrap flex items-center justify-center gap-1 transition-colors shrink-0 ${
+                      isActive
+                        ? 'bg-red-900 border-red-400 text-white font-bold'
+                        : isWon
+                          ? 'bg-emerald-950/60 border-emerald-600/70 text-emerald-200 hover:bg-emerald-900/70'
+                          : 'bg-[#141118] border-[#2d2531] text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <span>{idx + 1}</span>
+                    {isWon && <Check className="w-2.5 h-2.5 text-emerald-400 shrink-0" />}
+                  </button>
+                );
+              })}
+              <button
+                onClick={() => selectTrack((levelIdx + 1) % LEVELS.length)}
+                className="min-h-[32px] px-1.5 bg-[#141118] hover:bg-[#1f1a26] border border-[#2d2531] text-zinc-300 cursor-pointer shrink-0"
+                aria-label="Next track"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={() => {
                 soundEngine.playUiClick();
@@ -2102,11 +3205,33 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         {/* 3D Canvas Viewport */}
         <div className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
           <div ref={mountRef} className="w-full h-full flex items-center justify-center" />
+          {webglError && (
+            <div className="absolute inset-0 z-30 bg-[#09070d]/95 flex flex-col items-center justify-center p-6 text-center gap-4">
+              <div className="font-display text-xl text-red-300">{t.cards.kart3d.title}</div>
+              <p className="text-sm text-zinc-300 max-w-md">WebGL 3D</p>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleRestart}
+                  className="min-h-[42px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
+                >
+                  {t.restart}
+                </button>
+                <button
+                  onClick={handleBack}
+                  className="min-h-[42px] px-4 py-2 bg-[#1a1621] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
+                >
+                  {t.backHub}
+                </button>
+              </div>
+            </div>
+          )}
 
-          {/* Single-screen HUD & Minimap (moved to Bottom Screen on DS) */}
           {!ds.active && (
             <>
-              <div className="pointer-events-none absolute top-2 left-[max(0.5rem,env(safe-area-inset-left))] sm:top-3 sm:left-3 z-10 flex flex-wrap gap-1.5 sm:gap-2 max-w-[calc(100%-96px)] sm:max-w-[68%]">
+              <div className="pointer-events-none absolute top-2 left-[max(0.5rem,env(safe-area-inset-left))] sm:top-3 sm:left-3 z-10 flex flex-wrap gap-1.5 sm:gap-2 max-w-[calc(100%-96px)] sm:max-w-[70%]">
+                <div className="bg-black/80 border border-red-800/70 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono-tabular text-red-200">
+                  {activeTrackName}
+                </div>
                 <div className="bg-black/80 border border-zinc-700/80 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono-tabular text-zinc-100">
                   <span className="text-zinc-400 mr-1">{t.kart.lap}:</span>
                   <span className="text-amber-300 font-bold">{hud.lap}/{TOTAL_LAPS}</span>
@@ -2147,11 +3272,10 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
             </>
           )}
 
-          {/* Countdown Overlay */}
           {hud.countdown > 0 && !paused && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-10">
               <div className="text-xs uppercase tracking-widest text-amber-300 mb-1">
-                {t.kart.raceStart}
+                {activeTrackName}
               </div>
               <div className="font-display text-6xl sm:text-7xl text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">
                 {hud.countdown}
@@ -2159,7 +3283,6 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
             </div>
           )}
 
-          {/* Single-screen On-Screen Pedals / Steering */}
           {!ds.active && showTouchControls && !hud.finished && !paused && (
             <div className="absolute bottom-3 inset-x-3 z-20 flex items-end justify-between pointer-events-none">
               <div className="flex gap-2 pointer-events-auto">
@@ -2235,13 +3358,22 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
                 <div className="flex justify-center text-amber-400">
                   {hud.won ? <Trophy className="w-10 h-10" /> : <Flag className="w-10 h-10" />}
                 </div>
-                <h2 className="font-display text-2xl text-white">{t.kart.finishedTitle}</h2>
+                <h2 className="font-display text-2xl text-white">
+                  {isGrandChampion ? t.kart.champTitle : t.kart.finishedTitle}
+                </h2>
                 <p className="text-sm text-zinc-300">
-                  {hud.won ? t.kart.victoryMsg : t.kart.loseMsg}
+                  {isGrandChampion ? t.kart.champMsg : hud.won ? t.kart.victoryMsg : t.kart.loseMsg}
                 </p>
                 <div className="text-xs font-mono-tabular text-zinc-400">
-                  {t.kart.position}: #{hud.position} · {t.kart.time}: {hud.elapsed}s
+                  {activeTrackName} · #{hud.position} · {hud.elapsed}s
                 </div>
+                {autoNextSec !== null && levelIdx < LEVELS.length - 1 && (
+                  <div className="text-xs font-mono-tabular text-emerald-300">
+                    {t.kart.autoNextMsg
+                      .replace('{next}', `${levelIdx + 2}`)
+                      .replace('{sec}', `${autoNextSec}`)}
+                  </div>
+                )}
                 {!isDualWindowSplit && (
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                     <button
@@ -2264,13 +3396,12 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
                     >
                       {t.restart}
                     </button>
-                    {levelIdx < LEVELS.length - 1 && (
+                    {hud.won && levelIdx < LEVELS.length - 1 && (
                       <button
                         data-gp-item="true"
                         onClick={() => {
                           soundEngine.playUiClick();
-                          setLevelIdx((i) => Math.min(LEVELS.length - 1, i + 1));
-                          handleRestart();
+                          handleAdvanceLevel();
                         }}
                         className="min-h-[42px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
                       >
@@ -2302,29 +3433,30 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
               isHorizSplit ? 'h-full' : 'w-full'
             } shrink-0 flex flex-col justify-between gap-1.5 px-2.5 py-1.5 sm:py-2 bg-[#0c0a11] overflow-y-auto pb-[env(safe-area-inset-bottom)]`}
           >
-            {/* 4 Track Selector Tabs */}
-            <div className="flex items-center justify-center gap-1.5 overflow-x-auto shrink-0">
-              {LEVELS.map((lvl, idx) => (
-                <button
-                  key={lvl.id}
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setLevelIdx(idx);
-                    setPaused(false);
-                    setRunSeed((s) => s + 1);
-                  }}
-                  className={`min-h-[30px] px-2.5 py-1 text-[11px] border cursor-pointer whitespace-nowrap transition-colors ${
-                    levelIdx === idx
-                      ? 'bg-red-900 border-red-500 text-white font-semibold'
-                      : 'bg-[#141118] border-[#2d2531] text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {t.kart.levels[idx]}
-                </button>
-              ))}
+            {/* 10 Track Selector Tabs */}
+            <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto shrink-0">
+              {LEVELS.map((lvl, idx) => {
+                const isWon = wonSet.has(idx);
+                return (
+                  <button
+                    key={lvl.id}
+                    onClick={() => selectTrack(idx)}
+                    title={t.kart.levels[idx]}
+                    className={`min-h-[30px] px-2 py-1 text-[11px] font-mono-tabular border cursor-pointer whitespace-nowrap flex items-center gap-1 transition-colors shrink-0 ${
+                      levelIdx === idx
+                        ? 'bg-red-900 border-red-500 text-white font-semibold'
+                        : isWon
+                          ? 'bg-emerald-950/60 border-emerald-700 text-emerald-200'
+                          : 'bg-[#141118] border-[#2d2531] text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <span>{levelIdx === idx ? t.kart.levels[idx] : `${idx + 1}`}</span>
+                    {isWon && <Check className="w-2.5 h-2.5 text-emerald-400 shrink-0" />}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Middle Telemetry & Live Track Minimap */}
             <div className="flex items-center justify-between gap-2 flex-1 min-h-0">
               <div className="grid grid-cols-2 gap-1.5 flex-1 text-[11px] font-mono-tabular">
                 <div className="bg-black/80 border border-zinc-700/80 px-2.5 py-1.5 text-zinc-100">
@@ -2361,7 +3493,6 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
               </div>
             </div>
 
-            {/* Bottom Screen: Finish Actions or Tactile Arcade Pedals / Steering */}
             {hud.finished && !paused ? (
               <div
                 ref={endModalRef}
@@ -2387,13 +3518,12 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
                 >
                   {t.restart}
                 </button>
-                {levelIdx < LEVELS.length - 1 && (
+                {hud.won && levelIdx < LEVELS.length - 1 && (
                   <button
                     data-gp-item="true"
                     onClick={() => {
                       soundEngine.playUiClick();
-                      setLevelIdx((i) => Math.min(LEVELS.length - 1, i + 1));
-                      handleRestart();
+                      handleAdvanceLevel();
                     }}
                     className="min-h-[44px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
                   >

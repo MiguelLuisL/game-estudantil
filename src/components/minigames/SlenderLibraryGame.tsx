@@ -29,7 +29,12 @@ interface SlenderLibraryGameProps {
   onRecordResult: (booksCollected: number, timeSec: number, won: boolean) => void;
 }
 
-const TOTAL_BOOKS = 12;
+const SLENDER_STAGES = [
+  { booksGoal: 4, awakeAt: 2, speedScale: 0.85 },
+  { booksGoal: 6, awakeAt: 2, speedScale: 0.98 },
+  { booksGoal: 9, awakeAt: 2, speedScale: 1.12 },
+  { booksGoal: 12, awakeAt: 1, speedScale: 1.25 },
+];
 const CHUNK_SIZE = 18;
 const ACTIVE_RADIUS = 2; // 5x5 chunks = 90m x 90m endless sliding window
 
@@ -50,7 +55,7 @@ function seededNoise(x: number, y: number, seed = 13): number {
   return n - Math.floor(n);
 }
 
-// Sobel heightfield -> seamless tangent-space normal map
+// Sobel heightfield -> seamless tangent-space normal map (zero per-pixel closure overhead)
 function createNormalMapFromHeightCanvas(
   heightCanvas: HTMLCanvasElement,
   strength: number,
@@ -63,33 +68,35 @@ function createNormalMapFromHeightCanvas(
   const ctx = heightCanvas.getContext('2d')!;
   const src = ctx.getImageData(0, 0, w, h).data;
   const out = new Uint8Array(w * h * 4);
-
-  const sample = (x: number, y: number) => {
-    const wx = ((x % w) + w) % w;
-    const wy = ((y % h) + h) % h;
-    return src[(wy * w + wx) * 4] / 255;
-  };
+  const inv255 = 1 / 255;
 
   for (let y = 0; y < h; y++) {
+    const ym1 = y === 0 ? h - 1 : y - 1;
+    const yp1 = y === h - 1 ? 0 : y + 1;
+    const rowM1 = ym1 * w;
+    const row0 = y * w;
+    const rowP1 = yp1 * w;
     for (let x = 0; x < w; x++) {
-      const tl = sample(x - 1, y - 1);
-      const t = sample(x, y - 1);
-      const tr = sample(x + 1, y - 1);
-      const l = sample(x - 1, y);
-      const r = sample(x + 1, y);
-      const bl = sample(x - 1, y + 1);
-      const b = sample(x, y + 1);
-      const br = sample(x + 1, y + 1);
+      const xm1 = x === 0 ? w - 1 : x - 1;
+      const xp1 = x === w - 1 ? 0 : x + 1;
+
+      const tl = src[(rowM1 + xm1) * 4] * inv255;
+      const t = src[(rowM1 + x) * 4] * inv255;
+      const tr = src[(rowM1 + xp1) * 4] * inv255;
+      const l = src[(row0 + xm1) * 4] * inv255;
+      const r = src[(row0 + xp1) * 4] * inv255;
+      const bl = src[(rowP1 + xm1) * 4] * inv255;
+      const b = src[(rowP1 + x) * 4] * inv255;
+      const br = src[(rowP1 + xp1) * 4] * inv255;
 
       const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
       const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
-      const nz = 1.0;
-      const len = Math.hypot(dx, dy, nz) || 1;
+      const invLen = 1 / (Math.sqrt(dx * dx + dy * dy + 1) || 1);
 
-      const idx = (y * w + x) * 4;
-      out[idx] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
-      out[idx + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
-      out[idx + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+      const idx = (row0 + x) * 4;
+      out[idx] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      out[idx + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      out[idx + 2] = Math.round(((invLen) * 0.5 + 0.5) * 255);
       out[idx + 3] = 255;
     }
   }
@@ -111,7 +118,7 @@ function createWoodFloorMaps(maxAniso: number, highRes: boolean): {
   normalMap: THREE.DataTexture;
   roughnessMap: THREE.CanvasTexture;
 } {
-  const size = highRes ? 1024 : 512;
+  const size = highRes ? 512 : 256;
   const scale = size / 512;
 
   const albedoC = document.createElement('canvas');
@@ -486,7 +493,7 @@ function createBookshelfMaps(maxAniso: number, highRes: boolean): {
   normalMap: THREE.DataTexture;
   roughnessMap: THREE.CanvasTexture;
 } {
-  const size = highRes ? 1024 : 512;
+  const size = highRes ? 512 : 256;
   const scale = size / 512;
 
   const c = document.createElement('canvas');
@@ -1018,13 +1025,24 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const endModalRef = useRef<HTMLDivElement | null>(null);
+  const [stageIdx, setStageIdx] = useState(0);
   const [runSeed, setRunSeed] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [webglError, setWebglError] = useState(false);
+  const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
 
+  const onRecordResultRef = useRef(onRecordResult);
+  onRecordResultRef.current = onRecordResult;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+
+  const stageCfg = SLENDER_STAGES[stageIdx] ?? SLENDER_STAGES[0];
+
   const [hud, setHud] = useState({
     books: 0,
+    booksGoal: stageCfg.booksGoal,
     stamina: 100,
     flashlightOn: true,
     dangerLevel: 0,
@@ -1069,25 +1087,74 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 
   const handleBack = useCallback(() => {
     soundEngine.stopSlenderTerror();
-    onBack();
-  }, [onBack]);
+    onBackRef.current();
+  }, []);
 
   const handleRestart = useCallback(() => {
     soundEngine.stopSlenderTerror();
+    setAutoNextSec(null);
     setPaused(false);
     setRunSeed((s) => s + 1);
   }, []);
+
+  const handleNextStage = useCallback(() => {
+    soundEngine.stopSlenderTerror();
+    setAutoNextSec(null);
+    setPaused(false);
+    setStageIdx((s) => Math.min(SLENDER_STAGES.length - 1, s + 1));
+    setRunSeed((s) => s + 1);
+  }, []);
+
+  const selectStage = useCallback((idx: number) => {
+    soundEngine.playUiClick();
+    soundEngine.stopSlenderTerror();
+    setAutoNextSec(null);
+    setStageIdx(idx);
+    setPaused(false);
+    setRunSeed((s) => s + 1);
+  }, []);
+
+  useEffect(() => {
+    if (hud.status !== 'won' || paused || stageIdx >= SLENDER_STAGES.length - 1) {
+      setAutoNextSec(null);
+      return;
+    }
+    setAutoNextSec(3);
+  }, [hud.status, paused, stageIdx]);
+
+  useEffect(() => {
+    if (autoNextSec === null || autoNextSec <= 0 || paused) return;
+    const timer = window.setTimeout(() => {
+      setAutoNextSec((s) => (s !== null && s > 0 ? s - 1 : s));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoNextSec, paused]);
+
+  useEffect(() => {
+    if (autoNextSec === 0 && !paused) {
+      handleNextStage();
+    }
+  }, [autoNextSec, paused, handleNextStage]);
 
   useGamepadNav({
     active: hud.status !== 'playing' && !paused,
     containerRef: endModalRef,
     onBack: handleBack,
-    onStart: handleRestart,
+    onStart: hud.status === 'won' && stageIdx < SLENDER_STAGES.length - 1 ? handleNextStage : handleRestart,
   });
 
   useEffect(() => {
     if (paused) {
       soundEngine.stopSlenderTerror();
+      touchControlRef.current.moveX = 0;
+      touchControlRef.current.moveZ = 0;
+      touchControlRef.current.lookDeltaX = 0;
+      touchControlRef.current.lookDeltaY = 0;
+      touchControlRef.current.sprint = false;
+      touchControlRef.current.grabQueued = false;
+      touchControlRef.current.flashlightToggleQueued = false;
+      lookTouchRef.current = null;
+      movePadRef.current = null;
       try {
         if (document.pointerLockElement) document.exitPointerLock?.();
       } catch {}
@@ -1135,54 +1202,82 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         slenderFlashlightOn: hud.flashlightOn,
         slenderBooks: hud.books,
         stats: [
-          { label: t.slender.books, value: `${hud.books}/${TOTAL_BOOKS}`, tone: 'amber' },
+          { label: t.stageLabel, value: `${stageIdx + 1}/${SLENDER_STAGES.length}`, tone: 'purple' },
+          { label: t.slender.books, value: `${hud.books}/${hud.booksGoal}`, tone: 'amber' },
           { label: t.slender.stamina, value: `${hud.stamina}%`, tone: 'cyan' },
-          { label: 'LED', value: hud.flashlightOn ? 'ON' : 'OFF', tone: hud.flashlightOn ? 'emerald' : 'purple' },
         ],
       },
     });
-  }, [ds.externalDisplayActive, hud, paused, t]);
+  }, [ds.externalDisplayActive, hud, paused, stageIdx, t]);
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    // Software WebGL detection per renderer capability
+    const cfg = SLENDER_STAGES[stageIdx] ?? SLENDER_STAGES[0];
+    const booksGoal = cfg.booksGoal;
+
+    touchControlRef.current = {
+      moveX: 0,
+      moveZ: 0,
+      lookDeltaX: 0,
+      lookDeltaY: 0,
+      sprint: false,
+      grabQueued: false,
+      flashlightToggleQueued: false,
+    };
+    setHud({
+      books: 0,
+      booksGoal,
+      stamina: 100,
+      flashlightOn: true,
+      dangerLevel: 0,
+      stalkerActive: false,
+      aimedAtBook: false,
+      flickering: false,
+      status: 'playing',
+      elapsedSec: 0,
+    });
+
+    const width = Math.max(320, container.clientWidth);
+    const height = Math.max(240, container.clientHeight);
+
+    setWebglError(false);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglError(true);
+      return;
+    }
     const isSoftwareGl = (() => {
       try {
-        const probe = document.createElement('canvas');
-        const gl = probe.getContext('webgl2');
-        if (!gl) return true;
+        const gl = renderer.getContext();
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
         const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
         const gpu = String(gl.getParameter(param) || '');
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
         return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
       } catch {
         return false;
       }
     })();
 
-    const width = Math.max(320, container.clientWidth);
-    const height = Math.max(240, container.clientHeight);
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.85;
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.margin = '0 auto';
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+    const maxAniso = isSoftwareGl ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x010102);
@@ -1190,12 +1285,16 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
     scene.fog = fog;
 
     // Minimal IBL reflection environment so dark corners stay pitch black while metals/wood catch gleams
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.046;
-    roomEnv.dispose();
+    let pmrem: THREE.PMREMGenerator | null = null;
+    let envTarget: THREE.WebGLRenderTarget | null = null;
+    if (!isSoftwareGl) {
+      pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      envTarget = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envTarget.texture;
+      scene.environmentIntensity = 0.046;
+      roomEnv.dispose();
+    }
 
     const aspect0 = width / height;
     const initFov = aspect0 < 0.78 ? 86 : aspect0 < 1 ? 78 : 70;
@@ -2188,7 +2287,26 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 
     let status: 'playing' | 'won' | 'lost' = 'playing';
     let elapsedSec = 0;
+    let lastHudUpdate = 0;
+    let terminalHudSynced = false;
     const raycaster = new THREE.Raycaster();
+
+    const syncHud = (dangerNorm: number, aimedAtBook: boolean, isFlickering: boolean) => {
+      terminalHudSynced = status !== 'playing';
+      lastHudUpdate = performance.now();
+      setHud({
+        books: booksCollected,
+        booksGoal,
+        stamina: Math.round(player.stamina),
+        flashlightOn: player.flashlightOn,
+        dangerLevel: Math.round(dangerNorm * 100),
+        stalkerActive: stalker.active,
+        aimedAtBook,
+        flickering: isFlickering,
+        status,
+        elapsedSec: Math.round(elapsedSec),
+      });
+    };
 
     const collectBook = (bk: ActiveBook) => {
       if (status !== 'playing' || !bk.mesh.visible) return;
@@ -2196,25 +2314,27 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
       // Brief atmospheric dip flicker on pickup
       player.flickerTimer = 0.35;
 
-      if (booksCollected >= 2 && !stalker.active) {
+      if (booksCollected >= cfg.awakeAt && !stalker.active) {
         stalker.active = true;
         relocateStalker(booksCollected);
-      } else if (stalker.active && booksCollected < TOTAL_BOOKS) {
+      } else if (stalker.active && booksCollected < booksGoal) {
         stalker.teleportTimer = Math.min(stalker.teleportTimer, 1.4);
       }
 
-      if (booksCollected >= TOTAL_BOOKS) {
+      if (booksCollected >= booksGoal) {
         status = 'won';
+        soundEngine.stopSlenderTerror();
         soundEngine.playSlenderLibraryVictory();
         try {
           if (document.pointerLockElement) document.exitPointerLock?.();
         } catch {}
-        onRecordResult(TOTAL_BOOKS, Math.round(elapsedSec), true);
+        syncHud(0, false, false);
+        onRecordResultRef.current(booksGoal, Math.round(elapsedSec), true);
         return;
       }
 
       soundEngine.playSlenderBookPickup(booksCollected);
-      const remaining = TOTAL_BOOKS - booksCollected;
+      const remaining = booksGoal - booksCollected;
       if (remaining < activeBooks.length) {
         bk.x = 9999;
         bk.z = 9999;
@@ -2271,7 +2391,9 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'KeyP' || e.code === 'Escape') {
         e.preventDefault();
-        setPaused((p) => !p);
+        if (!e.repeat && (status === 'playing' || pausedRef.current)) {
+          setPaused((p) => !p);
+        }
         return;
       }
       if (
@@ -2293,15 +2415,25 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         setKeyboardActive(true);
       }
       keys.add(e.code);
-      if ((e.code === 'KeyE' || e.code === 'Space') && !pausedRef.current) {
+      if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat && !pausedRef.current && status === 'playing') {
         e.preventDefault();
         touchControlRef.current.grabQueued = true;
       }
-      if (e.code === 'KeyF' && !pausedRef.current) touchControlRef.current.flashlightToggleQueued = true;
+      if (e.code === 'KeyF' && !e.repeat && !pausedRef.current && status === 'playing') {
+        touchControlRef.current.flashlightToggleQueued = true;
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
+    const onBlur = () => {
+      keys.clear();
+      mouseDragging = false;
+      touchControlRef.current.moveX = 0;
+      touchControlRef.current.moveZ = 0;
+      touchControlRef.current.sprint = false;
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
 
     let mouseDragging = false;
     let pointerDownPos: { x: number; y: number; collectedOnDown: boolean } | null = null;
@@ -2315,6 +2447,10 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
     };
 
     const onMouseMove = (e: MouseEvent) => {
+      if (pausedRef.current || status !== 'playing') {
+        mouseDragging = false;
+        return;
+      }
       if (document.pointerLockElement === renderer.domElement || mouseDragging) {
         player.yaw -= e.movementX * 0.0028;
         player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0022, -0.75, 0.75);
@@ -2322,7 +2458,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 || status !== 'playing') return;
+      if (e.button !== 0 || status !== 'playing' || pausedRef.current) return;
       if (e.pointerType === 'mouse') {
         setKeyboardActive(true);
       }
@@ -2409,9 +2545,9 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 
     const gpTracker = new GamepadButtonTracker();
     let disposed = false;
-    let frameId = 0;
-    let lastHudUpdate = 0;
-    const clock = new THREE.Clock();
+    let rafId = 0;
+    let timeoutId = 0;
+    let prevTimeMs = performance.now();
 
     const step = (dt: number) => {
       const pad = getActiveGamepad();
@@ -2420,7 +2556,13 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         setPaused((p) => !p);
       }
 
-      if (status !== 'playing' || pausedRef.current) return;
+      if (status !== 'playing') {
+        if (!terminalHudSynced) {
+          syncHud(0, false, false);
+        }
+        return;
+      }
+      if (pausedRef.current) return;
 
       elapsedSec += dt;
       if (player.flickerTimer > 0) player.flickerTimer = Math.max(0, player.flickerTimer - dt);
@@ -2574,8 +2716,8 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
       let proximity = 0;
       let lookingAtStalker = false;
 
-      if (booksCollected >= 2 && stalker.active) {
-        const tier = Math.max(0, booksCollected - 2) / 9;
+      if (booksCollected >= cfg.awakeAt && stalker.active) {
+        const tier = Math.min(1, Math.max(0, booksCollected - cfg.awakeAt) / Math.max(1, booksGoal - cfg.awakeAt));
         fog.density = THREE.MathUtils.lerp(0.088, 0.142, tier);
 
         stalker.teleportTimer -= dt;
@@ -2590,7 +2732,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         const dz = player.z - stalker.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 0.2) {
-          const creepSpeed = THREE.MathUtils.lerp(2.15, 5.25, tier);
+          const creepSpeed = THREE.MathUtils.lerp(2.15, 5.25, tier) * cfg.speedScale;
           stalker.x += (dx / dist) * creepSpeed * dt;
           stalker.z += (dz / dist) * creepSpeed * dt;
           stalkerMesh.position.set(stalker.x, 0, stalker.z);
@@ -2626,18 +2768,23 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 
         if (stalker.exposure >= 1) {
           status = 'lost';
+          soundEngine.stopSlenderTerror();
           soundEngine.playSlenderJumpScare();
           try {
             if (document.pointerLockElement) document.exitPointerLock?.();
           } catch {}
-          onRecordResult(booksCollected, Math.round(elapsedSec), false);
+          syncHud(1, false, true);
+          onRecordResultRef.current(booksCollected, Math.round(elapsedSec), false);
+          return;
         }
       }
 
-      soundEngine.startOrUpdateSlenderTerror(
-        Math.max(proximity, stalker.exposure),
-        lookingAtStalker
-      );
+      if (status === 'playing') {
+        soundEngine.startOrUpdateSlenderTerror(
+          Math.max(proximity, stalker.exposure),
+          lookingAtStalker
+        );
+      }
 
       // Camera breathing + footsteps bob + terror tremble
       const dangerNorm = Math.max(proximity, stalker.exposure);
@@ -2693,24 +2840,17 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
       }
 
       const now = performance.now();
-      if (now - lastHudUpdate > 75 || status !== 'playing') {
-        lastHudUpdate = now;
-        setHud({
-          books: booksCollected,
-          stamina: Math.round(player.stamina),
-          flashlightOn: player.flashlightOn,
-          dangerLevel: Math.round(dangerNorm * 100),
-          stalkerActive: stalker.active,
-          aimedAtBook: Boolean(aimedBook),
-          flickering: isFlickering,
-          status,
-          elapsedSec: Math.round(elapsedSec),
-        });
+      if (now - lastHudUpdate > 75 || (status !== 'playing' && !terminalHudSynced)) {
+        syncHud(dangerNorm, Boolean(aimedBook), isFlickering);
       }
     };
 
     const afterDraw = (cb: () => void) => {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const gl = renderer.getContext() as WebGL2RenderingContext | WebGLRenderingContext;
+      if (!('fenceSync' in gl) || typeof gl.fenceSync !== 'function') {
+        timeoutId = window.setTimeout(cb, 32);
+        return;
+      }
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       const poll = () => {
@@ -2720,18 +2860,20 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         }
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
+          timeoutId = window.setTimeout(poll, 5);
         } else {
           if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
+          timeoutId = window.setTimeout(cb, 80);
         }
       };
-      frameId = window.setTimeout(poll, 5);
+      timeoutId = window.setTimeout(poll, 5);
     };
 
     const tick = () => {
       if (disposed) return;
-      const dt = Math.min(0.05, Math.max(0.008, clock.getDelta()));
+      const nowMs = performance.now();
+      const dt = Math.min(0.05, Math.max(0.008, (nowMs - prevTimeMs) / 1000));
+      prevTimeMs = nowMs;
       step(dt);
       if (composer) {
         composer.render();
@@ -2742,14 +2884,14 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
       if (isSoftwareGl) {
         afterDraw(tick);
       } else {
-        frameId = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
       }
     };
 
     if (isSoftwareGl) {
       tick();
     } else {
-      frameId = requestAnimationFrame(tick);
+      rafId = requestAnimationFrame(tick);
     }
 
     return () => {
@@ -2758,10 +2900,11 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
       try {
         if (document.pointerLockElement) document.exitPointerLock?.();
       } catch {}
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timeoutId);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('mousemove', onMouseMove);
@@ -2796,11 +2939,13 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 
       bloomPass?.dispose();
       composer?.dispose();
-      envTarget.dispose();
-      pmrem.dispose();
+      envTarget?.dispose();
+      pmrem?.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
+      container.innerHTML = '';
     };
-  }, [onRecordResult, runSeed]);
+  }, [runSeed, stageIdx]);
 
   const lookTouchRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const movePadRef = useRef<{ id: number; cx: number; cy: number } | null>(null);
@@ -2855,6 +3000,22 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
             >
               {t.cards.slender_library.title}
             </span>
+            <div className="flex items-center gap-1 overflow-x-auto">
+              {SLENDER_STAGES.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => selectStage(i)}
+                  data-testid={`slender-stage-btn-${i + 1}`}
+                  className={`min-h-[28px] min-w-[26px] px-1.5 text-[11px] font-mono-tabular border cursor-pointer shrink-0 ${
+                    stageIdx === i
+                      ? 'bg-red-900 border-red-400 text-white font-bold'
+                      : 'bg-[#14101a] border-[#32273c] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {i + 1}
+                </button>
+              ))}
+            </div>
           </div>
 
           {!ds.active && (
@@ -2862,7 +3023,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
               <div className="bg-[#120e17] border border-amber-800/60 px-3 py-1 text-amber-300 flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>
-                  {t.slender.books}: <strong className="text-white">{hud.books}</strong> / {TOTAL_BOOKS}
+                  {t.slender.books}: <strong className="text-white">{hud.books}</strong> / {hud.booksGoal}
                 </span>
               </div>
               <div className="bg-[#120e17] border border-zinc-800 px-2.5 py-1 text-cyan-300">
@@ -2904,6 +3065,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         <div
           className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-none"
           onTouchStart={(e) => {
+            if (paused || hud.status !== 'playing') return;
             if (controlMode === 'touch') {
               setKeyboardActive(false);
             }
@@ -2915,6 +3077,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
             }
           }}
           onTouchMove={(e) => {
+            if (paused || hud.status !== 'playing') return;
             for (let i = 0; i < e.changedTouches.length; i++) {
               const touch = e.changedTouches[i];
               if (lookTouchRef.current && touch.identifier === lookTouchRef.current.id) {
@@ -2932,8 +3095,31 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
               }
             }
           }}
+          onTouchCancel={() => {
+            lookTouchRef.current = null;
+          }}
         >
           <div ref={mountRef} className="w-full h-full flex items-center justify-center cursor-crosshair" />
+          {webglError && (
+            <div className="absolute inset-0 z-30 bg-[#09070d]/95 flex flex-col items-center justify-center p-6 text-center gap-4">
+              <div className="font-display text-xl text-red-300">{t.cards.slender_library.title}</div>
+              <p className="text-sm text-zinc-300 max-w-md">WebGL 3D</p>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleRestart}
+                  className="min-h-[42px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
+                >
+                  {t.restart}
+                </button>
+                <button
+                  onClick={handleBack}
+                  className="min-h-[42px] px-4 py-2 bg-[#1a1621] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
+                >
+                  {t.backHub}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Permanent Oppressive Horror Vignette + Proximity Static/Blood Dread */}
           {hud.status === 'playing' && !paused && (
@@ -2970,10 +3156,12 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
             <>
               <div
                 onTouchStart={(e) => {
+                  e.stopPropagation();
                   const tc = e.changedTouches[0];
                   movePadRef.current = { id: tc.identifier, cx: tc.clientX, cy: tc.clientY };
                 }}
                 onTouchMove={(e) => {
+                  e.stopPropagation();
                   if (!movePadRef.current) return;
                   for (let i = 0; i < e.changedTouches.length; i++) {
                     const tc = e.changedTouches[i];
@@ -2985,7 +3173,14 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                     }
                   }
                 }}
-                onTouchEnd={() => {
+                onTouchEnd={(e) => {
+                  e.stopPropagation();
+                  movePadRef.current = null;
+                  touchControlRef.current.moveX = 0;
+                  touchControlRef.current.moveZ = 0;
+                }}
+                onTouchCancel={(e) => {
+                  e.stopPropagation();
                   movePadRef.current = null;
                   touchControlRef.current.moveX = 0;
                   touchControlRef.current.moveZ = 0;
@@ -3002,12 +3197,16 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
               </div>
 
               <div
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchMove={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
                 className={`absolute right-3 sm:right-4 z-20 flex flex-col gap-2 ${
                   layout === 'tablet' ? 'bottom-5' : isLandscapePhone ? 'bottom-3' : 'bottom-4'
                 }`}
               >
                 <button
-                  onClick={() => {
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
                     touchControlRef.current.grabQueued = true;
                   }}
                   className={`bg-amber-900/85 active:bg-amber-700 border border-amber-500 text-xs font-semibold text-white flex items-center justify-center gap-1.5 touch-none ${
@@ -3019,7 +3218,8 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                 </button>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => {
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
                       touchControlRef.current.flashlightToggleQueued = true;
                     }}
                     className={`bg-black/75 active:bg-zinc-800 border border-zinc-600 text-xs text-zinc-200 flex items-center justify-center gap-1 touch-none ${
@@ -3073,10 +3273,17 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                   {hud.status === 'won' ? t.slender.winDesc : t.slender.loseDesc}
                 </p>
                 <div className="text-xs font-mono-tabular text-amber-300">
-                  {t.slender.books}: {hud.books} / {TOTAL_BOOKS} · {hud.elapsedSec}s
+                  {t.slender.books}: {hud.books} / {hud.booksGoal} · {hud.elapsedSec}s
                 </div>
+                {hud.status === 'won' && autoNextSec !== null && stageIdx < SLENDER_STAGES.length - 1 && (
+                  <div className="text-xs font-mono-tabular text-emerald-300">
+                    {t.autoNextStageMsg
+                      .replace('{next}', `${stageIdx + 2}`)
+                      .replace('{sec}', `${autoNextSec}`)}
+                  </div>
+                )}
                 {!isDualWindowSplit && (
-                  <div className="flex items-center justify-center gap-3 pt-1">
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                     <button
                       data-gp-item="true"
                       onClick={() => {
@@ -3093,10 +3300,22 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                         soundEngine.playUiClick();
                         handleRestart();
                       }}
-                      className="min-h-[42px] px-5 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
+                      className="min-h-[42px] px-4 py-2 bg-[#17121c] border border-red-500 text-xs font-semibold text-white cursor-pointer"
                     >
                       {t.restart}
                     </button>
+                    {hud.status === 'won' && stageIdx < SLENDER_STAGES.length - 1 && (
+                      <button
+                        data-gp-item="true"
+                        onClick={() => {
+                          soundEngine.playUiClick();
+                          handleNextStage();
+                        }}
+                        className="min-h-[42px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-400 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        {t.nextStageLabel}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -3127,7 +3346,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
               <div className="bg-[#120e17] border border-amber-800/60 px-2.5 py-1 text-amber-300 flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>
-                  {t.slender.books}: <strong className="text-white">{hud.books}</strong> / {TOTAL_BOOKS}
+                  {t.slender.books}: <strong className="text-white">{hud.books}</strong> / {hud.booksGoal}
                 </span>
               </div>
               <div className="bg-[#120e17] border border-zinc-800 px-2.5 py-1 text-cyan-300">
@@ -3153,7 +3372,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
             {hud.status !== 'playing' && !paused ? (
               <div
                 ref={endModalRef}
-                className="flex-1 flex flex-wrap items-center justify-center gap-3"
+                className="flex-1 flex flex-wrap items-center justify-center gap-2.5"
               >
                 <button
                   data-gp-item="true"
@@ -3171,10 +3390,22 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                     soundEngine.playUiClick();
                     handleRestart();
                   }}
-                  className="min-h-[44px] px-5 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 bg-[#17121c] border border-red-500 text-xs font-semibold text-white cursor-pointer"
                 >
                   {t.restart}
                 </button>
+                {hud.status === 'won' && stageIdx < SLENDER_STAGES.length - 1 && (
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      handleNextStage();
+                    }}
+                    className="min-h-[44px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-400 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    {t.nextStageLabel}
+                  </button>
+                )}
               </div>
             ) : (
               /* Bottom Controls: Virtual Move Pad + Look Touchpad + Action Buttons */

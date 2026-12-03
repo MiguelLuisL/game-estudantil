@@ -73,6 +73,23 @@ class SoundEngine {
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('click', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!this.ctx) return;
+        if (document.hidden) {
+          if (this.ctx.state === 'running') {
+            this.ctx.suspend().catch(() => {});
+          }
+        } else if (!this.muted && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      });
+    }
+    window.addEventListener('pagehide', () => {
+      if (this.ctx && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    });
   }
 
   private ensureContext(): AudioContext | null {
@@ -398,20 +415,27 @@ class SoundEngine {
       | 'mateus_1984'
       | 'night_guard'
       | 'mother'
+      | 'red_girl'
+      | 'fg_puppet'
+      | 'fg_teacher'
+      | 'wl_milita'
+      | 'wl_spirit'
   ) {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type =
-      speaker === 'stalker' || speaker === 'janitor'
+      speaker === 'stalker' || speaker === 'janitor' || speaker === 'red_girl' || speaker === 'fg_puppet'
         ? 'sawtooth'
         : speaker === 'blonde_ghost' ||
             speaker === 'yumo' ||
             speaker === 'lucy' ||
             speaker === 'guardian_ghost' ||
             speaker === 'first_victim' ||
-            speaker === 'mother'
+            speaker === 'mother' ||
+            speaker === 'wl_milita' ||
+            speaker === 'wl_spirit'
           ? 'sine'
           : 'triangle';
     const base =
@@ -419,29 +443,46 @@ class SoundEngine {
         ? 115
         : speaker === 'janitor'
           ? 92
-          : speaker === 'night_guard'
-            ? 185
-            : speaker === 'guardian_ghost'
-              ? 210
-              : speaker === 'first_victim'
-                ? 245
-                : speaker === 'blonde_ghost'
-                  ? 690
-                  : speaker === 'lucy'
-                    ? 610
-                    : speaker === 'yumo'
-                      ? 540
-                      : speaker === 'mother'
-                        ? 485
-                        : speaker === 'mateus_1984'
-                          ? 415
-                          : speaker === 'sebastian'
-                            ? 395
-                            : speaker === 'player'
-                              ? 420
-                              : 280;
+          : speaker === 'fg_puppet'
+            ? 172
+            : speaker === 'fg_teacher'
+              ? 340
+              : speaker === 'wl_milita'
+                ? 560
+                : speaker === 'wl_spirit'
+                  ? 665
+                  : speaker === 'red_girl'
+            ? 740
+            : speaker === 'night_guard'
+              ? 185
+              : speaker === 'guardian_ghost'
+                ? 210
+                : speaker === 'first_victim'
+                  ? 245
+                  : speaker === 'blonde_ghost'
+                    ? 690
+                    : speaker === 'lucy'
+                      ? 610
+                      : speaker === 'yumo'
+                        ? 540
+                        : speaker === 'mother'
+                          ? 485
+                          : speaker === 'mateus_1984'
+                            ? 415
+                            : speaker === 'sebastian'
+                              ? 395
+                              : speaker === 'player'
+                                ? 420
+                                : 280;
     osc.frequency.setValueAtTime(base + Math.random() * 45, ctx.currentTime);
-    if (speaker === 'blonde_ghost' || speaker === 'guardian_ghost' || speaker === 'first_victim') {
+    if (
+      speaker === 'blonde_ghost' ||
+      speaker === 'red_girl' ||
+      speaker === 'fg_puppet' ||
+      speaker === 'wl_spirit' ||
+      speaker === 'guardian_ghost' ||
+      speaker === 'first_victim'
+    ) {
       osc.frequency.exponentialRampToValueAtTime(base * 0.78, ctx.currentTime + 0.045);
     }
     gain.gain.setValueAtTime(0.03 * this.volume, ctx.currentTime);
@@ -2222,6 +2263,140 @@ class SoundEngine {
     eGain.connect(ctx.destination);
     engine.start(now);
     engine.stop(now + 0.98);
+  }
+
+  // --- DLC 3: JOGO FINAL (SAW TRIALS & 2D FIGHTER) ---
+  public playSawBuzz(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.linearRampToValueAtTime(84, now + 0.25);
+    gain.gain.setValueAtTime(0.14 * this.volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  }
+
+  public playFightHit(heavy = false): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = heavy ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(heavy ? 185 : 240, now);
+    osc.frequency.exponentialRampToValueAtTime(heavy ? 42 : 70, now + (heavy ? 0.16 : 0.09));
+    gain.gain.setValueAtTime((heavy ? 0.2 : 0.14) * this.volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.17 : 0.1));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + (heavy ? 0.19 : 0.11));
+  }
+
+  public playFightBlock(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.07);
+    gain.gain.setValueAtTime(0.09 * this.volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  public playFightSpecial(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [293.66, 440, 587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.035);
+      gain.gain.setValueAtTime(0.11 * this.volume, now + idx * 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.035 + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.035);
+      osc.stop(now + idx * 0.035 + 0.24);
+    });
+  }
+
+  public playFightKO(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [392, 311.13, 261.63, 130.81].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+      gain.gain.setValueAtTime(0.16 * this.volume, now + idx * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.36);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.09);
+      osc.stop(now + idx * 0.09 + 0.38);
+    });
+  }
+
+  public playJailDoorClank(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(52, now + 0.22);
+    gain.gain.setValueAtTime(0.16 * this.volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  public playWhiteDayChime(level: number): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
+    const idx = Math.max(0, Math.min(scale.length - 1, Math.round(level) - 1));
+    const freq = scale[idx];
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const harm = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    harm.type = 'triangle';
+    harm.frequency.setValueAtTime(freq * 2, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11 * this.volume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+
+    osc.connect(gain);
+    harm.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    harm.start(now);
+    osc.stop(now + 0.58);
+    harm.stop(now + 0.58);
   }
 }
 

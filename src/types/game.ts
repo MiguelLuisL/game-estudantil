@@ -16,7 +16,11 @@ export type MinigameId =
   | 'angry_haunt'
   | 'slender_library';
 
-export type DlcChapterId = 'dlc_lake_street';
+export type DlcChapterId =
+  | 'dlc_lake_street'
+  | 'dlc_red_curse'
+  | 'dlc_final_game'
+  | 'dlc_white_labyrinth';
 
 export type ExtraChapterId =
   | 'extra_yumo_request'
@@ -172,7 +176,46 @@ export type RoomId =
   // História Extra — Capítulo 4: A Mudança (Lake Street / Duelo RPG / Casa de Manhã)
   | 'es5_f2_hall'
   | 'es5_home_upstairs'
-  | 'es5_home_downstairs';
+  | 'es5_home_downstairs'
+  // DLC 2: A Maldição de Vermelho (Re/Member · Busca pelo Corpo)
+  | 'rc_chapel'
+  | 'rc_corridor'
+  | 'rc_library'
+  | 'rc_gym'
+  | 'rc_science_lab'
+  | 'rc_pool'
+  | 'rc_infirmary'
+  | 'rc_rooftop'
+  | 'rc_secret_crypt'
+  | 'rc_secret_archive'
+  | 'rc_secret_boiler'
+  // DLC 3: Jogo Final (Saw · Escola S. Julião, Portugal)
+  | 'fg_foyer'
+  | 'fg_west_corridor'
+  | 'fg_trial_class'
+  | 'fg_secret_archive'
+  | 'fg_basement_traps'
+  | 'fg_secret_workshop'
+  | 'fg_east_corridor'
+  | 'fg_gas_lab'
+  | 'fg_gym_arena'
+  | 'fg_secret_locker_room'
+  | 'fg_teacher_chamber'
+  | 'fg_janitor_lair'
+  // DLC 4: Labirinto da Noite Branca (White Day · Siko & Milita)
+  | 'wl_main_foyer'
+  | 'wl_main_wing_1'
+  | 'wl_art_classroom'
+  | 'wl_sculpture_studio'
+  | 'wl_secret_atelier'
+  | 'wl_main_wing_2'
+  | 'wl_infirmary'
+  | 'wl_fountain_pool'
+  | 'wl_secret_mirror_hall'
+  | 'wl_auditorium'
+  | 'wl_secret_boiler_vault'
+  | 'wl_boiler_basement'
+  | 'wl_inner_sanctum';
 
 export type ItemId =
   | 'bronze_seal'
@@ -259,7 +302,42 @@ export type ItemId =
   | 'es4_diary_note'
   // História Extra — Capítulo 4 items (A Mudança)
   | 'es5_purifying_sword'
-  | 'es5_keepsake';
+  | 'es5_keepsake'
+  // DLC 2: A Maldição de Vermelho items
+  | 'rc_diary'
+  | 'rc_part_head'
+  | 'rc_part_torso'
+  | 'rc_part_left_arm'
+  | 'rc_part_right_arm'
+  | 'rc_part_left_leg'
+  | 'rc_part_right_leg'
+  | 'rc_pool_key'
+  | 'rc_rooftop_key'
+  | 'rc_old_note'
+  // DLC 3: Jogo Final items (Escola S. Julião)
+  | 'fg_phone_msg'
+  | 'fg_wire_cutters'
+  | 'fg_basement_key'
+  | 'fg_master_valve'
+  | 'fg_gym_key'
+  | 'fg_antidote_kit'
+  | 'fg_janitor_clue'
+  // DLC 4: Labirinto da Noite Branca items (White Day · Siko & Milita)
+  | 'wl_milita_diary'
+  | 'wl_white_day_gift'
+  | 'wl_art_key'
+  | 'wl_palette_knife'
+  | 'wl_courtyard_key'
+  | 'wl_auditorium_key'
+  | 'wl_boiler_key'
+  | 'wl_talisman_wood'
+  | 'wl_talisman_earth'
+  | 'wl_talisman_water'
+  | 'wl_talisman_fire'
+  | 'wl_diary_page_1'
+  | 'wl_diary_page_2'
+  | 'wl_diary_page_3'
+  | 'wl_diary_page_4';
 
 export type CheatId =
   | 'infinite_hp'
@@ -301,7 +379,12 @@ export type SpeakerType =
   | 'janitor'
   | 'mateus_1984'
   | 'night_guard'
-  | 'mother';
+  | 'mother'
+  | 'red_girl'
+  | 'fg_puppet'
+  | 'fg_teacher'
+  | 'wl_milita'
+  | 'wl_spirit';
 
 export type DialogueEmotion =
   | 'neutral'
@@ -421,7 +504,17 @@ export type PropType =
   | 'escape_window'
   | 'moving_box'
   | 'family_car'
-  | 'sunlit_window';
+  | 'sunlit_window'
+  | 'rc_coffin'
+  | 'rc_body_part_spot'
+  | 'rc_pool_water'
+  | 'fg_puppet_tv'
+  | 'fg_saw_blade'
+  | 'fg_hostage_cage'
+  | 'fg_laser_wire'
+  | 'fg_gas_valve'
+  | 'wl_talisman_shrine'
+  | 'wl_labyrinth_door';
 
 export interface WorldProp {
   id: string;
@@ -502,6 +595,7 @@ export interface GameSettings {
   dualScreenDevice?: DualScreenDeviceProfile;
   muted: boolean;
   volume: number;
+  voiceEnabled?: boolean;
 }
 
 export interface MinigameRecords {
@@ -528,13 +622,32 @@ export type AchievementId =
   | 'secret_all_11'
   | 'secret_fountain_chamber'
   | 'secret_not_for_weak'
+  | 'secret_easy_mystery'
   | 'secret_rainbow_book'
   | 'dlc_ls_clear'
   | 'dlc_ls_hard'
   | 'dlc_ls_nightmare'
   | 'dlc_ls_pistol'
   | 'dlc_ls_trap_escape'
-  | 'dlc_ls_all_secrets';
+  | 'dlc_ls_all_secrets'
+  | 'dlc_rc_clear'
+  | 'dlc_rc_diary_survivor'
+  | 'dlc_rc_no_death'
+  | 'dlc_rc_hard'
+  | 'dlc_rc_nightmare'
+  | 'dlc_rc_all_secrets'
+  | 'dlc_fg_clear'
+  | 'dlc_fg_true_justice'
+  | 'dlc_fg_everyone_escapes'
+  | 'dlc_fg_all_11_saved'
+  | 'dlc_fg_all_secrets'
+  | 'dlc_fg_nightmare'
+  | 'dlc_wl_clear'
+  | 'dlc_wl_diary_complete'
+  | 'dlc_wl_all_secrets'
+  | 'dlc_wl_white_gift'
+  | 'dlc_wl_hard'
+  | 'dlc_wl_nightmare';
 
 export interface SavedProgress {
   unlockedEndings: EndingId[];
@@ -544,6 +657,7 @@ export interface SavedProgress {
   unlockedAchievements?: AchievementId[];
   discoveredSecrets?: string[];
   storyMilestones?: string[];
+  smartphoneUnlocked?: boolean;
   certificateEarnedAt?: string | null;
   certificatePlayerName?: string | null;
   completedDlcs?: DlcChapterId[];
@@ -574,6 +688,41 @@ export interface HudSnapshot {
   hasInfinitePistol?: boolean;
   pistolCooldown?: number;
   stalkerStunTimer?: number;
+  rcDeathsCount?: number;
+  fgSavedCount?: number;
+}
+
+export type DlcFinalGameEndingMode = 'escaped_uncaught' | 'stayed_fought_arrested';
+
+export interface FinalGameEndingSummary {
+  mode: DlcFinalGameEndingMode;
+  savedCount: number;
+  secretsFound: number;
+  killerNameRevealed: boolean;
+}
+
+export type DlcWhiteLabyrinthEndingMode = 'dawn_together' | 'masterpiece_sealed';
+
+export interface WhiteDayEndingSummary {
+  mode: DlcWhiteLabyrinthEndingMode;
+  talismansCount: number;
+  diaryPagesCount: number;
+  secretsFound: number;
+  giftDelivered: boolean;
+}
+
+export interface RedDiaryEntry {
+  loop: number;
+  roomId: RoomId;
+  cause: string;
+  placedCount: number;
+  hint: string;
+}
+
+export interface RedCurseEndingSummary {
+  deaths: number;
+  diaryEntries: RedDiaryEntry[];
+  placedPartsCount: number;
 }
 
 export type ManualSaveSlotId = 'slot_1' | 'slot_2' | 'slot_3';
@@ -598,6 +747,7 @@ export interface GameSaveSlot {
   amuletUsed: boolean;
   warnedLowSanity: boolean;
   rainbowBookSpawned: boolean;
+  libraryExitCount?: number;
   elapsedSeconds: number;
   inventory: InventoryItem[];
   collectedIds: string[];
@@ -625,6 +775,9 @@ export interface GameSaveSlot {
   lucyX: number;
   lucyY: number;
   dialogueQueue?: DialogueLine[];
+  rcDeathCount?: number;
+  rcDiaryEntries?: RedDiaryEntry[];
+  rcPlacedParts?: ItemId[];
 }
 
 export type SavedRunsMap = Partial<Record<SaveSlotKey, GameSaveSlot>>;

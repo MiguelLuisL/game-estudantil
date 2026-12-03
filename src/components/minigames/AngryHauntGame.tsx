@@ -196,6 +196,11 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
     inFlight: false,
     status: 'playing' as 'playing' | 'won' | 'lost',
   });
+  const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
+  const onRecordScoreRef = useRef(onRecordScore);
+  onRecordScoreRef.current = onRecordScore;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
 
   const { layout } = useViewportLayout();
   const ds = useDualScreen();
@@ -218,16 +223,54 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
     if (gamepadConnected) gpAimRef.current.active = true;
   }, [gamepadConnected]);
 
+  useEffect(() => {
+    if (paused) {
+      dragRef.current = { dragging: false, x: SLING_X, y: SLING_Y };
+      abilityTapRef.current = false;
+    }
+  }, [paused]);
+
   const handleRestart = useCallback(() => {
+    setAutoNextSec(null);
     setPaused(false);
     setRunSeed((s) => s + 1);
   }, []);
+
+  const handleNextStage = useCallback(() => {
+    setAutoNextSec(null);
+    setPaused(false);
+    setStageIdx((s) => Math.min(STAGES.length - 1, s + 1));
+    setRunSeed((s) => s + 1);
+  }, []);
+
+  // Automatically advance to the next stage whenever the current stage is cleared
+  useEffect(() => {
+    if (hud.status !== 'won' || paused || stageIdx >= STAGES.length - 1) {
+      setAutoNextSec(null);
+      return;
+    }
+    setAutoNextSec(3);
+  }, [hud.status, paused, stageIdx]);
+
+  useEffect(() => {
+    if (autoNextSec === null || autoNextSec <= 0 || paused) return;
+    const timer = window.setTimeout(() => {
+      setAutoNextSec((s) => (s !== null && s > 0 ? s - 1 : s));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoNextSec, paused]);
+
+  useEffect(() => {
+    if (autoNextSec === 0 && !paused) {
+      handleNextStage();
+    }
+  }, [autoNextSec, paused, handleNextStage]);
 
   useGamepadNav({
     active: hud.status !== 'playing' && !paused,
     containerRef: endModalRef,
     onBack,
-    onStart: handleRestart,
+    onStart: hud.status === 'won' && stageIdx < STAGES.length - 1 ? handleNextStage : handleRestart,
   });
 
   useEffect(() => {
@@ -238,9 +281,10 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
       } else if (cmd.action === 'restart') {
         handleRestart();
       } else if (cmd.action === 'back') {
-        onBack();
+        onBackRef.current();
       } else if (cmd.action === 'stage' && typeof cmd.value === 'number') {
         const nextIdx = Math.max(0, Math.min(STAGES.length - 1, Math.floor(cmd.value)));
+        setAutoNextSec(null);
         setStageIdx(nextIdx);
         setPaused(false);
         setRunSeed((s) => s + 1);
@@ -248,7 +292,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
         abilityTapRef.current = true;
       }
     });
-  }, [handleRestart, onBack]);
+  }, [handleRestart]);
 
   useEffect(() => {
     if (!ds.externalDisplayActive) return;
@@ -286,6 +330,16 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
     const projectiles: Projectile[] = [];
     const particles: Particle[] = [];
 
+    dragRef.current = { dragging: false, x: SLING_X, y: SLING_Y };
+    abilityTapRef.current = false;
+    setHud({
+      score: 0,
+      targetsLeft: targets.length,
+      birdsLeft: birdQueue.length,
+      inFlight: false,
+      status: 'playing',
+    });
+
     let score = 0;
     let status: 'playing' | 'won' | 'lost' = 'playing';
     let settleTimer = 0;
@@ -308,6 +362,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
     };
 
     const explodeAt = (ex: number, ey: number, radius: number, power: number) => {
+      settleTimer = 0;
       soundEngine.playHitDamage();
       spawnBurst(ex, ey, '#fb923c', 26, 280);
       blocks.forEach((b) => {
@@ -368,17 +423,25 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || e.code === 'KeyP') {
         e.preventDefault();
-        setPaused((p) => !p);
-      } else if (e.code === 'Space' && !pausedRef.current) {
+        if (!e.repeat && (status === 'playing' || pausedRef.current)) {
+          setPaused((p) => !p);
+        }
+      } else if (e.code === 'Space' && !e.repeat && !pausedRef.current && status === 'playing') {
         e.preventDefault();
         abilityTapRef.current = true;
       }
     };
+    const onBlur = () => {
+      dragRef.current = { dragging: false, x: SLING_X, y: SLING_Y };
+      abilityTapRef.current = false;
+    };
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('blur', onBlur);
 
     const gpTracker = new GamepadButtonTracker();
     let lastTime = performance.now();
     let lastHudSync = 0;
+    let terminalHudSynced = false;
     let rafId = 0;
 
     const tick = (now: number) => {
@@ -465,11 +528,6 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
           triggerAbility();
         }
 
-        // Check launch trigger from drag release
-        if (projectiles.some((p) => p.active)) {
-          settleTimer += dt;
-        }
-
       // Update projectiles
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
@@ -495,22 +553,41 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
           p.active = false;
         }
 
-        // Collide projectile vs blocks
+        // Collide projectile vs blocks (with minimum-penetration separation)
         for (let bIdx = blocks.length - 1; bIdx >= 0; bIdx--) {
+          if (!p.active) break;
           const b = blocks[bIdx];
           const closestX = Math.max(b.x, Math.min(p.x, b.x + b.w));
           const closestY = Math.max(b.y, Math.min(p.y, b.y + b.h));
           const dx = p.x - closestX;
           const dy = p.y - closestY;
-          if (dx * dx + dy * dy < p.r * p.r) {
+          const distSq = dx * dx + dy * dy;
+          if (distSq < p.r * p.r) {
             const speed = Math.hypot(p.vx, p.vy);
             const massMult = p.type === 'heavy' ? 1.8 : p.type === 'crimson' ? 1.15 : 0.95;
             const dmg = (speed / 12) * massMult;
             b.hp -= dmg;
             b.vx += p.vx * 0.42;
             b.vy += p.vy * 0.35;
-            p.vx *= 0.62;
-            p.vy *= -0.45;
+
+            if (distSq > 0.0001) {
+              const d = Math.sqrt(distSq);
+              const nx = dx / d;
+              const ny = dy / d;
+              p.x += nx * (p.r - d + 0.5);
+              p.y += ny * (p.r - d + 0.5);
+              const vn = p.vx * nx + p.vy * ny;
+              if (vn < 0) {
+                p.vx -= 1.45 * vn * nx;
+                p.vy -= 1.45 * vn * ny;
+              }
+              p.vx *= 0.78;
+              p.vy *= 0.78;
+            } else {
+              p.vx *= -0.5;
+              p.vy *= -0.45;
+              p.x -= Math.sign(p.vx || 1) * (p.r * 0.5);
+            }
 
             if (p.type === 'bomb' && !p.abilityUsed) {
               p.abilityUsed = true;
@@ -627,6 +704,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
           }
         }
 
+        tg.x = Math.max(tg.r, tg.x);
         if (tg.hp <= 0 || tg.x > W + 40) {
           tg.alive = false;
           score += 500;
@@ -644,16 +722,25 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
         if (pt.life <= 0) particles.splice(i, 1);
       }
 
-      // Check win / fail state when projectiles finish flying
+      // Check win / fail state after projectiles and collapsing debris finish settling
       const anyFlying = projectiles.some((p) => p.active);
+      const anyDebrisMoving =
+        blocks.some((b) => Math.hypot(b.vx, b.vy) > 22) ||
+        targets.some((tg) => tg.alive && Math.hypot(tg.vx, tg.vy) > 22);
+      if (anyFlying || anyDebrisMoving) {
+        settleTimer = 0;
+      } else {
+        settleTimer += dt;
+      }
+
       const targetsLeft = targets.filter((tg) => tg.alive).length;
       if (status === 'playing') {
         if (targetsLeft === 0) {
           status = 'won';
           score += birdQueue.length * 1000;
           soundEngine.playMinigameVictory();
-          onRecordScore(score);
-        } else if (!anyFlying && birdQueue.length === 0 && settleTimer > 1.2) {
+          onRecordScoreRef.current(score);
+        } else if (!anyFlying && birdQueue.length === 0 && settleTimer > 1.25) {
           status = 'lost';
           soundEngine.playMinigameFail();
         }
@@ -849,8 +936,9 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
       });
       ctx.globalAlpha = 1;
 
-      if (now - lastHudSync > 85 || status !== 'playing') {
+      if (now - lastHudSync > 85 || (status !== 'playing' && !terminalHudSynced)) {
         lastHudSync = now;
+        if (status !== 'playing') terminalHudSynced = true;
         setHud({
           score,
           targetsLeft,
@@ -889,8 +977,9 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', onBlur);
     };
-  }, [onRecordScore, runSeed, stageIdx]);
+  }, [runSeed, stageIdx]);
 
   const toCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const c = canvasRef.current!;
@@ -902,12 +991,14 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (paused || hud.status !== 'playing') return;
     if (hud.inFlight) {
       abilityTapRef.current = true;
       return;
     }
     const pt = toCanvasCoords(e);
     if (Math.hypot(pt.x - SLING_X, pt.y - SLING_Y) < 95) {
+      e.currentTarget.setPointerCapture(e.pointerId);
       dragRef.current = { dragging: true, x: pt.x, y: pt.y };
     }
   };
@@ -1010,7 +1101,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
-              onPointerLeave={handlePointerUp}
+              onPointerCancel={handlePointerUp}
               className="block max-w-full max-h-full aspect-[900/480] border border-[#3b2c49] shadow-2xl touch-none cursor-grab active:cursor-grabbing"
             />
 
@@ -1028,6 +1119,13 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
                   <div className="text-sm font-mono-tabular text-amber-300">
                     {t.angry.score}: {hud.score}
                   </div>
+                  {autoNextSec !== null && stageIdx < STAGES.length - 1 && (
+                    <div className="text-xs font-mono-tabular text-emerald-300">
+                      {t.angry.autoNextMsg
+                        .replace('{next}', `${stageIdx + 2}`)
+                        .replace('{sec}', `${autoNextSec}`)}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1051,6 +1149,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
                 key={idx}
                 onClick={() => {
                   soundEngine.playUiClick();
+                  setAutoNextSec(null);
                   setStageIdx(idx);
                   setPaused(false);
                   setRunSeed((s) => s + 1);
@@ -1111,8 +1210,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
                   data-gp-item="true"
                   onClick={() => {
                     soundEngine.playUiClick();
-                    setStageIdx((s) => Math.min(STAGES.length - 1, s + 1));
-                    handleRestart();
+                    handleNextStage();
                   }}
                   className="min-h-[44px] px-5 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
                 >
@@ -1177,6 +1275,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
               key={idx}
               onClick={() => {
                 soundEngine.playUiClick();
+                setAutoNextSec(null);
                 setStageIdx(idx);
                 setPaused(false);
                 setRunSeed((s) => s + 1);
@@ -1241,7 +1340,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
+          onPointerCancel={handlePointerUp}
           className="block max-w-full max-h-full aspect-[900/480] border border-[#3b2c49] shadow-2xl touch-none cursor-grab active:cursor-grabbing"
         />
 
@@ -1262,6 +1361,13 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
               <div className="text-sm font-mono-tabular text-amber-300">
                 {t.angry.score}: {hud.score}
               </div>
+              {autoNextSec !== null && stageIdx < STAGES.length - 1 && (
+                <div className="text-xs font-mono-tabular text-emerald-300">
+                  {t.angry.autoNextMsg
+                    .replace('{next}', `${stageIdx + 2}`)
+                    .replace('{sec}', `${autoNextSec}`)}
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 <button
                   data-gp-item="true"
@@ -1288,8 +1394,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
                     data-gp-item="true"
                     onClick={() => {
                       soundEngine.playUiClick();
-                      setStageIdx((s) => Math.min(STAGES.length - 1, s + 1));
-                      handleRestart();
+                      handleNextStage();
                     }}
                     className="min-h-[42px] px-5 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
                   >

@@ -48,4 +48,5 @@ jobs:
           path: |
             release/*.exe
             dist/downloads/Maldicao-Estudantil-PC.zip
+            dist/downloads/Maldicao-Estudantil-Offline.html
           if-no-files-found: error

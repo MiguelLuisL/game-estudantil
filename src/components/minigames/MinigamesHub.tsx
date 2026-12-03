@@ -44,7 +44,7 @@ export const MinigamesHub: React.FC<MinigamesHubProps> = ({
       accent: 'border-cyan-800/60 hover:border-cyan-500/80',
       recordText:
         records?.kartLevelsWon && records.kartLevelsWon.length > 0
-          ? `${records.kartLevelsWon.length}/4`
+          ? `${records.kartLevelsWon.length}/10`
           : t.noRecord,
     },
     {
@@ -139,11 +139,9 @@ export const MinigamesHub: React.FC<MinigamesHubProps> = ({
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      {idx < 5 && (
-                        <span className="text-xs font-mono-tabular text-zinc-500">
-                          0{idx + 1}
-                        </span>
-                      )}
+                      <span className="text-xs font-mono-tabular text-zinc-500">
+                        0{idx + 1}
+                      </span>
                       {item.icon}
                     </div>
                     <span className="text-[11px] font-mono-tabular text-amber-300/90 bg-[#18141f] border border-[#2f273a] px-2 py-0.5 whitespace-nowrap">

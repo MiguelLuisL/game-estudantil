@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Flame, Heart, Shield, Sparkles, Sword, Zap } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
+import { voiceEngine } from '../audio/voiceEngine';
 import { TranslationDict } from '../i18n/translations';
 import { Difficulty, Gender } from '../types/game';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
@@ -95,11 +96,13 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
   });
 
   useEffect(() => {
+    voiceEngine.speak(rb.logs.battleStart, 'guardian_ghost', 'menacing', gender);
     return () => {
+      voiceEngine.stop();
       if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
       if (vfxTimerRef.current) window.clearTimeout(vfxTimerRef.current);
     };
-  }, []);
+  }, [gender, rb.logs.battleStart]);
 
   const flashVfx = useCallback(
     (type: NonNullable<typeof vfxType>, target: 'player' | 'enemy', label: string, color: string) => {
@@ -148,6 +151,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
         if (bossHp <= 0) {
           soundEngine.playRpgVictory();
+          voiceEngine.speak(rb.logs.victoryLog, 'narrator', 'relieved', gender);
           setPhase('won');
           setCombatLog(rb.logs.victoryLog);
           timeoutRef.current = window.setTimeout(() => onVictory(), 1450);
@@ -226,6 +230,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
         if (enragedNow && !snap.wasEnraged) {
           nextEnraged = true;
           logMsg = `${logMsg} ${rb.logs.enemyEnrage}`;
+          voiceEngine.speak(rb.logs.enemyEnrage, 'guardian_ghost', 'menacing', gender);
         }
 
         setPlayerHp(pHp);
@@ -238,6 +243,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
         if (pHp <= 0) {
           soundEngine.playPainScream();
+          voiceEngine.speak(rb.logs.defeatLog, 'narrator', 'hurt', gender);
           setPhase('lost');
           setCombatLog(rb.logs.defeatLog);
           timeoutRef.current = window.setTimeout(() => onDefeat(), 1550);
@@ -253,7 +259,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
         setPhase('player');
       }, 720);
     },
-    [dmgScale, enemyMaxHp, flashVfx, onDefeat, onVictory, rb.logs]
+    [dmgScale, enemyMaxHp, flashVfx, gender, onDefeat, onVictory, rb.logs]
   );
 
   const handleBasicAttack = useCallback(() => {
@@ -273,6 +279,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
     if (nextBossHp <= 0) {
       soundEngine.playRpgVictory();
+      voiceEngine.speak(rb.logs.victoryLog, 'narrator', 'relieved', gender);
       setPhase('won');
       setCombatLog(rb.logs.victoryLog);
       timeoutRef.current = window.setTimeout(() => onVictory(), 1450);
@@ -307,6 +314,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
     enragedAnnounced,
     flameCd,
     flashVfx,
+    gender,
     intent,
     onVictory,
     phase,
@@ -446,6 +454,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
       if (nextBossHp <= 0) {
         soundEngine.playRpgVictory();
+        voiceEngine.speak(rb.logs.victoryLog, 'narrator', 'relieved', gender);
         setPhase('won');
         setCombatLog(rb.logs.victoryLog);
         timeoutRef.current = window.setTimeout(() => onVictory(), 1450);

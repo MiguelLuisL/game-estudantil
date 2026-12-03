@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Backpack,
+  BookOpen,
   Crosshair,
   EyeOff,
   Hand,
@@ -33,14 +34,18 @@ import {
   DlcChapterId,
   EndingId,
   ExtraChapterId,
+  FinalGameEndingSummary,
   GameSaveSlot,
   GameSettings,
   HudSnapshot,
   InventoryItem,
   ItemId,
   PlayerProfile,
+  RedCurseEndingSummary,
+  RedDiaryEntry,
   RoomDoor,
   RoomId,
+  WhiteDayEndingSummary,
   WorldProp,
 } from '../types/game';
 import { getCameraZoom, useDualScreen, useViewportLayout } from '../utils/deviceLayout';
@@ -58,9 +63,13 @@ import {
 import { DialogueBox } from './DialogueBox';
 import { FountainCodeModal } from './FountainCodeModal';
 import { InventoryModal } from './InventoryModal';
+import { RED_CURSE_BODY_PARTS, RedDiaryModal } from './RedDiaryModal';
 import { RpgDuelModal } from './RpgDuelModal';
+import { SawFighterModal } from './SawFighterModal';
+import { SawPuzzleModal, SawTrialId } from './SawPuzzleModal';
 import { SmartphoneCheatModal } from './SmartphoneCheatModal';
 import { TouchControls } from './TouchControls';
+import { WhiteDayPuzzleModal, WhiteDayTrialId } from './WhiteDayPuzzleModal';
 
 interface GameViewportProps {
   profile: PlayerProfile;
@@ -71,16 +80,27 @@ interface GameViewportProps {
   dlcChapter?: DlcChapterId | null;
   extraChapter?: ExtraChapterId | null;
   initialSave?: GameSaveSlot | null;
+  smartphoneUnlocked?: boolean;
   saveGetterRef?: React.MutableRefObject<(() => GameSaveSlot | null) | null>;
   onSetInventoryOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onPause: () => void;
   onEnding: (ending: EndingId, elapsedSeconds: number) => void;
-  onDlcComplete?: (dlcId: DlcChapterId, elapsedSeconds: number) => void;
+  onDlcComplete?: (
+    dlcId: DlcChapterId,
+    elapsedSeconds: number,
+    rcSummary?: RedCurseEndingSummary,
+    fgSummary?: FinalGameEndingSummary,
+    wlSummary?: WhiteDayEndingSummary
+  ) => void;
   onExtraComplete?: (extraId: ExtraChapterId, elapsedSeconds: number, secretsFound: number) => void;
   onGameOver: () => void;
   onReturnToStart?: () => void;
   onReturnToMenu?: () => void;
-  onRecordProgress?: (update: { secrets?: string[]; storyMilestones?: string[] }) => void;
+  onRecordProgress?: (update: {
+    secrets?: string[];
+    storyMilestones?: string[];
+    smartphoneUnlocked?: boolean;
+  }) => void;
 }
 
 // 0.00001% probability = 0.00001 / 100 = 0.0000001 (1 in 10,000,000)
@@ -208,6 +228,77 @@ const LAKE_STREET_PATROL_ROOMS: RoomId[] = [
   'ls_f19_antechamber',
   'ls_f20_mirror_sanctum',
 ];
+
+const RED_CURSE_PATROL_ROOMS: RoomId[] = [
+  'rc_chapel',
+  'rc_corridor',
+  'rc_library',
+  'rc_gym',
+  'rc_science_lab',
+  'rc_infirmary',
+  'rc_pool',
+  'rc_rooftop',
+];
+
+const RC_PART_PICKUPS: Record<string, { itemId: ItemId; roomId: RoomId }> = {
+  rc_pickup_left_arm: { itemId: 'rc_part_left_arm', roomId: 'rc_library' },
+  rc_pickup_left_leg: { itemId: 'rc_part_left_leg', roomId: 'rc_gym' },
+  rc_pickup_torso: { itemId: 'rc_part_torso', roomId: 'rc_science_lab' },
+  rc_pickup_right_leg: { itemId: 'rc_part_right_leg', roomId: 'rc_infirmary' },
+  rc_pickup_right_arm: { itemId: 'rc_part_right_arm', roomId: 'rc_pool' },
+  rc_pickup_head: { itemId: 'rc_part_head', roomId: 'rc_rooftop' },
+};
+
+const FINAL_GAME_PATROL_ROOMS: RoomId[] = [
+  'fg_west_corridor',
+  'fg_trial_class',
+  'fg_basement_traps',
+  'fg_east_corridor',
+  'fg_gas_lab',
+  'fg_gym_arena',
+  'fg_teacher_chamber',
+];
+
+function getFgSavedCount(flags: Set<string>): number {
+  return (
+    (flags.has('fg_trial_1_done') ? 2 : 0) +
+    (flags.has('fg_trial_2_done') ? 3 : 0) +
+    (flags.has('fg_trial_3_done') ? 2 : 0) +
+    (flags.has('fg_trial_4_done') ? 3 : 0) +
+    (flags.has('fg_trial_5_done') ? 1 : 0)
+  );
+}
+
+const WHITE_DAY_PATROL_ROOMS: RoomId[] = [
+  'wl_main_wing_1',
+  'wl_art_classroom',
+  'wl_sculpture_studio',
+  'wl_main_wing_2',
+  'wl_infirmary',
+  'wl_fountain_pool',
+  'wl_auditorium',
+  'wl_boiler_basement',
+];
+
+function getWlTalismansCount(items: InventoryItem[]): number {
+  const ids: ItemId[] = [
+    'wl_talisman_wood',
+    'wl_talisman_earth',
+    'wl_talisman_water',
+    'wl_talisman_fire',
+  ];
+  return ids.filter((id) => items.some((i) => i.id === id && i.quantity > 0)).length;
+}
+
+function getWlDiaryPagesCount(items: InventoryItem[]): number {
+  const ids: ItemId[] = [
+    'wl_diary_page_1',
+    'wl_diary_page_2',
+    'wl_diary_page_3',
+    'wl_diary_page_4',
+  ];
+  return ids.filter((id) => items.some((i) => i.id === id && i.quantity > 0)).length;
+}
 
 const EXTRA_PATROL_ROOMS: RoomId[] = [
   'es_f3_lounge',
@@ -366,6 +457,46 @@ function getDlcInitialSetup(
       stalkerMode: 'patrol',
     };
   }
+  if (dlcChapter === 'dlc_red_curse') {
+    return {
+      roomId: 'rc_chapel',
+      items: [
+        { id: 'tactical_flashlight', quantity: 1 },
+        { id: 'rc_diary', quantity: 1 },
+        ...getInitialItems(diff),
+      ],
+      flags: [],
+      stalkerRoom: 'rc_pool',
+      stalkerMode: 'patrol',
+    };
+  }
+  if (dlcChapter === 'dlc_final_game') {
+    return {
+      roomId: 'fg_foyer',
+      items: [
+        { id: 'tactical_flashlight', quantity: 1 },
+        { id: 'fg_phone_msg', quantity: 1 },
+        ...getInitialItems(diff),
+      ],
+      flags: [],
+      stalkerRoom: 'fg_west_corridor',
+      stalkerMode: 'patrol',
+    };
+  }
+  if (dlcChapter === 'dlc_white_labyrinth') {
+    return {
+      roomId: 'wl_main_foyer',
+      items: [
+        { id: 'tactical_flashlight', quantity: 1 },
+        { id: 'wl_milita_diary', quantity: 1 },
+        { id: 'wl_white_day_gift', quantity: 1 },
+        ...getInitialItems(diff),
+      ],
+      flags: [],
+      stalkerRoom: 'wl_sculpture_studio',
+      stalkerMode: 'patrol',
+    };
+  }
   return {
     roomId: 'atrium',
     items: getInitialItems(diff),
@@ -514,6 +645,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   dlcChapter = null,
   extraChapter = null,
   initialSave = null,
+  smartphoneUnlocked = false,
   saveGetterRef,
   onSetInventoryOpen,
   onPause,
@@ -535,24 +667,53 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   const initRoomId = savedInit ? savedInit.roomId : dlcSetup.roomId;
   const initStalkerRoom =
     savedInit && ROOMS[savedInit.stalkerRoom] ? savedInit.stalkerRoom : dlcSetup.stalkerRoom;
-  const initItems = savedInit
-    ? (Array.isArray(savedInit.inventory) ? savedInit.inventory : []).map((i) => ({ ...i }))
+  const baseInitItems = savedInit
+    ? (Array.isArray(savedInit.inventory) ? savedInit.inventory : [])
+        .filter(
+          (i): i is InventoryItem =>
+            Boolean(i) &&
+            typeof i === 'object' &&
+            typeof i.id === 'string' &&
+            typeof i.quantity === 'number' &&
+            Number.isFinite(i.quantity)
+        )
+        .map((i) => ({ ...i }))
     : dlcSetup.items;
+  const shouldGrantUnlockedSmartphone =
+    Boolean(smartphoneUnlocked) &&
+    (settings.difficulty !== 'nightmare' || (!dlcChapter && !extraChapter)) &&
+    !baseInitItems.some((i) => i.id === 'cheat_smartphone' && i.quantity > 0);
+  const initItems: InventoryItem[] = shouldGrantUnlockedSmartphone
+    ? [...baseInitItems, { id: 'cheat_smartphone', quantity: 1 }]
+    : baseInitItems;
   const initSealsCount =
-    dlcChapter === 'dlc_lake_street'
-      ? savedInit?.unlockedFlags.includes('ls_curse_broken')
-        ? 3
-        : (initItems.some((i) => i.id === 'ls_consecrated_salt' && i.quantity > 0) ? 1 : 0) +
-          (initItems.some((i) => i.id === 'ls_silver_shard' && i.quantity > 0) ? 1 : 0) +
-          (initItems.some((i) => i.id === 'ls_black_candle' && i.quantity > 0) ? 1 : 0)
-      : (initItems.some((i) => i.id === 'bronze_seal' && i.quantity > 0) ? 1 : 0) +
-        (initItems.some((i) => i.id === 'silver_seal' && i.quantity > 0) ? 1 : 0) +
-        (initItems.some((i) => i.id === 'gold_seal' && i.quantity > 0) ? 1 : 0);
+    dlcChapter === 'dlc_white_labyrinth'
+      ? getWlTalismansCount(initItems)
+      : dlcChapter === 'dlc_final_game'
+        ? getFgSavedCount(new Set(savedInit?.unlockedFlags ?? []))
+        : dlcChapter === 'dlc_red_curse'
+          ? savedInit?.rcPlacedParts?.length ?? 0
+          : dlcChapter === 'dlc_lake_street'
+            ? savedInit?.unlockedFlags.includes('ls_curse_broken')
+              ? 3
+              : (initItems.some((i) => i.id === 'ls_consecrated_salt' && i.quantity > 0) ? 1 : 0) +
+                (initItems.some((i) => i.id === 'ls_silver_shard' && i.quantity > 0) ? 1 : 0) +
+                (initItems.some((i) => i.id === 'ls_black_candle' && i.quantity > 0) ? 1 : 0)
+            : (initItems.some((i) => i.id === 'bronze_seal' && i.quantity > 0) ? 1 : 0) +
+              (initItems.some((i) => i.id === 'silver_seal' && i.quantity > 0) ? 1 : 0) +
+              (initItems.some((i) => i.id === 'gold_seal' && i.quantity > 0) ? 1 : 0);
   const { layout, isLandscapePhone } = useViewportLayout();
   const ds = useDualScreen();
 
   const [dialogueQueue, setDialogueQueue] = useState<DialogueLine[]>(() => {
-    if (savedInit) return savedInit.dialogueQueue ?? [];
+    if (savedInit) {
+      return Array.isArray(savedInit.dialogueQueue)
+        ? savedInit.dialogueQueue.filter(
+            (d): d is DialogueLine =>
+              Boolean(d) && typeof d === 'object' && typeof d.text === 'string' && typeof d.speaker === 'string'
+          )
+        : [];
+    }
     if (extraChapter === 'extra_the_move') {
       return [
         { speaker: 'narrator', text: t.story.es5_intro_1, emotion: 'scared' },
@@ -581,6 +742,22 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         { speaker: 'yumo', text: t.story.es_intro_3, emotion: 'determined' },
       ];
     }
+    if (dlcChapter === 'dlc_final_game') {
+      return [
+        { speaker: 'narrator', text: t.story.fg_intro_1, emotion: 'scared' },
+        { speaker: 'narrator', text: t.story.fg_intro_2, emotion: 'scared' },
+        { speaker: 'fg_puppet', text: t.story.fg_intro_3.replace('{name}', profile.name), emotion: 'menacing' },
+        { speaker: 'player', text: t.story.fg_intro_4.replace('{name}', profile.name), emotion: 'determined' },
+      ];
+    }
+    if (dlcChapter === 'dlc_white_labyrinth') {
+      return [
+        { speaker: 'narrator', text: t.story.wl_intro_1, emotion: 'scared' },
+        { speaker: 'wl_milita', text: t.story.wl_intro_2, emotion: 'panicked' },
+        { speaker: 'wl_spirit', text: t.story.wl_intro_3, emotion: 'menacing' },
+        { speaker: 'player', text: t.story.wl_intro_4, emotion: 'determined' },
+      ];
+    }
     if (dlcChapter) {
       const ch = DLC_TRANSLATIONS[settings.language].chapters[dlcChapter];
       return ch.introLines.map((lineText, idx) => ({
@@ -596,11 +773,23 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     ];
   });
   const [smartphoneOpen, setSmartphoneOpen] = useState(false);
+  const [redDiaryOpen, setRedDiaryOpen] = useState(false);
+  const [redLoopFlash, setRedLoopFlash] = useState(false);
+  const [rcDeathCount, setRcDeathCount] = useState<number>(savedInit?.rcDeathCount ?? 0);
+  const [rcDiaryEntries, setRcDiaryEntries] = useState<RedDiaryEntry[]>(() =>
+    Array.isArray(savedInit?.rcDiaryEntries) ? savedInit.rcDiaryEntries : []
+  );
+  const [rcPlacedParts, setRcPlacedParts] = useState<ItemId[]>(() =>
+    Array.isArray(savedInit?.rcPlacedParts) ? savedInit.rcPlacedParts : []
+  );
   const [fountainCodeOpen, setFountainCodeOpen] = useState(false);
   const [lsCodeModalOpen, setLsCodeModalOpen] = useState(false);
   const [esCodeModalOpen, setEsCodeModalOpen] = useState(false);
   const [es4CodeModalOpen, setEs4CodeModalOpen] = useState(false);
   const [es5RpgBattleOpen, setEs5RpgBattleOpen] = useState(false);
+  const [sawPuzzleTrial, setSawPuzzleTrial] = useState<SawTrialId | null>(null);
+  const [sawFighterOpen, setSawFighterOpen] = useState(false);
+  const [whiteDayPuzzleTrial, setWhiteDayPuzzleTrial] = useState<WhiteDayTrialId | null>(null);
   const [jumpscareActive, setJumpscareActive] = useState(false);
   const [es2BlackoutDeath, setEs2BlackoutDeath] = useState(false);
   const es2DeathTimerRef = useRef<number | null>(null);
@@ -618,10 +807,55 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     () => new Set(savedInit?.activeCheats ?? [])
   );
   const [inventory, setInventory] = useState<InventoryItem[]>(() => initItems);
+  const initHp =
+    savedInit && typeof savedInit.hp === 'number' && Number.isFinite(savedInit.hp)
+      ? Math.max(1, Math.min(100, savedInit.hp))
+      : 100;
+  const initSanity =
+    savedInit && typeof savedInit.sanity === 'number' && Number.isFinite(savedInit.sanity)
+      ? Math.max(0, Math.min(100, savedInit.sanity))
+      : 100;
+  const initPlayerX =
+    savedInit && typeof savedInit.playerX === 'number' && Number.isFinite(savedInit.playerX)
+      ? savedInit.playerX
+      : ROOMS[initRoomId].spawnX * TILE_SIZE + TILE_SIZE / 2;
+  const initPlayerY =
+    savedInit && typeof savedInit.playerY === 'number' && Number.isFinite(savedInit.playerY)
+      ? savedInit.playerY
+      : ROOMS[initRoomId].spawnY * TILE_SIZE + TILE_SIZE / 2;
+  const initPlayerAngle =
+    savedInit && typeof savedInit.playerAngle === 'number' && Number.isFinite(savedInit.playerAngle)
+      ? savedInit.playerAngle
+      : -Math.PI / 2;
+  const initElapsed =
+    savedInit &&
+    typeof savedInit.elapsedSeconds === 'number' &&
+    Number.isFinite(savedInit.elapsedSeconds)
+      ? Math.max(0, savedInit.elapsedSeconds)
+      : 0;
+  const initStalkerX =
+    savedInit &&
+    ROOMS[savedInit.stalkerRoom] &&
+    typeof savedInit.stalkerX === 'number' &&
+    Number.isFinite(savedInit.stalkerX)
+      ? savedInit.stalkerX
+      : extraChapter === 'extra_the_move'
+        ? 14 * TILE_SIZE
+        : ROOMS[initStalkerRoom].spawnX * TILE_SIZE + TILE_SIZE / 2;
+  const initStalkerY =
+    savedInit &&
+    ROOMS[savedInit.stalkerRoom] &&
+    typeof savedInit.stalkerY === 'number' &&
+    Number.isFinite(savedInit.stalkerY)
+      ? savedInit.stalkerY
+      : extraChapter === 'extra_the_move'
+        ? 6 * TILE_SIZE
+        : ROOMS[initStalkerRoom].spawnY * TILE_SIZE + TILE_SIZE / 2;
+
   const [hud, setHud] = useState<HudSnapshot>({
-    hp: savedInit ? Math.max(1, Math.round(savedInit.hp)) : 100,
+    hp: Math.round(initHp),
     maxHp: 100,
-    sanity: savedInit ? Math.max(0, Math.round(savedInit.sanity)) : 100,
+    sanity: Math.round(initSanity),
     maxSanity: 100,
     roomId: initRoomId,
     sealsCount: initSealsCount,
@@ -631,7 +865,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     isChased: Boolean(savedInit?.stalkerChasing),
     isHiding: Boolean(savedInit?.isHiding),
     nearbyPrompt: null,
-    elapsedSeconds: savedInit?.elapsedSeconds ?? 0,
+    elapsedSeconds: initElapsed,
     gamepadConnected: false,
     hasSmartphone: initItems.some((i) => i.id === 'cheat_smartphone' && i.quantity > 0),
     activeCheatCount: savedInit?.activeCheats?.length ?? 0,
@@ -639,16 +873,18 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     hasInfinitePistol: initItems.some((i) => i.id === 'ls_infinite_pistol' && i.quantity > 0),
     pistolCooldown: 0,
     stalkerStunTimer: savedInit?.stalkerStunTimer ?? 0,
+    rcDeathsCount: savedInit?.rcDeathCount ?? 0,
+    fgSavedCount: dlcChapter === 'dlc_final_game' ? initSealsCount : 0,
   });
 
   const simRef = useRef({
     roomId: initRoomId,
-    playerX: savedInit ? savedInit.playerX : ROOMS[initRoomId].spawnX * TILE_SIZE + TILE_SIZE / 2,
-    playerY: savedInit ? savedInit.playerY : ROOMS[initRoomId].spawnY * TILE_SIZE + TILE_SIZE / 2,
-    playerAngle: savedInit ? savedInit.playerAngle : -Math.PI / 2,
+    playerX: initPlayerX,
+    playerY: initPlayerY,
+    playerAngle: initPlayerAngle,
     playerMoving: false,
-    hp: savedInit ? Math.max(1, savedInit.hp) : 100,
-    sanity: savedInit ? savedInit.sanity : 100,
+    hp: initHp,
+    sanity: initSanity,
     isHiding: Boolean(savedInit?.isHiding),
     stalkerSawHiding: false,
     invulnTimer: savedInit ? 1.0 : 0,
@@ -663,42 +899,58 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     illusionBehindMode: false,
     illusionStalkerX: 0,
     illusionStalkerY: 0,
-    elapsedSeconds: savedInit?.elapsedSeconds ?? 0,
+    elapsedSeconds: initElapsed,
     timeSec: 0,
     nextThunderSec: 20,
     rainbowBookSpawned: savedInit
-      ? savedInit.rainbowBookSpawned
+      ? Boolean(savedInit.rainbowBookSpawned)
       : Math.random() < RAINBOW_BOOK_PROBABILITY,
+    libraryExitCount:
+      savedInit && typeof savedInit.libraryExitCount === 'number' && Number.isFinite(savedInit.libraryExitCount)
+        ? savedInit.libraryExitCount
+        : 0,
     // Stalker state (starts far away in basement with an initial grace window)
     stalkerRoom: initStalkerRoom,
-    stalkerX: savedInit
-      ? savedInit.stalkerX
-      : extraChapter === 'extra_the_move'
-        ? 14 * TILE_SIZE
-        : ROOMS[initStalkerRoom].spawnX * TILE_SIZE + TILE_SIZE / 2,
-    stalkerY: savedInit
-      ? savedInit.stalkerY
-      : extraChapter === 'extra_the_move'
-        ? 6 * TILE_SIZE
-        : ROOMS[initStalkerRoom].spawnY * TILE_SIZE + TILE_SIZE / 2,
+    stalkerX: initStalkerX,
+    stalkerY: initStalkerY,
     stalkerChasing: Boolean(savedInit?.stalkerChasing),
-    stalkerMode: savedInit ? savedInit.stalkerMode : dlcSetup.stalkerMode,
+    stalkerMode:
+      savedInit &&
+      (savedInit.stalkerMode === 'patrol' ||
+        savedInit.stalkerMode === 'chase' ||
+        savedInit.stalkerMode === 'investigate' ||
+        savedInit.stalkerMode === 'search_locker')
+        ? savedInit.stalkerMode
+        : dlcSetup.stalkerMode,
     stalkerDistance: 999,
     stalkerFollowRoom: null as RoomId | null,
     stalkerFollowTimer: 0,
     stalkerFollowSpawnX: 11 * TILE_SIZE,
     stalkerFollowSpawnY: 8 * TILE_SIZE,
-    stalkerPatrolTimer: savedInit ? savedInit.stalkerPatrolTimer : dlcChapter || extraChapter ? 10 : 26,
+    stalkerPatrolTimer:
+      savedInit && Number.isFinite(savedInit.stalkerPatrolTimer)
+        ? savedInit.stalkerPatrolTimer
+        : dlcChapter || extraChapter
+          ? 10
+          : 26,
     stalkerTargetX: 11 * TILE_SIZE,
     stalkerTargetY: 10 * TILE_SIZE,
-    stalkerLastKnownRoom: savedInit
-      ? savedInit.stalkerLastKnownRoom
-      : dlcChapter || extraChapter
-        ? initRoomId
-        : (null as RoomId | null),
-    stalkerLastKnownX: savedInit ? savedInit.stalkerLastKnownX : ROOMS[initRoomId].spawnX * TILE_SIZE,
-    stalkerLastKnownY: savedInit ? savedInit.stalkerLastKnownY : ROOMS[initRoomId].spawnY * TILE_SIZE,
-    stalkerSuspicion: savedInit ? savedInit.stalkerSuspicion : 0,
+    stalkerLastKnownRoom:
+      savedInit && savedInit.stalkerLastKnownRoom && ROOMS[savedInit.stalkerLastKnownRoom]
+        ? savedInit.stalkerLastKnownRoom
+        : dlcChapter || extraChapter
+          ? initRoomId
+          : (null as RoomId | null),
+    stalkerLastKnownX:
+      savedInit && Number.isFinite(savedInit.stalkerLastKnownX)
+        ? savedInit.stalkerLastKnownX
+        : ROOMS[initRoomId].spawnX * TILE_SIZE,
+    stalkerLastKnownY:
+      savedInit && Number.isFinite(savedInit.stalkerLastKnownY)
+        ? savedInit.stalkerLastKnownY
+        : ROOMS[initRoomId].spawnY * TILE_SIZE,
+    stalkerSuspicion:
+      savedInit && Number.isFinite(savedInit.stalkerSuspicion) ? savedInit.stalkerSuspicion : 0,
     stalkerChaseTime: 0,
     stalkerPursuitHops: 0,
     stalkerSearchTimer: 0,
@@ -726,6 +978,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       : LS_TOILET_CANDIDATES[Math.floor(Math.random() * LS_TOILET_CANDIDATES.length)],
     lucyX: savedInit?.lucyX ?? 5 * TILE_SIZE,
     lucyY: savedInit?.lucyY ?? 7 * TILE_SIZE,
+    // DLC 2: Red Curse loop memory
+    rcDeathCount: savedInit?.rcDeathCount ?? 0,
+    rcDiaryEntries: (Array.isArray(savedInit?.rcDiaryEntries) ? savedInit.rcDiaryEntries : []) as RedDiaryEntry[],
+    rcPlacedParts: new Set<ItemId>(Array.isArray(savedInit?.rcPlacedParts) ? savedInit.rcPlacedParts : []),
     // Progression
     collectedIds: new Set<string>(Array.isArray(savedInit?.collectedIds) ? savedInit.collectedIds : []),
     triggeredJumpscares: new Set<string>(Array.isArray(savedInit?.triggeredJumpscares) ? savedInit.triggeredJumpscares : []),
@@ -777,11 +1033,32 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   modalOpenRef.current =
     inventoryOpen ||
     smartphoneOpen ||
+    redDiaryOpen ||
     fountainCodeOpen ||
     lsCodeModalOpen ||
     esCodeModalOpen ||
     es4CodeModalOpen ||
-    es5RpgBattleOpen;
+    es5RpgBattleOpen ||
+    sawPuzzleTrial !== null ||
+    sawFighterOpen ||
+    whiteDayPuzzleTrial !== null;
+
+  const smartphoneOpenRef = useRef(false);
+  smartphoneOpenRef.current = smartphoneOpen;
+
+  const redDiaryOpenRef = useRef(false);
+  redDiaryOpenRef.current = redDiaryOpen;
+
+  const otherSubModalOpenRef = useRef(false);
+  otherSubModalOpenRef.current =
+    fountainCodeOpen ||
+    lsCodeModalOpen ||
+    esCodeModalOpen ||
+    es4CodeModalOpen ||
+    es5RpgBattleOpen ||
+    sawPuzzleTrial !== null ||
+    sawFighterOpen ||
+    whiteDayPuzzleTrial !== null;
 
   const pausedRef = useRef(false);
   pausedRef.current = isPaused;
@@ -850,6 +1127,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         amuletUsed: sim.amuletUsed,
         warnedLowSanity: sim.warnedLowSanity,
         rainbowBookSpawned: sim.rainbowBookSpawned,
+        libraryExitCount: sim.libraryExitCount,
         elapsedSeconds: sim.elapsedSeconds,
         inventory: inventoryRef.current.map((item) => ({ ...item })),
         collectedIds: Array.from(sim.collectedIds),
@@ -876,6 +1154,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         lsNightmareToiletPos: { ...sim.lsNightmareToiletPos },
         lucyX: sim.lucyX,
         lucyY: sim.lucyY,
+        rcDeathCount: sim.rcDeathCount,
+        rcDiaryEntries: sim.rcDiaryEntries.map((e) => ({ ...e })),
+        rcPlacedParts: Array.from(sim.rcPlacedParts),
         dialogueQueue: dialogueQueueRef.current.map((d) => ({ ...d })),
       };
     };
@@ -913,6 +1194,75 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         } else {
           onEndingRef.current('secret', Math.floor(sim.elapsedSeconds));
         }
+      }
+      if (sim.unlockedFlags.has('rc_dlc2_ending_pending')) {
+        sim.unlockedFlags.delete('rc_dlc2_ending_pending');
+        sim.ended = true;
+        soundEngine.stopAmbientDrone();
+        soundEngine.playCertificateFanfare();
+        if (onDlcCompleteRef.current) {
+          onDlcCompleteRef.current('dlc_red_curse', Math.floor(sim.elapsedSeconds), {
+            deaths: sim.rcDeathCount,
+            diaryEntries: sim.rcDiaryEntries.map((e) => ({ ...e })),
+            placedPartsCount: sim.rcPlacedParts.size,
+          });
+        }
+      }
+      if (sim.unlockedFlags.has('fg_fighter_pending')) {
+        sim.unlockedFlags.delete('fg_fighter_pending');
+        setSawFighterOpen(true);
+        return;
+      }
+      if (sim.unlockedFlags.has('fg_dlc3_ending_pending')) {
+        sim.unlockedFlags.delete('fg_dlc3_ending_pending');
+        sim.ended = true;
+        soundEngine.stopAmbientDrone();
+        const arrested = sim.unlockedFlags.has('fg_ending_arrested');
+        if (arrested) {
+          soundEngine.playCertificateFanfare();
+        } else {
+          soundEngine.playBellToll();
+        }
+        const fgSecrets = ['fg_secret_1', 'fg_secret_2', 'fg_secret_3'].filter((s) =>
+          sim.secretsFound.has(s)
+        ).length;
+        if (onDlcCompleteRef.current) {
+          onDlcCompleteRef.current('dlc_final_game', Math.floor(sim.elapsedSeconds), undefined, {
+            mode: arrested ? 'stayed_fought_arrested' : 'escaped_uncaught',
+            savedCount: getFgSavedCount(sim.unlockedFlags),
+            secretsFound: fgSecrets,
+            killerNameRevealed: sim.unlockedFlags.has('fg_killer_unmasked'),
+          });
+        }
+        return;
+      }
+      if (sim.unlockedFlags.has('wl_dlc4_ending_pending')) {
+        sim.unlockedFlags.delete('wl_dlc4_ending_pending');
+        sim.ended = true;
+        soundEngine.stopAmbientDrone();
+        soundEngine.playCertificateFanfare();
+        const dawnMode = sim.unlockedFlags.has('wl_ending_dawn');
+        const wlSecrets = ['wl_secret_1', 'wl_secret_2', 'wl_secret_3'].filter((s) =>
+          sim.secretsFound.has(s)
+        ).length;
+        const currentItems = inventoryRef.current;
+        if (onDlcCompleteRef.current) {
+          onDlcCompleteRef.current(
+            'dlc_white_labyrinth',
+            Math.floor(sim.elapsedSeconds),
+            undefined,
+            undefined,
+            {
+              mode: dawnMode ? 'dawn_together' : 'masterpiece_sealed',
+              talismansCount: getWlTalismansCount(currentItems),
+              diaryPagesCount: getWlDiaryPagesCount(currentItems),
+              secretsFound: wlSecrets,
+              giftDelivered:
+                dawnMode && currentItems.some((i) => i.id === 'wl_white_day_gift' && i.quantity > 0),
+            }
+          );
+        }
+        return;
       }
       if (sim.unlockedFlags.has('es_ending_pending')) {
         sim.unlockedFlags.delete('es_ending_pending');
@@ -1016,6 +1366,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         sim.unlockedFlags.delete('es5_car_ending_pending');
         sim.ended = true;
         soundEngine.stopAmbientDrone();
+        soundEngine.playStartBell();
         if (onExtraCompleteRef.current) {
           onExtraCompleteRef.current(
             'extra_the_move',
@@ -1110,6 +1461,107 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   const pushDialogue = useCallback((lines: DialogueLine[]) => {
     setDialogueQueue((prev) => [...prev, ...lines]);
   }, []);
+
+  const triggerRedCurseDeathLoop = useCallback(
+    (cause: 'stalker' | 'sanity' | 'trap') => {
+      const sim = simRef.current;
+      if (sim.ended || sim.unlockedFlags.has('rc_dlc2_ending_pending')) return;
+      const tr = tRef.current;
+      const deathRoom = sim.roomId;
+      const nextDeathCount = sim.rcDeathCount + 1;
+      sim.rcDeathCount = nextDeathCount;
+      setRcDeathCount(nextDeathCount);
+
+      const unplacedPartItems = RED_CURSE_BODY_PARTS.filter((partId) => !sim.rcPlacedParts.has(partId));
+      for (const [pickupFlag, meta] of Object.entries(RC_PART_PICKUPS)) {
+        if (!sim.rcPlacedParts.has(meta.itemId)) {
+          sim.collectedIds.delete(pickupFlag);
+        }
+      }
+      setInventory((prev) => prev.filter((item) => !unplacedPartItems.includes(item.id)));
+
+      const missingHints = Object.values(RC_PART_PICKUPS)
+        .filter((meta) => !sim.rcPlacedParts.has(meta.itemId))
+        .map((meta) => `${tr.items[meta.itemId].name} (${tr.rooms[meta.roomId]})`);
+      const hintText =
+        missingHints.length > 0
+          ? missingHints.slice(0, 3).join(' · ')
+          : tr.story.rc_coffin_placed_some.replace('{total}', String(sim.rcPlacedParts.size));
+
+      const causeLabels = DLC_TRANSLATIONS[settings.language].redCurseEnding.causeLabels;
+      const newEntry: RedDiaryEntry = {
+        loop: nextDeathCount,
+        roomId: deathRoom,
+        cause: causeLabels[cause],
+        placedCount: sim.rcPlacedParts.size,
+        hint: hintText,
+      };
+      sim.rcDiaryEntries = [...sim.rcDiaryEntries, newEntry];
+      setRcDiaryEntries([...sim.rcDiaryEntries]);
+
+      sim.roomId = 'rc_chapel';
+      sim.playerX = ROOMS.rc_chapel.spawnX * TILE_SIZE + TILE_SIZE / 2;
+      sim.playerY = ROOMS.rc_chapel.spawnY * TILE_SIZE + TILE_SIZE / 2;
+      sim.playerAngle = -Math.PI / 2;
+      sim.playerMoving = false;
+      sim.hp = 100;
+      sim.sanity = 100;
+      sim.isHiding = false;
+      sim.lockerHideTimer = 0;
+      sim.stalkerSawHiding = false;
+      sim.invulnTimer = 2.0;
+      sim.hitstopTimer = 0;
+      sim.shakeTimer = 0.75;
+      sim.shakeIntensity = 12;
+      sim.amuletUsed = false;
+      sim.warnedLowSanity = false;
+      sim.trappedBySnare = false;
+      sim.trapEscapeProgress = 0;
+      sim.trapTimeRemaining = 0;
+      setTrapQte({ active: false, progress: 0, timeLeft: 0 });
+      sim.stalkerRoom = 'rc_pool';
+      sim.stalkerX = ROOMS.rc_pool.spawnX * TILE_SIZE + TILE_SIZE / 2;
+      sim.stalkerY = ROOMS.rc_pool.spawnY * TILE_SIZE + TILE_SIZE / 2;
+      sim.stalkerChasing = false;
+      sim.stalkerMode = 'patrol';
+      sim.stalkerFollowRoom = null;
+      sim.stalkerFollowTimer = 0;
+      sim.stalkerSuspicion = 0;
+      sim.stalkerChaseTime = 0;
+      sim.stalkerPatrolTimer = DIFFICULTY_CFG[settings.difficulty].patrolSwitchSec;
+
+      setRedLoopFlash(true);
+      window.setTimeout(() => setRedLoopFlash(false), 750);
+      soundEngine.playBloodJumpscare();
+      soundEngine.playBellToll();
+
+      pushDialogue([
+        { speaker: 'narrator', text: tr.story.rc_death_loop_1, emotion: 'panicked' },
+        {
+          speaker: 'player',
+          text: tr.story.rc_death_loop_2
+            .replace('{loop}', String(nextDeathCount))
+            .replace('{name}', profileRef.current.name),
+          emotion: 'determined',
+        },
+      ]);
+    },
+    [pushDialogue, settings.difficulty, settings.language]
+  );
+
+  const handleFatalPlayerHit = useCallback(
+    (cause: 'stalker' | 'sanity' | 'trap') => {
+      const sim = simRef.current;
+      if (dlcChapterRef.current === 'dlc_red_curse') {
+        triggerRedCurseDeathLoop(cause);
+        return;
+      }
+      sim.ended = true;
+      soundEngine.stopAmbientDrone();
+      onGameOverRef.current();
+    },
+    [triggerRedCurseDeathLoop]
+  );
 
   const triggerNightmareIllusion = useCallback(
     (force = false) => {
@@ -1225,6 +1677,44 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             sim.unlockedFlags.add('dlc_ls_5_secrets_recorded');
             onRecordProgressRef.current?.({ storyMilestones: ['dlc_ls_all_5_secrets'] });
           }
+        } else if (dlcChapter === 'dlc_red_curse') {
+          [
+            'rc_corr_to_pool',
+            'rc_gym_to_roof',
+            'rc_secret_1',
+            'rc_secret_2',
+            'rc_secret_3',
+          ].forEach((f) => sim.unlockedFlags.add(f));
+          ['rc_secret_1', 'rc_secret_2', 'rc_secret_3'].forEach((f) => sim.secretsFound.add(f));
+          if (!sim.unlockedFlags.has('dlc_rc_3_secrets_recorded')) {
+            sim.unlockedFlags.add('dlc_rc_3_secrets_recorded');
+            onRecordProgressRef.current?.({ storyMilestones: ['dlc_rc_all_3_secrets'] });
+          }
+        } else if (dlcChapter === 'dlc_final_game') {
+          [
+            'fg_foyer_to_east',
+            'fg_foyer_to_base',
+            'fg_east_to_gym',
+            'fg_east_to_teacher',
+            'fg_gas_valve_mounted',
+            'fg_lair_unlocked',
+            'fg_secret_1',
+            'fg_secret_2',
+            'fg_secret_3',
+          ].forEach((f) => sim.unlockedFlags.add(f));
+          ['fg_secret_1', 'fg_secret_2', 'fg_secret_3'].forEach((f) => sim.secretsFound.add(f));
+        } else if (dlcChapter === 'dlc_white_labyrinth') {
+          [
+            'wl_wing1_to_art',
+            'wl_foyer_to_wing2',
+            'wl_wing2_to_auditorium',
+            'wl_aud_to_boiler',
+            'wl_sanctum_unlocked',
+            'wl_secret_1',
+            'wl_secret_2',
+            'wl_secret_3',
+          ].forEach((f) => sim.unlockedFlags.add(f));
+          ['wl_secret_1', 'wl_secret_2', 'wl_secret_3'].forEach((f) => sim.secretsFound.add(f));
         } else {
           [
             'atrium_to_infirmary',
@@ -1279,6 +1769,32 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           addItem('ls_consecrated_salt', 1);
           addItem('ls_silver_shard', 1);
           addItem('ls_black_candle', 1);
+        } else if (dlcChapter === 'dlc_red_curse') {
+          RED_CURSE_BODY_PARTS.forEach((p) => {
+            if (!sim.rcPlacedParts.has(p)) {
+              addItem(p, 1);
+            }
+          });
+        } else if (dlcChapter === 'dlc_final_game') {
+          [
+            'fg_trial_1_done',
+            'fg_trial_2_done',
+            'fg_trial_3_done',
+            'fg_trial_4_done',
+            'fg_trial_5_done',
+            'fg_trial_1_hostages_done',
+            'fg_trial_2_hostages_done',
+            'fg_trial_3_hostages_done',
+            'fg_trial_4_hostages_done',
+            'fg_trial_5_teacher_done',
+          ].forEach((f) => sim.unlockedFlags.add(f));
+        } else if (dlcChapter === 'dlc_white_labyrinth') {
+          (
+            ['wl_talisman_wood', 'wl_talisman_earth', 'wl_talisman_water', 'wl_talisman_fire'] as ItemId[]
+          ).forEach((tId) => addItem(tId, 1));
+          ['wl_seal_wood', 'wl_seal_earth', 'wl_seal_water', 'wl_seal_fire', 'wl_sanctum_unlocked'].forEach(
+            (f) => sim.unlockedFlags.add(f)
+          );
         } else if (extraChapter === 'extra_yumo_request') {
           addItem('es_tear_stone', 1);
         } else if (extraChapter === 'extra_year_1984') {
@@ -1308,6 +1824,16 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           (['ls_nurse_key', 'ls_wing_key', 'ls_f2_key', 'ls_f12_emblem'] as ItemId[]).forEach((k) =>
             addItem(k, 1)
           );
+        } else if (dlcChapter === 'dlc_red_curse') {
+          (['rc_pool_key', 'rc_rooftop_key'] as ItemId[]).forEach((k) => addItem(k, 1));
+        } else if (dlcChapter === 'dlc_final_game') {
+          (
+            ['fg_wire_cutters', 'fg_basement_key', 'fg_master_valve', 'fg_gym_key', 'fg_antidote_kit'] as ItemId[]
+          ).forEach((k) => addItem(k, 1));
+        } else if (dlcChapter === 'dlc_white_labyrinth') {
+          (
+            ['wl_art_key', 'wl_palette_knife', 'wl_courtyard_key', 'wl_auditorium_key', 'wl_boiler_key'] as ItemId[]
+          ).forEach((k) => addItem(k, 1));
         } else {
           (
             [
@@ -1357,6 +1883,23 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           addItem('ls_diary_6', 1);
           sim.unlockedFlags.add('lucy_companion');
           sim.unlockedFlags.add('ls_lab_diary_requested');
+        } else if (dlcChapter === 'dlc_red_curse') {
+          addItem('rc_diary', 1);
+          addItem('rc_old_note', 1);
+        } else if (dlcChapter === 'dlc_final_game') {
+          addItem('fg_phone_msg', 1);
+          addItem('fg_janitor_clue', 1);
+        } else if (dlcChapter === 'dlc_white_labyrinth') {
+          (
+            [
+              'wl_milita_diary',
+              'wl_white_day_gift',
+              'wl_diary_page_1',
+              'wl_diary_page_2',
+              'wl_diary_page_3',
+              'wl_diary_page_4',
+            ] as ItemId[]
+          ).forEach((w) => addItem(w, 1));
         } else {
           addItem('foundation_relic', 1);
           addItem('diary_1', 1);
@@ -1385,7 +1928,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                     : 'es5_f2_hall'
                   : dlcChapter === 'dlc_lake_street'
                     ? 'ls_entrance'
-                    : 'atrium';
+                    : dlcChapter === 'dlc_red_curse'
+                      ? 'rc_chapel'
+                      : dlcChapter === 'dlc_final_game'
+                        ? 'fg_foyer'
+                        : dlcChapter === 'dlc_white_labyrinth'
+                          ? 'wl_main_foyer'
+                          : 'atrium';
         sim.roomId = homeRoom;
         sim.playerX = ROOMS[homeRoom].spawnX * TILE_SIZE + TILE_SIZE / 2;
         sim.playerY = ROOMS[homeRoom].spawnY * TILE_SIZE + TILE_SIZE / 2;
@@ -1444,10 +1993,31 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       const tr = tRef.current;
       soundEngine.playDoorCreak();
 
-      if (door.targetRoom === 'library' && !sim.rainbowBookSpawned) {
+      if (
+        !dlcChapter &&
+        !extraChapter &&
+        door.targetRoom === 'library' &&
+        !sim.rainbowBookSpawned
+      ) {
         // Honest 0.00001% roll on entering the library
         if (Math.random() < RAINBOW_BOOK_PROBABILITY) {
           sim.rainbowBookSpawned = true;
+        }
+      }
+
+      if (
+        !dlcChapter &&
+        !extraChapter &&
+        settings.difficulty === 'easy' &&
+        prevRoom === 'library' &&
+        door.targetRoom !== 'library' &&
+        door.targetRoom !== 'secret_smartphone'
+      ) {
+        sim.libraryExitCount += 1;
+        if (sim.libraryExitCount >= 3 && !sim.rainbowBookSpawned) {
+          sim.rainbowBookSpawned = true;
+          soundEngine.playSecretPassage();
+          showStatusNotice(ctRef.current.easyRainbowShortcutNotice, 4.0);
         }
       }
 
@@ -1700,6 +2270,19 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           { speaker: 'mateus_1984', text: tr.story.es4_basement_guard_safe, emotion: 'scared' },
           { speaker: 'night_guard', text: tr.story.es4_basement_guard_1, emotion: 'scared' },
           { speaker: 'night_guard', text: tr.story.es4_basement_guard_2, emotion: 'determined' },
+        ]);
+      }
+
+      if (
+        dlcChapter === 'dlc_white_labyrinth' &&
+        door.targetRoom === 'wl_inner_sanctum' &&
+        !sim.unlockedFlags.has('wl_sanctum_reunion_done')
+      ) {
+        sim.unlockedFlags.add('wl_sanctum_reunion_done');
+        soundEngine.playSecretPassage();
+        pushDialogue([
+          { speaker: 'wl_milita', text: tr.story.wl_milita_reunion_1, emotion: 'relieved' },
+          { speaker: 'narrator', text: tr.story.wl_milita_reunion_2, emotion: 'scared' },
         ]);
       }
     },
@@ -1988,6 +2571,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         continue;
       }
       if (prop.type === 'diary_page' && sim.collectedIds.has(prop.interactId)) continue;
+      if (prop.type === 'rc_body_part_spot' && sim.collectedIds.has(prop.interactId)) continue;
+      if (prop.type === 'fg_laser_wire' && sim.unlockedFlags.has(prop.interactId)) continue;
       if (
         prop.interactId === 'ls_f1_lab_diary' &&
         (!sim.unlockedFlags.has('ls_lab_diary_requested') || sim.collectedIds.has('ls_f1_lab_diary'))
@@ -2652,16 +3237,39 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           break;
 
         case 'trigger_rainbow_book': {
+          const isEasyMain =
+            !dlcChapter && !extraChapter && settings.difficulty === 'easy';
           if (!sim.rainbowBookSpawned) {
             soundEngine.playUiClick();
             pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
           } else if (!sim.unlockedFlags.has('secret_rainbow')) {
             sim.unlockedFlags.add('secret_rainbow');
-            onRecordProgressRef.current?.({ secrets: ['secret_rainbow'] });
             soundEngine.playSecretPassage();
             sim.shakeTimer = 0.6;
             sim.shakeIntensity = 4;
-            pushDialogue([{ speaker: 'narrator', text: cTrans.rainbowBookFound, emotion: 'determined' }]);
+            if (isEasyMain) {
+              sim.collectedIds.add('sec_phone_pedestal');
+              addItem('cheat_smartphone', 1);
+              onRecordProgressRef.current?.({
+                secrets: ['secret_rainbow'],
+                storyMilestones: ['easy_library_mystery'],
+                smartphoneUnlocked: true,
+              });
+              pushDialogue([{ speaker: 'narrator', text: cTrans.easyAutoSmartphoneFound, emotion: 'determined' }]);
+            } else {
+              onRecordProgressRef.current?.({ secrets: ['secret_rainbow'] });
+              pushDialogue([{ speaker: 'narrator', text: cTrans.rainbowBookFound, emotion: 'determined' }]);
+            }
+          } else if (isEasyMain && !hasItem('cheat_smartphone')) {
+            sim.collectedIds.add('sec_phone_pedestal');
+            addItem('cheat_smartphone', 1);
+            soundEngine.playSecretPassage();
+            onRecordProgressRef.current?.({
+              secrets: ['secret_rainbow'],
+              storyMilestones: ['easy_library_mystery'],
+              smartphoneUnlocked: true,
+            });
+            pushDialogue([{ speaker: 'narrator', text: cTrans.easyAutoSmartphoneFound, emotion: 'determined' }]);
           } else {
             const room = ROOMS[sim.roomId];
             const secDoor = room.doors.find((d) => d.secretFlag === 'secret_rainbow');
@@ -2674,6 +3282,12 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           if (!sim.collectedIds.has(id)) {
             sim.collectedIds.add(id);
             addItem('cheat_smartphone', 1);
+            const isEasyMain =
+              !dlcChapter && !extraChapter && settings.difficulty === 'easy';
+            onRecordProgressRef.current?.({
+              smartphoneUnlocked: true,
+              ...(isEasyMain ? { storyMilestones: ['easy_library_mystery'] } : {}),
+            });
             soundEngine.playSecretPassage();
             pushDialogue([{ speaker: 'player', text: cTrans.smartphoneFound, emotion: 'determined' }]);
           } else {
@@ -4059,6 +4673,568 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             ]);
           }
           break;
+        case 'rc_coffin_altar': {
+          const carriedParts = RED_CURSE_BODY_PARTS.filter((partId) => hasItem(partId));
+          if (carriedParts.length > 0) {
+            carriedParts.forEach((p) => sim.rcPlacedParts.add(p));
+            setRcPlacedParts(Array.from(sim.rcPlacedParts));
+            setInventory((prev) => prev.filter((item) => !carriedParts.includes(item.id)));
+            soundEngine.playSecretPassage();
+            const total = sim.rcPlacedParts.size;
+            if (total >= 6) {
+              sim.unlockedFlags.add('rc_dlc2_ending_pending');
+              sim.stalkerChasing = false;
+              sim.stalkerMode = 'patrol';
+              sim.stalkerSuspicion = 0;
+              soundEngine.playBellToll();
+              pushDialogue([
+                { speaker: 'narrator', text: tr.story.rc_coffin_complete_1, emotion: 'determined' },
+                { speaker: 'narrator', text: tr.story.rc_coffin_complete_2, emotion: 'relieved' },
+              ]);
+            } else {
+              pushDialogue([
+                {
+                  speaker: 'player',
+                  text: tr.story.rc_coffin_need_parts
+                    .replace('{added}', String(carriedParts.length))
+                    .replace('{total}', String(total))
+                    .replace('{missing}', String(6 - total)),
+                  emotion: 'determined',
+                },
+              ]);
+            }
+          } else if (sim.rcPlacedParts.size > 0) {
+            pushDialogue([
+              {
+                speaker: 'narrator',
+                text: tr.story.rc_coffin_placed_some.replace('{total}', String(sim.rcPlacedParts.size)),
+                emotion: 'neutral',
+              },
+            ]);
+          } else {
+            pushDialogue([
+              {
+                speaker: 'narrator',
+                text: tr.story.rc_coffin_status.replace('{count}', '0'),
+                emotion: 'neutral',
+              },
+            ]);
+          }
+          break;
+        }
+        case 'rc_pickup_left_arm':
+        case 'rc_pickup_left_leg':
+        case 'rc_pickup_torso':
+        case 'rc_pickup_right_leg':
+        case 'rc_pickup_right_arm':
+        case 'rc_pickup_head': {
+          const partMeta = RC_PART_PICKUPS[id];
+          if (!partMeta) break;
+          if (sim.rcPlacedParts.has(partMeta.itemId)) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.rc_part_already_placed, emotion: 'neutral' }]);
+            break;
+          }
+          if (sim.collectedIds.has(id) || hasItem(partMeta.itemId)) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
+            break;
+          }
+          sim.collectedIds.add(id);
+          addItem(partMeta.itemId, 1);
+          soundEngine.playItemPickup();
+          sim.stalkerSuspicion = Math.max(sim.stalkerSuspicion, 78);
+          sim.stalkerLastKnownRoom = sim.roomId;
+          sim.stalkerLastKnownX = sim.playerX;
+          sim.stalkerLastKnownY = sim.playerY;
+          if (
+            sim.stalkerRoom !== sim.roomId &&
+            !sim.stalkerFollowRoom &&
+            !activeCheatsRef.current.has('freeze_stalker') &&
+            !activeCheatsRef.current.has('repel_stalker') &&
+            Math.random() < 0.45
+          ) {
+            showStatusNotice(tr.story.rc_red_girl_ambush, 2.8);
+            sim.stalkerFollowRoom = sim.roomId;
+            sim.stalkerFollowTimer = 3.2;
+            const rDef = ROOMS[sim.roomId];
+            sim.stalkerFollowSpawnX = rDef.spawnX * TILE_SIZE + TILE_SIZE / 2;
+            sim.stalkerFollowSpawnY = rDef.spawnY * TILE_SIZE + TILE_SIZE / 2;
+          }
+          pushDialogue([
+            {
+              speaker: 'player',
+              text: tr.story.rc_part_picked.replace('{part}', tr.items[partMeta.itemId].name),
+              emotion: 'determined',
+            },
+          ]);
+          break;
+        }
+        case 'rc_pool_key_spot':
+          grantPickup('rc_pool_key', id);
+          break;
+        case 'rc_rooftop_key_spot':
+          grantPickup('rc_rooftop_key', id);
+          break;
+        case 'rc_chapel_pill':
+        case 'rc_lab_pill':
+          grantPickup('calming_pill', id, true);
+          break;
+        case 'rc_gym_bandage':
+        case 'rc_sec1_bandage':
+          grantPickup('bandage', id, true);
+          break;
+        case 'rc_inf_medkit':
+        case 'rc_roof_medkit':
+        case 'rc_sec3_medkit':
+          grantPickup('medkit', id, true);
+          break;
+        case 'rc_sec1_amulet':
+          grantPickup('amber_amulet', id);
+          break;
+        case 'rc_sec2_boots':
+          grantPickup('quiet_boots', id);
+          break;
+        case 'rc_sec3_cloak':
+          grantPickup('shadow_cloak', id);
+          break;
+        case 'rc_sec2_note':
+          if (sim.collectedIds.has(id)) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
+          } else {
+            sim.collectedIds.add(id);
+            addItem('rc_old_note', 1);
+            soundEngine.playItemPickup();
+            pushDialogue([{ speaker: 'narrator', text: tr.story.rc_old_note_read, emotion: 'neutral' }]);
+          }
+          break;
+        case 'rc_corr_board':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.rc_corr_board_text, emotion: 'neutral' }]);
+          break;
+        case 'rc_lib_clue':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.rc_lib_clue_text, emotion: 'neutral' }]);
+          break;
+        case 'rc_trigger_secret_1':
+        case 'rc_trigger_secret_2':
+        case 'rc_trigger_secret_3': {
+          const secNum = id === 'rc_trigger_secret_1' ? 1 : id === 'rc_trigger_secret_2' ? 2 : 3;
+          const secFlag = `rc_secret_${secNum}`;
+          if (!sim.unlockedFlags.has(secFlag)) {
+            sim.unlockedFlags.add(secFlag);
+            sim.secretsFound.add(secFlag);
+            soundEngine.playSecretPassage();
+            sim.shakeTimer = 0.45;
+            sim.shakeIntensity = 5;
+            if (
+              ['rc_secret_1', 'rc_secret_2', 'rc_secret_3'].every((s) => sim.secretsFound.has(s)) &&
+              !sim.unlockedFlags.has('dlc_rc_3_secrets_recorded')
+            ) {
+              sim.unlockedFlags.add('dlc_rc_3_secrets_recorded');
+              onRecordProgressRef.current?.({ storyMilestones: ['dlc_rc_all_3_secrets'] });
+            }
+            const secMsg =
+              secNum === 1
+                ? tr.story.rc_secret_1_open
+                : secNum === 2
+                  ? tr.story.rc_secret_2_open
+                  : tr.story.rc_secret_3_open;
+            pushDialogue([{ speaker: 'narrator', text: secMsg, emotion: 'relieved' }]);
+          } else {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.secret_already_open, emotion: 'neutral' }]);
+          }
+          break;
+        }
+        case 'fg_puppet_screen':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'fg_puppet', text: tr.story.fg_puppet_tv_hint, emotion: 'menacing' }]);
+          break;
+        case 'fg_foyer_board':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.fg_foyer_board, emotion: 'neutral' }]);
+          break;
+        case 'fg_foyer_bandage':
+        case 'fg_lab_bandage':
+          grantPickup('bandage', id, true);
+          break;
+        case 'fg_trial1_pill':
+          grantPickup('calming_pill', id, true);
+          break;
+        case 'fg_sec1_medkit':
+        case 'fg_teacher_medkit':
+          grantPickup('medkit', id, true);
+          break;
+        case 'fg_sec1_wire_cutters':
+          grantPickup('fg_wire_cutters', id);
+          break;
+        case 'fg_sec2_master_valve':
+          grantPickup('fg_master_valve', id);
+          break;
+        case 'fg_sec3_antidote':
+          grantPickup('fg_antidote_kit', id);
+          break;
+        case 'fg_sec2_janitor_receipt':
+          if (sim.collectedIds.has(id)) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
+          } else {
+            sim.collectedIds.add(id);
+            addItem('fg_janitor_clue', 1);
+            soundEngine.playItemPickup();
+            pushDialogue([{ speaker: 'narrator', text: tr.story.fg_sec2_receipt_read, emotion: 'scared' }]);
+          }
+          break;
+        case 'fg_sec3_janitor_badge':
+          if (sim.collectedIds.has(id)) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
+          } else {
+            sim.collectedIds.add(id);
+            addItem('fg_janitor_clue', 1);
+            soundEngine.playItemPickup();
+            pushDialogue([{ speaker: 'narrator', text: tr.story.fg_sec3_badge_read, emotion: 'panicked' }]);
+          }
+          break;
+        case 'fg_disarm_wire_west':
+        case 'fg_disarm_wire_base':
+        case 'fg_disarm_wire_east':
+        case 'fg_disarm_wire_gym':
+          if (sim.unlockedFlags.has(id)) break;
+          if (hasItem('fg_wire_cutters')) {
+            sim.unlockedFlags.add(id);
+            soundEngine.playItemPickup();
+            pushDialogue([{ speaker: 'player', text: tr.story.fg_wire_disarmed, emotion: 'relieved' }]);
+          } else {
+            soundEngine.playUiClick();
+            pushDialogue([{ speaker: 'player', text: tr.story.fg_need_cutters_wire, emotion: 'scared' }]);
+          }
+          break;
+        case 'fg_trigger_secret_1':
+        case 'fg_trigger_secret_2':
+        case 'fg_trigger_secret_3': {
+          const secNum = id === 'fg_trigger_secret_1' ? 1 : id === 'fg_trigger_secret_2' ? 2 : 3;
+          const secFlag = `fg_secret_${secNum}`;
+          if (!sim.unlockedFlags.has(secFlag)) {
+            sim.unlockedFlags.add(secFlag);
+            sim.secretsFound.add(secFlag);
+            soundEngine.playSecretPassage();
+            sim.shakeTimer = 0.45;
+            sim.shakeIntensity = 5;
+            const secMsg =
+              secNum === 1
+                ? tr.story.fg_secret_1_open
+                : secNum === 2
+                  ? tr.story.fg_secret_2_open
+                  : tr.story.fg_secret_3_open;
+            pushDialogue([{ speaker: 'narrator', text: secMsg, emotion: 'relieved' }]);
+          } else {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.secret_already_open, emotion: 'neutral' }]);
+          }
+          break;
+        }
+        case 'fg_lab_valve_mount':
+          if (sim.unlockedFlags.has('fg_gas_valve_mounted')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
+          } else if (hasItem('fg_master_valve')) {
+            sim.unlockedFlags.add('fg_gas_valve_mounted');
+            soundEngine.playSecretPassage();
+            sim.shakeTimer = 0.35;
+            sim.shakeIntensity = 4;
+            pushDialogue([{ speaker: 'player', text: tr.story.fg_lab_valve_placed, emotion: 'relieved' }]);
+          } else {
+            soundEngine.playUiClick();
+            pushDialogue([{ speaker: 'player', text: tr.story.fg_lab_need_valve, emotion: 'scared' }]);
+          }
+          break;
+        case 'fg_trial_1_hostages':
+          if (sim.unlockedFlags.has('fg_trial_1_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.fg_trial_done, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setSawPuzzleTrial('acid_wires');
+          }
+          break;
+        case 'fg_trial_2_hostages':
+          if (sim.unlockedFlags.has('fg_trial_2_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.fg_trial_done, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setSawPuzzleTrial('pendulum_code');
+          }
+          break;
+        case 'fg_trial_3_hostages':
+          if (sim.unlockedFlags.has('fg_trial_3_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.fg_trial_done, emotion: 'neutral' }]);
+          } else if (!sim.unlockedFlags.has('fg_gas_valve_mounted')) {
+            soundEngine.playUiClick();
+            pushDialogue([{ speaker: 'player', text: tr.story.fg_trial3_need_valve, emotion: 'scared' }]);
+          } else {
+            soundEngine.playUiClick();
+            setSawPuzzleTrial('gas_valves');
+          }
+          break;
+        case 'fg_trial_4_hostages':
+          if (sim.unlockedFlags.has('fg_trial_4_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.fg_trial_done, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setSawPuzzleTrial('gym_gears');
+          }
+          break;
+        case 'fg_trial_5_teacher':
+          if (sim.unlockedFlags.has('fg_trial_5_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.fg_trial_done, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setSawPuzzleTrial('teacher_collar');
+          }
+          break;
+        case 'fg_exit_gate': {
+          const saved = getFgSavedCount(sim.unlockedFlags);
+          if (saved < 11) {
+            soundEngine.playUiClick();
+            pushDialogue([
+              {
+                speaker: 'player',
+                text: tr.story.fg_exit_locked_early.replace('{saved}', String(saved)),
+                emotion: 'scared',
+              },
+            ]);
+          } else {
+            soundEngine.playStartBell();
+            pushDialogue([
+              {
+                speaker: 'narrator',
+                text: tr.story.fg_exit_prompt,
+                emotion: 'determined',
+                choices: [
+                  { labelKey: 'fg_choose_escape', actionId: 'fg_choose_escape' },
+                  { labelKey: 'fg_choose_stay', actionId: 'fg_choose_stay' },
+                ],
+              },
+            ]);
+          }
+          break;
+        }
+        case 'fg_confront_killer':
+          if (
+            sim.unlockedFlags.has('fg_ending_arrested') ||
+            sim.unlockedFlags.has('fg_fighter_pending')
+          ) {
+            break;
+          }
+          sim.unlockedFlags.add('fg_killer_unmasked');
+          sim.unlockedFlags.add('fg_fighter_pending');
+          sim.stalkerChasing = false;
+          sim.stalkerMode = 'patrol';
+          soundEngine.playChaseSting();
+          soundEngine.playThunderFlash();
+          sim.shakeTimer = 0.7;
+          sim.shakeIntensity = 9;
+          pushDialogue([
+            { speaker: 'narrator', text: tr.story.fg_unmask_1, emotion: 'panicked' },
+            {
+              speaker: 'player',
+              text: tr.story.fg_unmask_2.replace('{name}', profileRef.current.name),
+              emotion: 'panicked',
+            },
+            { speaker: 'janitor', text: tr.story.fg_unmask_3, emotion: 'menacing' },
+            { speaker: 'narrator', text: tr.story.fg_unmask_4, emotion: 'determined' },
+          ]);
+          break;
+        case 'wl_foyer_board':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.wl_foyer_board, emotion: 'neutral' }]);
+          break;
+        case 'wl_sanctum_door_seal': {
+          const talCnt = getWlTalismansCount(inventoryRef.current);
+          if (talCnt >= 4) {
+            sim.unlockedFlags.add('wl_sanctum_unlocked');
+            soundEngine.playSecretPassage();
+            sim.shakeTimer = 0.45;
+            sim.shakeIntensity = 5;
+            pushDialogue([{ speaker: 'player', text: tr.story.wl_sanctum_unlocked, emotion: 'relieved' }]);
+          } else {
+            soundEngine.playUiClick();
+            pushDialogue([
+              {
+                speaker: 'player',
+                text: tr.story.wl_need_4_talismans.replace('{count}', String(talCnt)),
+                emotion: 'scared',
+              },
+            ]);
+          }
+          break;
+        }
+        case 'wl_foyer_bandage':
+        case 'wl_wing2_bandage':
+          grantPickup('bandage', id, true);
+          break;
+        case 'wl_wing1_pill':
+        case 'wl_sec2_pill':
+          grantPickup('calming_pill', id, true);
+          break;
+        case 'wl_inf_medkit':
+        case 'wl_sec1_medkit':
+        case 'wl_sec3_medkit':
+          grantPickup('medkit', id, true);
+          break;
+        case 'wl_sec1_palette_knife':
+          grantPickup('wl_palette_knife', id);
+          break;
+        case 'wl_sec2_boots':
+          grantPickup('quiet_boots', id);
+          break;
+        case 'wl_auditorium_boiler_key':
+          grantPickup('wl_boiler_key', id);
+          break;
+        case 'wl_sketchbook_clue':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'player', text: tr.story.wl_sketch_clue_text, emotion: 'determined' }]);
+          break;
+        case 'wl_pickup_page_1':
+        case 'wl_pickup_page_2':
+        case 'wl_pickup_page_3':
+        case 'wl_pickup_page_4': {
+          const pageItemId: ItemId =
+            id === 'wl_pickup_page_1'
+              ? 'wl_diary_page_1'
+              : id === 'wl_pickup_page_2'
+                ? 'wl_diary_page_2'
+                : id === 'wl_pickup_page_3'
+                  ? 'wl_diary_page_3'
+                  : 'wl_diary_page_4';
+          if (sim.collectedIds.has(id) || hasItem(pageItemId)) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
+          } else {
+            sim.collectedIds.add(id);
+            addItem(pageItemId, 1);
+            soundEngine.playItemPickup();
+            const newPages = Math.min(4, getWlDiaryPagesCount(inventoryRef.current) + 1);
+            pushDialogue([
+              {
+                speaker: 'wl_milita',
+                text: tr.story.wl_diary_page_found.replace('{count}', String(newPages)),
+                emotion: 'relieved',
+              },
+            ]);
+          }
+          break;
+        }
+        case 'wl_trigger_secret_1':
+        case 'wl_trigger_secret_2':
+        case 'wl_trigger_secret_3': {
+          const secNum = id === 'wl_trigger_secret_1' ? 1 : id === 'wl_trigger_secret_2' ? 2 : 3;
+          const secFlag = `wl_secret_${secNum}`;
+          if (!sim.unlockedFlags.has(secFlag)) {
+            sim.unlockedFlags.add(secFlag);
+            sim.secretsFound.add(secFlag);
+            soundEngine.playSecretPassage();
+            sim.shakeTimer = 0.45;
+            sim.shakeIntensity = 5;
+            onRecordProgressRef.current?.({ secrets: [secFlag] });
+            const secMsg =
+              secNum === 1
+                ? tr.story.wl_secret_1_open
+                : secNum === 2
+                  ? tr.story.wl_secret_2_open
+                  : tr.story.wl_secret_3_open;
+            pushDialogue([{ speaker: 'narrator', text: secMsg, emotion: 'relieved' }]);
+          } else {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.secret_already_open, emotion: 'neutral' }]);
+          }
+          break;
+        }
+        case 'wl_art_padlock_puzzle':
+          if (sim.unlockedFlags.has('wl_sketch_digits_done') || hasItem('wl_art_key')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.wl_trial_already_done, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setWhiteDayPuzzleTrial('sketch_digits');
+          }
+          break;
+        case 'wl_wood_altar':
+          if (sim.unlockedFlags.has('wl_seal_wood') || hasItem('wl_talisman_wood')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.wl_trial_already_done, emotion: 'neutral' }]);
+          } else {
+            sim.unlockedFlags.add('wl_seal_wood');
+            addItem('wl_talisman_wood', 1);
+            soundEngine.playSecretPassage();
+            soundEngine.playItemPickup();
+            sim.shakeTimer = 0.35;
+            sim.shakeIntensity = 4;
+            const hasAllOther =
+              hasItem('wl_talisman_earth') &&
+              hasItem('wl_talisman_water') &&
+              hasItem('wl_talisman_fire');
+            if (hasAllOther) {
+              sim.unlockedFlags.add('wl_sanctum_unlocked');
+            }
+            const lines: DialogueLine[] = [
+              { speaker: 'player', text: tr.story.wl_trial_wood_done, emotion: 'relieved' },
+            ];
+            if (hasAllOther) {
+              lines.push({ speaker: 'narrator', text: tr.story.wl_sanctum_unlocked, emotion: 'relieved' });
+            }
+            pushDialogue(lines);
+          }
+          break;
+        case 'wl_earth_puzzle':
+          if (sim.unlockedFlags.has('wl_seal_earth') || hasItem('wl_talisman_earth')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.wl_trial_already_done, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setWhiteDayPuzzleTrial('canvas_order');
+          }
+          break;
+        case 'wl_water_puzzle':
+          if (sim.unlockedFlags.has('wl_seal_water') || hasItem('wl_talisman_water')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.wl_trial_already_done, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setWhiteDayPuzzleTrial('music_chimes');
+          }
+          break;
+        case 'wl_fire_puzzle':
+          if (sim.unlockedFlags.has('wl_seal_fire') || hasItem('wl_talisman_fire')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.wl_trial_already_done, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setWhiteDayPuzzleTrial('boiler_valves');
+          }
+          break;
+        case 'wl_final_diary_ritual': {
+          if (sim.unlockedFlags.has('wl_dlc4_ending_pending')) {
+            break;
+          }
+          if (sim.unlockedFlags.has('wl_ritual_done')) {
+            soundEngine.playStartBell();
+            pushDialogue([
+              {
+                speaker: 'wl_milita',
+                text: tr.story.wl_ending_prompt,
+                emotion: 'determined',
+                choices: [
+                  { labelKey: 'wl_choose_dawn', actionId: 'wl_choose_dawn' },
+                  { labelKey: 'wl_choose_seal', actionId: 'wl_choose_seal' },
+                ],
+              },
+            ]);
+          } else {
+            const talCnt = getWlTalismansCount(inventoryRef.current);
+            if (talCnt < 4) {
+              soundEngine.playUiClick();
+              pushDialogue([
+                {
+                  speaker: 'wl_milita',
+                  text: tr.story.wl_shrine_status.replace('{count}', String(talCnt)),
+                  emotion: 'scared',
+                },
+              ]);
+            } else {
+              soundEngine.playUiClick();
+              setWhiteDayPuzzleTrial('diary_ritual');
+            }
+          }
+          break;
+        }
         default:
           pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
           break;
@@ -4335,6 +5511,30 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         if (breakerProp) interactWithProp(breakerProp);
         return;
       }
+      if (door.id === 'fg_foyer_to_lair' && !sim.unlockedFlags.has('fg_lair_unlocked')) {
+        soundEngine.playUiClick();
+        pushDialogue([{ speaker: 'player', text: tRef.current.story.fg_lair_locked_msg, emotion: 'scared' }]);
+        return;
+      }
+      if (door.id === 'wl_foyer_to_sanctum' && !sim.unlockedFlags.has('wl_sanctum_unlocked')) {
+        const talCnt = getWlTalismansCount(inventoryRef.current);
+        if (talCnt < 4) {
+          soundEngine.playUiClick();
+          pushDialogue([
+            {
+              speaker: 'player',
+              text: tRef.current.story.wl_need_4_talismans.replace('{count}', String(talCnt)),
+              emotion: 'scared',
+            },
+          ]);
+          return;
+        }
+        sim.unlockedFlags.add('wl_sanctum_unlocked');
+        soundEngine.playSecretPassage();
+        pushDialogue([{ speaker: 'player', text: tRef.current.story.wl_sanctum_unlocked, emotion: 'relieved' }]);
+        enterRoom(door);
+        return;
+      }
       if (door.lockedBy && !sim.unlockedFlags.has(door.id)) {
         if (hasItem(door.lockedBy)) {
           sim.unlockedFlags.add(door.id);
@@ -4416,7 +5616,27 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                                                         ? st.es4_locked_f3
                                                         : door.lockedBy === 'es4_knight_sword'
                                                           ? st.es4_locked_f4_sword
-                                                          : st.locked_generic;
+                                                          : door.lockedBy === 'rc_pool_key'
+                                                            ? st.rc_pool_locked
+                                                            : door.lockedBy === 'rc_rooftop_key'
+                                                              ? st.rc_rooftop_locked
+                                                              : door.lockedBy === 'fg_wire_cutters'
+                                                                ? st.fg_need_wire_cutters
+                                                                : door.lockedBy === 'fg_basement_key'
+                                                                  ? st.fg_need_basement_key
+                                                                  : door.lockedBy === 'fg_gym_key'
+                                                                    ? st.fg_need_gym_key
+                                                                    : door.lockedBy === 'fg_antidote_kit'
+                                                                      ? st.fg_need_antidote
+                                                                      : door.lockedBy === 'wl_art_key'
+                                                                        ? st.wl_need_art_key
+                                                                        : door.lockedBy === 'wl_courtyard_key'
+                                                                          ? st.wl_need_courtyard_key
+                                                                          : door.lockedBy === 'wl_auditorium_key'
+                                                                            ? st.wl_need_auditorium_key
+                                                                            : door.lockedBy === 'wl_boiler_key'
+                                                                              ? st.wl_need_boiler_key
+                                                                              : st.locked_generic;
           pushDialogue([
             {
               speaker:
@@ -4786,6 +6006,45 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         sim.stalkerLastKnownX = sim.playerX;
         sim.stalkerLastKnownY = sim.playerY;
         pushDialogue([{ speaker: 'narrator', text: st.es4_mirror_wrong, emotion: 'panicked' }]);
+      } else if (actionId === 'fg_choose_escape') {
+        sim.unlockedFlags.add('fg_ending_escaped');
+        sim.unlockedFlags.add('fg_dlc3_ending_pending');
+        sim.stalkerChasing = false;
+        sim.stalkerMode = 'patrol';
+        soundEngine.playBellToll();
+        pushDialogue([{ speaker: 'narrator', text: st.fg_escape_ending_msg, emotion: 'determined' }]);
+      } else if (actionId === 'fg_choose_stay') {
+        sim.unlockedFlags.add('fg_lair_unlocked');
+        soundEngine.playSecretPassage();
+        sim.shakeTimer = 0.6;
+        sim.shakeIntensity = 7;
+        pushDialogue([
+          {
+            speaker: 'player',
+            text: st.fg_stay_unlocked_lair.replace('{name}', profileRef.current.name),
+            emotion: 'determined',
+          },
+        ]);
+      } else if (actionId === 'wl_choose_dawn') {
+        sim.unlockedFlags.add('wl_ending_dawn');
+        sim.unlockedFlags.add('wl_dlc4_ending_pending');
+        sim.stalkerChasing = false;
+        sim.stalkerMode = 'patrol';
+        soundEngine.playCertificateFanfare();
+        pushDialogue([
+          { speaker: 'narrator', text: st.wl_ending_dawn_1, emotion: 'relieved' },
+          { speaker: 'wl_milita', text: st.wl_ending_dawn_2, emotion: 'relieved' },
+        ]);
+      } else if (actionId === 'wl_choose_seal') {
+        sim.unlockedFlags.add('wl_ending_seal');
+        sim.unlockedFlags.add('wl_dlc4_ending_pending');
+        sim.stalkerChasing = false;
+        sim.stalkerMode = 'patrol';
+        soundEngine.playBellToll();
+        pushDialogue([
+          { speaker: 'narrator', text: st.wl_ending_seal_1, emotion: 'determined' },
+          { speaker: 'player', text: st.wl_ending_seal_2, emotion: 'determined' },
+        ]);
       }
     },
     [addItem, dlcChapter, onDlcComplete, onEnding, pushDialogue]
@@ -4814,9 +6073,15 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           setEsCodeModalOpen(false);
         } else if (es4CodeModalOpen) {
           setEs4CodeModalOpen(false);
+        } else if (sawPuzzleTrial) {
+          setSawPuzzleTrial(null);
+        } else if (whiteDayPuzzleTrial) {
+          setWhiteDayPuzzleTrial(null);
         } else if (smartphoneOpen) {
           setSmartphoneOpen(false);
-        } else if (inventoryOpen) {
+        } else if (redDiaryOpen) {
+          setRedDiaryOpen(false);
+        } else if (inventoryOpen && !sawFighterOpen) {
           onSetInventoryOpen(false);
         }
         return;
@@ -4834,13 +6099,20 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           setEsCodeModalOpen(false);
         } else if (es4CodeModalOpen) {
           setEs4CodeModalOpen(false);
+        } else if (sawPuzzleTrial) {
+          setSawPuzzleTrial(null);
+        } else if (whiteDayPuzzleTrial) {
+          setWhiteDayPuzzleTrial(null);
         } else if (smartphoneOpen) {
           setSmartphoneOpen(false);
+        } else if (redDiaryOpen) {
+          setRedDiaryOpen(false);
         } else if (inventoryOpen) {
           onSetInventoryOpen(false);
         } else if (
           !dialogueOpenRef.current &&
           !es5RpgBattleOpen &&
+          !sawFighterOpen &&
           !simRef.current.unlockedFlags.has('es2_janitor_death_pending') &&
           !simRef.current.unlockedFlags.has('es_soul_devoured_pending') &&
           !simRef.current.unlockedFlags.has('es_ending_pending') &&
@@ -4848,7 +6120,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           !simRef.current.unlockedFlags.has('es4_death_ending_pending') &&
           !simRef.current.unlockedFlags.has('es5_teleport_home_pending') &&
           !simRef.current.unlockedFlags.has('es5_car_ending_pending') &&
-          !simRef.current.unlockedFlags.has('ls_dlc1_ending_pending')
+          !simRef.current.unlockedFlags.has('ls_dlc1_ending_pending') &&
+          !simRef.current.unlockedFlags.has('rc_dlc2_ending_pending') &&
+          !simRef.current.unlockedFlags.has('fg_dlc3_ending_pending') &&
+          !simRef.current.unlockedFlags.has('wl_dlc4_ending_pending')
         ) {
           onPause();
         }
@@ -4860,14 +6135,40 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         !dialogueOpenRef.current &&
         !pausedRef.current &&
         !smartphoneOpen &&
+        !redDiaryOpen &&
         !fountainCodeOpen &&
         !lsCodeModalOpen &&
         !esCodeModalOpen &&
         !es4CodeModalOpen &&
-        !es5RpgBattleOpen
+        !es5RpgBattleOpen &&
+        !sawPuzzleTrial &&
+        !whiteDayPuzzleTrial &&
+        !sawFighterOpen
       ) {
         soundEngine.playUiClick();
         onSetInventoryOpen((o) => !o);
+        return;
+      }
+
+      if (
+        k === 'b' &&
+        dlcChapter === 'dlc_red_curse' &&
+        !simRef.current.ended &&
+        !dialogueOpenRef.current &&
+        !pausedRef.current &&
+        !smartphoneOpen &&
+        !fountainCodeOpen &&
+        !lsCodeModalOpen &&
+        !esCodeModalOpen &&
+        !es4CodeModalOpen &&
+        !es5RpgBattleOpen &&
+        !sawPuzzleTrial &&
+        !whiteDayPuzzleTrial &&
+        !sawFighterOpen
+      ) {
+        soundEngine.playUiClick();
+        onSetInventoryOpen(false);
+        setRedDiaryOpen((o) => !o);
         return;
       }
 
@@ -4877,11 +6178,15 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         !simRef.current.ended &&
         !dialogueOpenRef.current &&
         !pausedRef.current &&
+        !redDiaryOpen &&
         !fountainCodeOpen &&
         !lsCodeModalOpen &&
         !esCodeModalOpen &&
         !es4CodeModalOpen &&
-        !es5RpgBattleOpen
+        !es5RpgBattleOpen &&
+        !sawPuzzleTrial &&
+        !whiteDayPuzzleTrial &&
+        !sawFighterOpen
       ) {
         soundEngine.playUiClick();
         onSetInventoryOpen(false);
@@ -4940,7 +6245,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [es4CodeModalOpen, es5RpgBattleOpen, esCodeModalOpen, fireInfinitePistol, fountainCodeOpen, handleAction, handleTrapTap, hasItem, inventoryOpen, lsCodeModalOpen, onPause, onSetInventoryOpen, smartphoneOpen]);
+  }, [dlcChapter, es4CodeModalOpen, es5RpgBattleOpen, esCodeModalOpen, fireInfinitePistol, fountainCodeOpen, handleAction, handleTrapTap, hasItem, inventoryOpen, lsCodeModalOpen, onPause, onSetInventoryOpen, redDiaryOpen, sawFighterOpen, sawPuzzleTrial, smartphoneOpen, whiteDayPuzzleTrial]);
 
   useEffect(() => {
     let rafId = 0;
@@ -5054,12 +6359,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 !sim.ended &&
                 !dialogueOpenRef.current &&
                 !pausedRef.current &&
-                !smartphoneOpen &&
-                !fountainCodeOpen &&
-                !lsCodeModalOpen &&
-                !esCodeModalOpen &&
-                !es4CodeModalOpen &&
-                !es5RpgBattleOpen
+                !smartphoneOpenRef.current &&
+                !redDiaryOpenRef.current &&
+                !otherSubModalOpenRef.current
               ) {
                 markGamepadActionConsumed(180);
                 if (sim.trappedBySnare) {
@@ -5083,11 +6385,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 !sim.ended &&
                 !dialogueOpenRef.current &&
                 !pausedRef.current &&
-                !fountainCodeOpen &&
-                !lsCodeModalOpen &&
-                !esCodeModalOpen &&
-                !es4CodeModalOpen &&
-                !es5RpgBattleOpen
+                !redDiaryOpenRef.current &&
+                !otherSubModalOpenRef.current
               ) {
                 markGamepadActionConsumed(180);
                 soundEngine.playUiClick();
@@ -5110,7 +6409,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 !sim.unlockedFlags.has('es4_death_ending_pending') &&
                 !sim.unlockedFlags.has('es5_teleport_home_pending') &&
                 !sim.unlockedFlags.has('es5_car_ending_pending') &&
-                !sim.unlockedFlags.has('ls_dlc1_ending_pending')
+                !sim.unlockedFlags.has('ls_dlc1_ending_pending') &&
+                !sim.unlockedFlags.has('rc_dlc2_ending_pending') &&
+                !sim.unlockedFlags.has('fg_dlc3_ending_pending')
               ) {
                 markGamepadActionConsumed(200);
                 soundEngine.playUiClick();
@@ -5428,9 +6729,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 }
                 showStatusNotice(tRef.current.story.ls_trap_damaged, 3.0);
                 if (sim.hp <= 0 && !cInfiniteHp) {
-                  sim.ended = true;
-                  soundEngine.stopAmbientDrone();
-                  onGameOver();
+                  handleFatalPlayerHit('trap');
                   return;
                 }
               } else {
@@ -5439,6 +6738,50 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   progress: sim.trapEscapeProgress,
                   timeLeft: Math.max(0, sim.trapTimeRemaining),
                 });
+              }
+            }
+          }
+
+          // DLC 3: Spinning saw blades & armed laser tripwires contact damage
+          if (
+            dlcChapter === 'dlc_final_game' &&
+            !sim.isHiding &&
+            !cNoclip &&
+            !cInfiniteHp &&
+            sim.invulnTimer <= 0
+          ) {
+            for (const prop of ROOMS[sim.roomId].props) {
+              if (prop.type !== 'fg_saw_blade' && prop.type !== 'fg_laser_wire') continue;
+              if (prop.type === 'fg_laser_wire' && prop.interactId && sim.unlockedFlags.has(prop.interactId)) {
+                continue;
+              }
+              const rx1 = prop.x * TILE_SIZE + 5;
+              const ry1 = prop.y * TILE_SIZE + 5;
+              const rx2 = (prop.x + prop.w) * TILE_SIZE - 5;
+              const ry2 = (prop.y + prop.h) * TILE_SIZE - 5;
+              if (sim.playerX + 10 > rx1 && sim.playerX - 10 < rx2 && sim.playerY + 10 > ry1 && sim.playerY - 10 < ry2) {
+                const trapDmg = prop.type === 'fg_saw_blade' ? 22 : 18;
+                const hasAmulet = hasItem('amber_amulet') || cGodAura;
+                soundEngine.playSawBuzz();
+                soundEngine.playHitDamage();
+                sim.invulnTimer = 1.45;
+                sim.shakeTimer = 0.45;
+                sim.shakeIntensity = 9;
+                if (sim.hp - trapDmg <= 0 && hasAmulet && !sim.amuletUsed) {
+                  sim.amuletUsed = true;
+                  sim.hp = 25;
+                } else {
+                  sim.hp -= trapDmg;
+                }
+                if (sim.hp <= 0) {
+                  handleFatalPlayerHit('trap');
+                  return;
+                }
+                showStatusNotice(
+                  prop.type === 'fg_saw_blade' ? tRef.current.story.fg_saw_hit : tRef.current.story.fg_laser_hit,
+                  2.8
+                );
+                break;
               }
             }
           }
@@ -5745,7 +7088,37 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                           if (r === 'es_lib_9') return sim.unlockedFlags.has('es_lib8_to_9');
                           return true;
                         })
-                    : dlcChapter === 'dlc_lake_street'
+                    : dlcChapter === 'dlc_final_game'
+                      ? FINAL_GAME_PATROL_ROOMS.filter((r) => {
+                          if (r === 'fg_east_corridor' || r === 'fg_gas_lab') {
+                            return sim.unlockedFlags.has('fg_foyer_to_east');
+                          }
+                          if (r === 'fg_basement_traps') return sim.unlockedFlags.has('fg_foyer_to_base');
+                          if (r === 'fg_gym_arena') return sim.unlockedFlags.has('fg_east_to_gym');
+                          if (r === 'fg_teacher_chamber') return sim.unlockedFlags.has('fg_east_to_teacher');
+                          return true;
+                        })
+                    : dlcChapter === 'dlc_white_labyrinth'
+                      ? WHITE_DAY_PATROL_ROOMS.filter((r) => {
+                          if (r === 'wl_art_classroom') return sim.unlockedFlags.has('wl_wing1_to_art');
+                          if (
+                            r === 'wl_main_wing_2' ||
+                            r === 'wl_infirmary' ||
+                            r === 'wl_fountain_pool'
+                          ) {
+                            return sim.unlockedFlags.has('wl_foyer_to_wing2');
+                          }
+                          if (r === 'wl_auditorium') return sim.unlockedFlags.has('wl_wing2_to_auditorium');
+                          if (r === 'wl_boiler_basement') return sim.unlockedFlags.has('wl_aud_to_boiler');
+                          return true;
+                        })
+                    : dlcChapter === 'dlc_red_curse'
+                      ? RED_CURSE_PATROL_ROOMS.filter((r) => {
+                          if (r === 'rc_pool') return sim.unlockedFlags.has('rc_corr_to_pool');
+                          if (r === 'rc_rooftop') return sim.unlockedFlags.has('rc_gym_to_roof');
+                          return true;
+                        })
+                      : dlcChapter === 'dlc_lake_street'
                       ? LAKE_STREET_PATROL_ROOMS.filter((r) => {
                           const fl = ROOMS[r].floor ?? 1;
                           if (r === 'ls_infirmary' && !sim.unlockedFlags.has('ls_corr_to_inf')) return false;
@@ -5798,7 +7171,23 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               (!sim.unlockedFlags.has('es4_watcher_awakened') ||
                 sim.unlockedFlags.has('es4_death_ending_pending'));
             const es5DuelDormant = extraChapter === 'extra_the_move';
-            const stalkerFrozenNow = cFreezeStalker || isStalkerStunned || es4WatcherDormant || es5DuelDormant;
+            const fgEndDormant =
+              dlcChapter === 'dlc_final_game' &&
+              (sim.unlockedFlags.has('fg_fighter_pending') ||
+                sim.unlockedFlags.has('fg_dlc3_ending_pending') ||
+                sim.unlockedFlags.has('fg_ending_arrested'));
+            const wlEndDormant =
+              dlcChapter === 'dlc_white_labyrinth' &&
+              (sim.unlockedFlags.has('wl_dlc4_ending_pending') ||
+                sim.unlockedFlags.has('wl_ending_dawn') ||
+                sim.unlockedFlags.has('wl_ending_seal'));
+            const stalkerFrozenNow =
+              cFreezeStalker ||
+              isStalkerStunned ||
+              es4WatcherDormant ||
+              es5DuelDormant ||
+              fgEndDormant ||
+              wlEndDormant;
 
             if (!stalkerFrozenNow) {
               if (sim.stalkerFollowRoom) {
@@ -6059,6 +7448,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   sim.stalkerChasing = true;
                   sim.stalkerChaseTime = 0;
                   soundEngine.playChaseSting();
+                  if (dlcChapter === 'dlc_white_labyrinth') {
+                    showStatusNotice(tRef.current.story.wl_janitor_stalker_cue, 3.0);
+                  }
                   if (isNightmare && sim.illusionCooldown <= 0 && sim.sanity < 80 && Math.random() < 0.35) {
                     triggerNightmareIllusion(false);
                   }
@@ -6348,9 +7740,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   sim.shakeIntensity = 9;
                   soundEngine.playHitDamage();
                   if (sim.hp <= 0 && !cInfiniteHp) {
-                    sim.ended = true;
-                    soundEngine.stopAmbientDrone();
-                    onGameOver();
+                    handleFatalPlayerHit('sanity');
                     return;
                   }
                 }
@@ -6392,9 +7782,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 }
 
                 if (sim.hp <= 0 && !cInfiniteHp) {
-                  sim.ended = true;
-                  soundEngine.stopAmbientDrone();
-                  onGameOver();
+                  handleFatalPlayerHit('stalker');
                   return;
                 }
 
@@ -6429,9 +7817,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 }
 
                 if (sim.hp <= 0) {
-                  sim.ended = true;
-                  soundEngine.stopAmbientDrone();
-                  onGameOver();
+                  handleFatalPlayerHit('stalker');
                   return;
                 }
               }
@@ -6464,6 +7850,18 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             extraChapter === 'extra_year_1984' &&
             (!sim.unlockedFlags.has('es4_watcher_awakened') ||
               sim.unlockedFlags.has('es4_death_ending_pending'))
+          ) &&
+          !(
+            dlcChapter === 'dlc_final_game' &&
+            (sim.unlockedFlags.has('fg_fighter_pending') ||
+              sim.unlockedFlags.has('fg_dlc3_ending_pending') ||
+              sim.unlockedFlags.has('fg_ending_arrested'))
+          ) &&
+          !(
+            dlcChapter === 'dlc_white_labyrinth' &&
+            (sim.unlockedFlags.has('wl_dlc4_ending_pending') ||
+              sim.unlockedFlags.has('wl_ending_dawn') ||
+              sim.unlockedFlags.has('wl_ending_seal'))
           );
         const stalkerDist = sameRoom
           ? Math.hypot(sim.playerX - sim.stalkerX, sim.playerY - sim.stalkerY)
@@ -6503,6 +7901,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             playerGender: profile.gender,
             isSebastian: extraChapter === 'extra_missing_1985',
             isMateus1984: extraChapter === 'extra_year_1984',
+            isSiko: dlcChapter === 'dlc_white_labyrinth',
             isHiding: sim.isHiding,
             hasTacticalFlashlight:
               hasItem('tactical_flashlight') ||
@@ -6543,6 +7942,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             lucyPresent: lucyPresentHere,
             lucyPos: lucyCoords,
             lucyGhostly: lucyCompHere,
+            militaPresent:
+              dlcChapter === 'dlc_white_labyrinth' &&
+              (sim.roomId === 'wl_main_foyer' || sim.roomId === 'wl_inner_sanctum'),
+            militaPos:
+              sim.roomId === 'wl_inner_sanctum'
+                ? { x: 11 * TILE_SIZE, y: 8 * TILE_SIZE }
+                : { x: 9 * TILE_SIZE, y: 6.5 * TILE_SIZE },
             blockerGhostPresent:
               sim.roomId === 'atrium' && sim.unlockedFlags.has('easy_f2_ghost_blocking'),
             blockerGhostPos: { x: 19.5 * TILE_SIZE, y: 2.15 * TILE_SIZE },
@@ -6557,11 +7963,16 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 sim.unlockedFlags.has('es2_janitor_revealed')) ||
               (extraChapter === 'extra_year_1984' &&
                 sim.roomId === 'es4_atrium' &&
-                sim.unlockedFlags.has('es4_death_ending_pending')),
+                sim.unlockedFlags.has('es4_death_ending_pending')) ||
+              (dlcChapter === 'dlc_final_game' &&
+                sim.roomId === 'fg_janitor_lair' &&
+                !sim.unlockedFlags.has('fg_ending_arrested')),
             janitorPos:
-              extraChapter === 'extra_year_1984'
-                ? { x: 11 * TILE_SIZE, y: 12.2 * TILE_SIZE }
-                : { x: 18 * TILE_SIZE, y: 3.3 * TILE_SIZE },
+              dlcChapter === 'dlc_final_game'
+                ? { x: 11.5 * TILE_SIZE, y: 5 * TILE_SIZE }
+                : extraChapter === 'extra_year_1984'
+                  ? { x: 11 * TILE_SIZE, y: 12.2 * TILE_SIZE }
+                  : { x: 18 * TILE_SIZE, y: 3.3 * TILE_SIZE },
             nightGuardPresent:
               extraChapter === 'extra_year_1984' &&
               sim.roomId === 'es4_basement' &&
@@ -6570,7 +7981,15 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             motherPresent:
               extraChapter === 'extra_the_move' && sim.roomId === 'es5_home_downstairs',
             motherPos: { x: 9.5 * TILE_SIZE, y: 9.2 * TILE_SIZE },
-            stalkerVariant: dlcChapter === 'dlc_lake_street' ? 'blonde_ghost' : 'faceless',
+            stalkerVariant:
+              dlcChapter === 'dlc_red_curse'
+                ? 'red_girl'
+                : dlcChapter === 'dlc_lake_street'
+                  ? 'blonde_ghost'
+                  : dlcChapter === 'dlc_white_labyrinth'
+                    ? 'wl_janitor'
+                    : 'faceless',
+            rcPlacedPartsCount: sim.rcPlacedParts.size,
             isNightmareDlc:
               dlcChapter === 'dlc_lake_street' && settings.difficulty === 'nightmare',
             stalkerStunnedTimer: sim.stalkerStunTimer,
@@ -6600,16 +8019,23 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             sim.stalkerChasing && sameRoom && sim.stalkerStunTimer <= 0,
             sim.illusionTimer > 0
           );
+          const fgSaved = dlcChapter === 'dlc_final_game' ? getFgSavedCount(sim.unlockedFlags) : 0;
           const seals =
-            dlcChapter === 'dlc_lake_street'
-              ? sim.unlockedFlags.has('ls_curse_broken')
-                ? 3
-                : (hasItem('ls_consecrated_salt') ? 1 : 0) +
-                  (hasItem('ls_silver_shard') ? 1 : 0) +
-                  (hasItem('ls_black_candle') ? 1 : 0)
-              : (hasItem('bronze_seal') ? 1 : 0) +
-                (hasItem('silver_seal') ? 1 : 0) +
-                (hasItem('gold_seal') ? 1 : 0);
+            dlcChapter === 'dlc_final_game'
+              ? fgSaved
+              : dlcChapter === 'dlc_white_labyrinth'
+                ? getWlTalismansCount(inventoryRef.current)
+                : dlcChapter === 'dlc_red_curse'
+                ? sim.rcPlacedParts.size
+                : dlcChapter === 'dlc_lake_street'
+                  ? sim.unlockedFlags.has('ls_curse_broken')
+                    ? 3
+                    : (hasItem('ls_consecrated_salt') ? 1 : 0) +
+                      (hasItem('ls_silver_shard') ? 1 : 0) +
+                      (hasItem('ls_black_candle') ? 1 : 0)
+                  : (hasItem('bronze_seal') ? 1 : 0) +
+                    (hasItem('silver_seal') ? 1 : 0) +
+                    (hasItem('gold_seal') ? 1 : 0);
 
           setHud({
             hp: Math.max(0, Math.round(sim.hp)),
@@ -6632,6 +8058,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             hasInfinitePistol: hasItem('ls_infinite_pistol'),
             pistolCooldown: sim.pistolCooldown,
             stalkerStunTimer: Math.ceil(sim.stalkerStunTimer),
+            rcDeathsCount: sim.rcDeathCount,
+            fgSavedCount: fgSaved,
           });
         }
       }
@@ -6664,20 +8092,16 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   }, [
     addItem,
     dlcChapter,
-    es4CodeModalOpen,
-    es5RpgBattleOpen,
-    esCodeModalOpen,
     extraChapter,
     findNearbyTarget,
     fireInfinitePistol,
-    fountainCodeOpen,
     handleAction,
+    handleFatalPlayerHit,
     handleTrapTap,
     hasItem,
     interactWithProp,
     isBlocked,
     isRoomSafe,
-    lsCodeModalOpen,
     onGameOver,
     onPause,
     onSetInventoryOpen,
@@ -6686,7 +8110,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     settings.controlMode,
     settings.difficulty,
     showStatusNotice,
-    smartphoneOpen,
     triggerNightmareIllusion,
   ]);
 
@@ -6753,6 +8176,57 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
           {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
+        </span>
+      </>
+    ) : dlcChapter === 'dlc_final_game' ? (
+      <>
+        <span className="font-mono-tabular">
+          {t.hudSavedHostages}: <strong className="text-red-300">{hud.fgSavedCount ?? 0}/11</strong>
+        </span>
+        <span className="text-zinc-600">·</span>
+        <span className="font-mono-tabular">
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/3</strong>
+        </span>
+      </>
+    ) : dlcChapter === 'dlc_white_labyrinth' ? (
+      <>
+        <span className="font-mono-tabular">
+          {t.hudSeals}: <strong className="text-sky-300">{hud.sealsCount}/4</strong>
+        </span>
+        <span className="text-zinc-600">·</span>
+        <span className="font-mono-tabular">
+          {t.hudDiaryPages}:{' '}
+          <strong className="text-zinc-100">
+            {
+              (
+                [
+                  'wl_diary_page_1',
+                  'wl_diary_page_2',
+                  'wl_diary_page_3',
+                  'wl_diary_page_4',
+                ] as ItemId[]
+              ).filter((id) => hasItem(id)).length
+            }
+            /4
+          </strong>
+        </span>
+        <span className="text-zinc-600">·</span>
+        <span className="font-mono-tabular">
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/3</strong>
+        </span>
+      </>
+    ) : dlcChapter === 'dlc_red_curse' ? (
+      <>
+        <span className="font-mono-tabular">
+          {t.hudBodyParts}: <strong className="text-red-300">{rcPlacedParts.length}/6</strong>
+        </span>
+        <span className="text-zinc-600">·</span>
+        <span className="font-mono-tabular">
+          {t.hudDeathLoop}: <strong className="text-amber-300">#{rcDeathCount + 1}</strong>
+        </span>
+        <span className="text-zinc-600">·</span>
+        <span className="font-mono-tabular">
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/3</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_lake_street' ? (
@@ -6907,7 +8381,19 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           t={t}
           onUseItem={consumeItem}
           onOpenSmartphone={() => setSmartphoneOpen(true)}
+          onOpenRedDiary={dlcChapter === 'dlc_red_curse' ? () => setRedDiaryOpen(true) : undefined}
           onClose={() => onSetInventoryOpen(false)}
+        />
+      )}
+
+      {redDiaryOpen && dlcChapter === 'dlc_red_curse' && (
+        <RedDiaryModal
+          t={t}
+          deathCount={rcDeathCount}
+          entries={rcDiaryEntries}
+          placedParts={rcPlacedParts}
+          carriedItemIds={inventory.filter((i) => i.quantity > 0).map((i) => i.id)}
+          onClose={() => setRedDiaryOpen(false)}
         />
       )}
 
@@ -7007,7 +8493,14 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           fireInfinitePistol();
           break;
         case 'story_smartphone':
-          if (!simRef.current.ended && !dialogueOpenRef.current && !es5RpgBattleOpen) {
+          if (
+            !simRef.current.ended &&
+            !dialogueOpenRef.current &&
+            !es5RpgBattleOpen &&
+            !sawPuzzleTrial &&
+            !whiteDayPuzzleTrial &&
+            !sawFighterOpen
+          ) {
             onSetInventoryOpen(false);
             setSmartphoneOpen((o) => !o);
           }
@@ -7295,7 +8788,16 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (simRef.current.ended || dialogueOpenRef.current || es5RpgBattleOpen) return;
+                    if (
+                      simRef.current.ended ||
+                      dialogueOpenRef.current ||
+                      es5RpgBattleOpen ||
+                      sawPuzzleTrial !== null ||
+                      sawFighterOpen ||
+                      whiteDayPuzzleTrial !== null
+                    ) {
+                      return;
+                    }
                     soundEngine.playUiClick();
                     onSetInventoryOpen(false);
                     setSmartphoneOpen((o) => !o);
@@ -7307,6 +8809,27 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   {hud.activeCheatCount > 0 && (
                     <span className="font-mono-tabular text-[11px] text-emerald-300">
                       ({hud.activeCheatCount})
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {dlcChapter === 'dlc_red_curse' && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (simRef.current.ended || dialogueOpenRef.current) return;
+                    soundEngine.playUiClick();
+                    onSetInventoryOpen(false);
+                    setRedDiaryOpen((o) => !o);
+                  }}
+                  className="min-h-[40px] h-10 px-2.5 sm:px-3 bg-red-950/90 hover:bg-red-900 border border-red-500/70 text-xs font-semibold text-red-100 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4 text-red-300" />
+                  <span className="hidden sm:inline">{t.redDiaryOpenButton}</span>
+                  {rcDeathCount > 0 && (
+                    <span className="font-mono-tabular text-[11px] text-amber-300">
+                      ({rcDeathCount})
                     </span>
                   )}
                 </button>
@@ -7327,7 +8850,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                       sim.unlockedFlags.has('es5_teleport_home_pending') ||
                       sim.unlockedFlags.has('es5_car_ending_pending') ||
                       es5RpgBattleOpen ||
-                      sim.unlockedFlags.has('ls_dlc1_ending_pending')
+                      sawPuzzleTrial !== null ||
+                      sawFighterOpen ||
+                      whiteDayPuzzleTrial !== null ||
+                      sim.unlockedFlags.has('ls_dlc1_ending_pending') ||
+                      sim.unlockedFlags.has('rc_dlc2_ending_pending') ||
+                      sim.unlockedFlags.has('fg_dlc3_ending_pending') ||
+                      sim.unlockedFlags.has('wl_dlc4_ending_pending')
                     ) {
                       return;
                     }
@@ -7440,11 +8969,15 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           dialogueQueue.length === 0 &&
           !inventoryOpen &&
           !smartphoneOpen &&
+          !redDiaryOpen &&
           !fountainCodeOpen &&
           !lsCodeModalOpen &&
           !esCodeModalOpen &&
           !es4CodeModalOpen &&
           !es5RpgBattleOpen &&
+          !sawPuzzleTrial &&
+          !sawFighterOpen &&
+          !whiteDayPuzzleTrial &&
           !isPaused && (
             <TouchControls
               t={t}
@@ -7470,17 +9003,20 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             line={dialogueQueue[0]}
             playerName={profile.name}
             protagonistNameOverride={
-              extraChapter === 'extra_missing_1985'
-                ? t.sebastianName
-                : extraChapter === 'extra_year_1984'
-                  ? t.firstVictimName
-                  : undefined
+              dlcChapter === 'dlc_white_labyrinth'
+                ? t.sikoName
+                : extraChapter === 'extra_missing_1985'
+                  ? t.sebastianName
+                  : extraChapter === 'extra_year_1984'
+                    ? t.firstVictimName
+                    : undefined
             }
             playerGender={profile.gender}
             playerHp={hud.hp}
             playerSanity={hud.sanity}
             isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
             controlMode={settings.controlMode}
+            voiceEnabled={settings.voiceEnabled !== false}
             t={t}
             onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
             onChoice={handleChoice}
@@ -7538,6 +9074,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         {/* Mirror Time-Warp Flash */}
         {mirrorFlash && (
           <div className="absolute inset-0 z-50 pointer-events-none bg-sky-100/70 transition-opacity duration-500" />
+        )}
+
+        {/* Red Curse 00:00 Rewind Flash */}
+        {redLoopFlash && (
+          <div className="absolute inset-0 z-50 pointer-events-none bg-red-900/75 transition-opacity duration-500" />
         )}
       </div>
 
@@ -7614,10 +9155,33 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   <Backpack className="w-3.5 h-3.5 text-amber-300" />
                   <span className="hidden sm:inline">{t.inventoryTitle}</span>
                 </button>
+                {dlcChapter === 'dlc_red_curse' && (
+                  <button
+                    onClick={() => {
+                      if (simRef.current.ended || dialogueOpenRef.current) return;
+                      soundEngine.playUiClick();
+                      onSetInventoryOpen(false);
+                      setRedDiaryOpen((o) => !o);
+                    }}
+                    className="min-h-[34px] px-2 py-1 bg-red-950/85 hover:bg-red-900 border border-red-500/60 text-[11px] text-red-100 flex items-center gap-1 cursor-pointer"
+                    aria-label={t.redDiaryOpenButton}
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-red-300" />
+                  </button>
+                )}
                 {hud.hasSmartphone && (
                   <button
                     onClick={() => {
-                      if (simRef.current.ended || dialogueOpenRef.current || es5RpgBattleOpen) return;
+                      if (
+                        simRef.current.ended ||
+                        dialogueOpenRef.current ||
+                        es5RpgBattleOpen ||
+                        sawPuzzleTrial !== null ||
+                        sawFighterOpen ||
+                        whiteDayPuzzleTrial !== null
+                      ) {
+                        return;
+                      }
                       soundEngine.playUiClick();
                       onSetInventoryOpen(false);
                       setSmartphoneOpen((o) => !o);
@@ -7684,17 +9248,20 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   line={dialogueQueue[0]}
                   playerName={profile.name}
                   protagonistNameOverride={
-                    extraChapter === 'extra_missing_1985'
-                      ? t.sebastianName
-                      : extraChapter === 'extra_year_1984'
-                        ? t.firstVictimName
-                        : undefined
+                    dlcChapter === 'dlc_white_labyrinth'
+                      ? t.sikoName
+                      : extraChapter === 'extra_missing_1985'
+                        ? t.sebastianName
+                        : extraChapter === 'extra_year_1984'
+                          ? t.firstVictimName
+                          : undefined
                   }
                   playerGender={profile.gender}
                   playerHp={hud.hp}
                   playerSanity={hud.sanity}
                   isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
                   controlMode={settings.controlMode}
+                  voiceEnabled={settings.voiceEnabled !== false}
                   t={t}
                   onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
                   onChoice={handleChoice}
@@ -7822,6 +9389,202 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             sim.ended = true;
             soundEngine.stopAmbientDrone();
             onGameOver();
+          }}
+        />
+      )}
+
+      {/* DLC 3 (Jogo Final / Saw) — Timed Trap Puzzle Trial */}
+      {sawPuzzleTrial !== null && (
+        <SawPuzzleModal
+          trialId={sawPuzzleTrial}
+          language={settings.language}
+          difficulty={settings.difficulty}
+          onSuccess={() => {
+            const sim = simRef.current;
+            const trial = sawPuzzleTrial;
+            setSawPuzzleTrial(null);
+            soundEngine.playSecretPassage();
+            soundEngine.playItemPickup();
+            sim.shakeTimer = 0.45;
+            sim.shakeIntensity = 5;
+
+            let trialMsg = t.story.fg_trial_1_done;
+            if (trial === 'acid_wires') {
+              sim.unlockedFlags.add('fg_trial_1_done');
+              sim.unlockedFlags.add('fg_trial_1_hostages_done');
+              addItem('fg_basement_key', 1);
+              trialMsg = t.story.fg_trial_1_done;
+            } else if (trial === 'pendulum_code') {
+              sim.unlockedFlags.add('fg_trial_2_done');
+              sim.unlockedFlags.add('fg_trial_2_hostages_done');
+              trialMsg = t.story.fg_trial_2_done;
+            } else if (trial === 'gas_valves') {
+              sim.unlockedFlags.add('fg_trial_3_done');
+              sim.unlockedFlags.add('fg_trial_3_hostages_done');
+              addItem('fg_gym_key', 1);
+              trialMsg = t.story.fg_trial_3_done;
+            } else if (trial === 'gym_gears') {
+              sim.unlockedFlags.add('fg_trial_4_done');
+              sim.unlockedFlags.add('fg_trial_4_hostages_done');
+              addItem('medkit', 1, true);
+              trialMsg = t.story.fg_trial_4_done;
+            } else if (trial === 'teacher_collar') {
+              sim.unlockedFlags.add('fg_trial_5_done');
+              sim.unlockedFlags.add('fg_trial_5_teacher_done');
+              trialMsg = t.story.fg_trial_5_done.replace('{name}', profile.name);
+            }
+
+            const lines: DialogueLine[] = [
+              { speaker: 'player', text: trialMsg, emotion: 'relieved' },
+            ];
+            if (getFgSavedCount(sim.unlockedFlags) >= 11) {
+              lines.push({
+                speaker: 'player',
+                text: t.story.fg_all_11_saved_prompt.replace('{name}', profile.name),
+                emotion: 'determined',
+              });
+            }
+            pushDialogue(lines);
+          }}
+          onTimeOut={() => {
+            const sim = simRef.current;
+            setSawPuzzleTrial(null);
+            soundEngine.playSawBuzz();
+            soundEngine.playHitDamage();
+            sim.shakeTimer = 0.75;
+            sim.shakeIntensity = 12;
+            const cheats = activeCheatsRef.current;
+            const cInfiniteHp = cheats.has('infinite_hp') || cheats.has('god_aura');
+            const hasAmulet = hasItem('amber_amulet') || cheats.has('god_aura');
+            if (cInfiniteHp) {
+              pushDialogue([{ speaker: 'narrator', text: t.story.fg_trial_timeout, emotion: 'panicked' }]);
+              return;
+            }
+            if (hasAmulet && !sim.amuletUsed) {
+              sim.amuletUsed = true;
+              sim.hp = 25;
+              pushDialogue([{ speaker: 'narrator', text: t.story.fg_trial_timeout, emotion: 'panicked' }]);
+              return;
+            }
+            sim.hp = 0;
+            handleFatalPlayerHit('trap');
+          }}
+          onAbort={() => {
+            soundEngine.playUiClick();
+            setSawPuzzleTrial(null);
+          }}
+        />
+      )}
+
+      {/* DLC 3 (Jogo Final / Saw) — 2D Street-Fighter Style Final Showdown vs. The Janitor */}
+      {sawFighterOpen && (
+        <SawFighterModal
+          language={settings.language}
+          playerName={profile.name}
+          gender={profile.gender}
+          difficulty={settings.difficulty}
+          onVictory={() => {
+            const sim = simRef.current;
+            setSawFighterOpen(false);
+            sim.unlockedFlags.add('fg_ending_arrested');
+            sim.unlockedFlags.add('fg_dlc3_ending_pending');
+            sim.stalkerChasing = false;
+            sim.stalkerMode = 'patrol';
+            soundEngine.playCertificateFanfare();
+            pushDialogue([
+              { speaker: 'narrator', text: t.story.fg_arrested_1, emotion: 'relieved' },
+              { speaker: 'narrator', text: t.story.fg_arrested_2, emotion: 'relieved' },
+            ]);
+          }}
+          onDefeat={() => {
+            soundEngine.playChaseSting();
+          }}
+        />
+      )}
+
+      {/* DLC 4 (White Day: Labirinto da Noite Branca) — Elemental & Diary Trials */}
+      {whiteDayPuzzleTrial !== null && (
+        <WhiteDayPuzzleModal
+          trialId={whiteDayPuzzleTrial}
+          lang={settings.language}
+          onSuccess={(trial) => {
+            const sim = simRef.current;
+            setWhiteDayPuzzleTrial(null);
+            soundEngine.playSecretPassage();
+            soundEngine.playItemPickup();
+            sim.shakeTimer = 0.4;
+            sim.shakeIntensity = 5;
+
+            if (trial === 'sketch_digits') {
+              sim.unlockedFlags.add('wl_sketch_digits_done');
+              addItem('wl_art_key', 1);
+              pushDialogue([
+                {
+                  speaker: 'player',
+                  text: t.story.found_item.replace('{item}', t.items.wl_art_key.name),
+                  emotion: 'relieved',
+                },
+              ]);
+            } else if (trial === 'canvas_order') {
+              sim.unlockedFlags.add('wl_seal_earth');
+              addItem('wl_talisman_earth', 1);
+              addItem('wl_courtyard_key', 1);
+              const hasAll =
+                hasItem('wl_talisman_wood') &&
+                hasItem('wl_talisman_water') &&
+                hasItem('wl_talisman_fire');
+              if (hasAll) sim.unlockedFlags.add('wl_sanctum_unlocked');
+              const lines: DialogueLine[] = [
+                { speaker: 'player', text: t.story.wl_trial_earth_done, emotion: 'relieved' },
+              ];
+              if (hasAll) lines.push({ speaker: 'narrator', text: t.story.wl_sanctum_unlocked, emotion: 'relieved' });
+              pushDialogue(lines);
+            } else if (trial === 'music_chimes') {
+              sim.unlockedFlags.add('wl_seal_water');
+              addItem('wl_talisman_water', 1);
+              addItem('wl_auditorium_key', 1);
+              const hasAll =
+                hasItem('wl_talisman_wood') &&
+                hasItem('wl_talisman_earth') &&
+                hasItem('wl_talisman_fire');
+              if (hasAll) sim.unlockedFlags.add('wl_sanctum_unlocked');
+              const lines: DialogueLine[] = [
+                { speaker: 'player', text: t.story.wl_trial_water_done, emotion: 'relieved' },
+              ];
+              if (hasAll) lines.push({ speaker: 'narrator', text: t.story.wl_sanctum_unlocked, emotion: 'relieved' });
+              pushDialogue(lines);
+            } else if (trial === 'boiler_valves') {
+              sim.unlockedFlags.add('wl_seal_fire');
+              addItem('wl_talisman_fire', 1);
+              const hasAll =
+                hasItem('wl_talisman_wood') &&
+                hasItem('wl_talisman_earth') &&
+                hasItem('wl_talisman_water');
+              if (hasAll) sim.unlockedFlags.add('wl_sanctum_unlocked');
+              const lines: DialogueLine[] = [
+                { speaker: 'player', text: t.story.wl_trial_fire_done, emotion: 'relieved' },
+              ];
+              if (hasAll) lines.push({ speaker: 'narrator', text: t.story.wl_sanctum_unlocked, emotion: 'relieved' });
+              pushDialogue(lines);
+            } else if (trial === 'diary_ritual') {
+              sim.unlockedFlags.add('wl_ritual_done');
+              pushDialogue([
+                { speaker: 'narrator', text: t.story.wl_trial_ritual_done, emotion: 'relieved' },
+                {
+                  speaker: 'wl_milita',
+                  text: t.story.wl_ending_prompt,
+                  emotion: 'determined',
+                  choices: [
+                    { labelKey: 'wl_choose_dawn', actionId: 'wl_choose_dawn' },
+                    { labelKey: 'wl_choose_seal', actionId: 'wl_choose_seal' },
+                  ],
+                },
+              ]);
+            }
+          }}
+          onClose={() => {
+            soundEngine.playUiClick();
+            setWhiteDayPuzzleTrial(null);
           }}
         />
       )}

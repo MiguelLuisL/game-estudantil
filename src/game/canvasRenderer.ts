@@ -48,7 +48,8 @@ export interface RenderState {
   illusionActive?: boolean;
   illusionStalkerX?: number;
   illusionStalkerY?: number;
-  stalkerVariant?: 'faceless' | 'blonde_ghost';
+  stalkerVariant?: 'faceless' | 'blonde_ghost' | 'red_girl' | 'wl_janitor';
+  rcPlacedPartsCount?: number;
   isNightmareDlc?: boolean;
   stalkerStunnedTimer?: number;
   nightmareTraps?: Array<{ x: number; y: number; active: boolean }>;
@@ -56,6 +57,9 @@ export interface RenderState {
   pistolBeam?: { x1: number; y1: number; x2: number; y2: number; alpha: number } | null;
   isSebastian?: boolean;
   isMateus1984?: boolean;
+  isSiko?: boolean;
+  militaPresent?: boolean;
+  militaPos?: { x: number; y: number };
   janitorPresent?: boolean;
   janitorPos?: { x: number; y: number };
   nightGuardPresent?: boolean;
@@ -157,7 +161,9 @@ export function renderGameCanvas(
       (door.id === 'es_lib7_to_8' && !state.unlockedFlags.has('es_lib7_open')) ||
       (door.id === 'es2_boiler_to_archive' && !state.unlockedFlags.has('es2_boiler_solved')) ||
       (door.id === 'es2_boiler_to_janitor' && !state.unlockedFlags.has('es2_boiler_solved')) ||
-      (door.id === 'es4_f4_to_atrium' && !state.unlockedFlags.has('es4_escape_opened'));
+      (door.id === 'es4_f4_to_atrium' && !state.unlockedFlags.has('es4_escape_opened')) ||
+      (door.id === 'fg_foyer_to_lair' && !state.unlockedFlags.has('fg_lair_unlocked')) ||
+      (door.id === 'wl_foyer_to_sanctum' && !state.unlockedFlags.has('wl_sanctum_unlocked'));
 
     if (isMorningHome) {
       ctx.fillStyle = '#9c6b43';
@@ -317,6 +323,7 @@ export function renderGameCanvas(
   let janitorDrawn = !state.janitorPresent;
   let nightGuardDrawn = !state.nightGuardPresent;
   let motherDrawn = !state.motherPresent;
+  let militaDrawn = !state.militaPresent;
 
   for (const prop of solidProps) {
     const propBottom = (prop.y + prop.h) * TILE_SIZE;
@@ -372,9 +379,18 @@ export function renderGameCanvas(
       motherDrawn = true;
     }
 
+    if (!militaDrawn && state.militaPos && state.militaPos.y <= propBottom) {
+      if (state.militaPresent) {
+        drawMilitaSprite(ctx, state.militaPos.x, state.militaPos.y, timeSec);
+      }
+      militaDrawn = true;
+    }
+
     if (!playerDrawn && state.playerY <= propBottom) {
       if (!state.isHiding) {
-        if (state.isSebastian) {
+        if (state.isSiko) {
+          drawSikoSprite(ctx, state.playerX, state.playerY, state.playerAngle, state.playerMoving, timeSec, state.cheatInvisible);
+        } else if (state.isSebastian) {
           drawSebastianSprite(ctx, state.playerX, state.playerY, state.playerAngle, state.playerMoving, timeSec, state.cheatInvisible);
         } else if (state.isMateus1984) {
           drawMateusSprite(ctx, state.playerX, state.playerY, state.playerAngle, state.playerMoving, timeSec, state.cheatInvisible);
@@ -387,7 +403,18 @@ export function renderGameCanvas(
 
     if (!stalkerDrawn && state.stalkerY <= propBottom) {
       if (state.stalkerActive) {
-        if (state.stalkerVariant === 'blonde_ghost') {
+        if (state.stalkerVariant === 'red_girl') {
+          drawRedGirlSprite(
+            ctx,
+            state.stalkerX,
+            state.stalkerY,
+            state.stalkerChasing,
+            timeSec,
+            isNightmare,
+            false,
+            state.stalkerStunnedTimer ?? 0
+          );
+        } else if (state.stalkerVariant === 'blonde_ghost') {
           drawBlondeGhostSprite(
             ctx,
             state.stalkerX,
@@ -397,6 +424,16 @@ export function renderGameCanvas(
             isNightmare,
             false,
             state.stalkerStunnedTimer ?? 0
+          );
+        } else if (state.stalkerVariant === 'wl_janitor') {
+          drawPossessedJanitorSprite(
+            ctx,
+            state.stalkerX,
+            state.stalkerY,
+            state.stalkerChasing,
+            timeSec,
+            isNightmare,
+            false
           );
         } else {
           drawStalkerSprite(ctx, state.stalkerX, state.stalkerY, state.stalkerChasing, timeSec, isNightmare, false);
@@ -433,8 +470,13 @@ export function renderGameCanvas(
   if (!motherDrawn && state.motherPresent && state.motherPos) {
     drawMotherSprite(ctx, state.motherPos.x, state.motherPos.y, timeSec);
   }
+  if (!militaDrawn && state.militaPresent && state.militaPos) {
+    drawMilitaSprite(ctx, state.militaPos.x, state.militaPos.y, timeSec);
+  }
   if (!playerDrawn && !state.isHiding) {
-    if (state.isSebastian) {
+    if (state.isSiko) {
+      drawSikoSprite(ctx, state.playerX, state.playerY, state.playerAngle, state.playerMoving, timeSec, state.cheatInvisible);
+    } else if (state.isSebastian) {
       drawSebastianSprite(ctx, state.playerX, state.playerY, state.playerAngle, state.playerMoving, timeSec, state.cheatInvisible);
     } else if (state.isMateus1984) {
       drawMateusSprite(ctx, state.playerX, state.playerY, state.playerAngle, state.playerMoving, timeSec, state.cheatInvisible);
@@ -443,7 +485,18 @@ export function renderGameCanvas(
     }
   }
   if (!stalkerDrawn && state.stalkerActive) {
-    if (state.stalkerVariant === 'blonde_ghost') {
+    if (state.stalkerVariant === 'red_girl') {
+      drawRedGirlSprite(
+        ctx,
+        state.stalkerX,
+        state.stalkerY,
+        state.stalkerChasing,
+        timeSec,
+        isNightmare,
+        false,
+        state.stalkerStunnedTimer ?? 0
+      );
+    } else if (state.stalkerVariant === 'blonde_ghost') {
       drawBlondeGhostSprite(
         ctx,
         state.stalkerX,
@@ -454,14 +507,28 @@ export function renderGameCanvas(
         false,
         state.stalkerStunnedTimer ?? 0
       );
+    } else if (state.stalkerVariant === 'wl_janitor') {
+      drawPossessedJanitorSprite(
+        ctx,
+        state.stalkerX,
+        state.stalkerY,
+        state.stalkerChasing,
+        timeSec,
+        isNightmare,
+        false
+      );
     } else {
       drawStalkerSprite(ctx, state.stalkerX, state.stalkerY, state.stalkerChasing, timeSec, isNightmare, false);
     }
   }
 
   if (state.illusionActive && state.illusionStalkerX !== undefined && state.illusionStalkerY !== undefined) {
-    if (state.stalkerVariant === 'blonde_ghost') {
+    if (state.stalkerVariant === 'red_girl') {
+      drawRedGirlSprite(ctx, state.illusionStalkerX, state.illusionStalkerY, true, timeSec, true, true, 0);
+    } else if (state.stalkerVariant === 'blonde_ghost') {
       drawBlondeGhostSprite(ctx, state.illusionStalkerX, state.illusionStalkerY, true, timeSec, true, true, 0);
+    } else if (state.stalkerVariant === 'wl_janitor') {
+      drawPossessedJanitorSprite(ctx, state.illusionStalkerX, state.illusionStalkerY, true, timeSec, true, true);
     } else {
       drawStalkerSprite(ctx, state.illusionStalkerX, state.illusionStalkerY, true, timeSec, true, true);
     }
@@ -983,6 +1050,23 @@ export function renderGameCanvas(
         ctx.lineTo(rx - 4, ry + 16);
         ctx.stroke();
       }
+    }
+  }
+
+  // 11. Re/Member Crimson Blood-Moon Midnight Atmosphere Pass (rc_* rooms)
+  if (room.id.startsWith('rc_')) {
+    const crimsonPulse = 0.08 + 0.04 * Math.sin(timeSec * 1.9);
+    ctx.fillStyle = `rgba(127, 29, 29, ${crimsonPulse})`;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Floating crimson ash motes
+    for (let m = 0; m < 18; m++) {
+      const mx = ((Math.sin(m * 47.3 + timeSec * 0.22) * 0.5 + 0.5) * viewW);
+      const my = ((Math.cos(m * 31.7) * 0.5 + 0.5) * viewH - timeSec * (14 + (m % 5) * 4) + viewH * 4) % viewH;
+      ctx.fillStyle = m % 3 === 0 ? 'rgba(248, 113, 113, 0.34)' : 'rgba(220, 38, 38, 0.24)';
+      ctx.beginPath();
+      ctx.arc(mx, my, 1.4 + (m % 2) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 }
@@ -2818,6 +2902,255 @@ function drawProp(ctx: CanvasRenderingContext2D, prop: WorldProp, state: RenderS
       ctx.strokeRect(x + w * 0.42, y + h * 0.36, 22, 14);
       break;
     }
+    case 'rc_coffin': {
+      // Blood-stained wooden ritual coffin in the Chapel (6 crimson part seals on lid!)
+      const placed = Math.min(6, Math.max(0, state.rcPlacedPartsCount ?? 0));
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.fillRect(x + 6, y + 10, w - 10, h - 8);
+      // Tapered coffin body
+      ctx.fillStyle = '#291518';
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.22, y + 6);
+      ctx.lineTo(x + w * 0.78, y + 6);
+      ctx.lineTo(x + w * 0.88, y + h * 0.32);
+      ctx.lineTo(x + w * 0.72, y + h - 6);
+      ctx.lineTo(x + w * 0.28, y + h - 6);
+      ctx.lineTo(x + w * 0.12, y + h * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = placed >= 6 ? '#facc15' : '#991b1b';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Inner crimson satin & 6 glowing body-part nodes
+      ctx.fillStyle = '#450a0a';
+      ctx.fillRect(x + w * 0.32, y + 16, w * 0.36, h - 32);
+      for (let pIdx = 0; pIdx < 6; pIdx++) {
+        const col = pIdx % 2;
+        const row = Math.floor(pIdx / 2);
+        const nx = x + w * (col === 0 ? 0.41 : 0.59);
+        const ny = y + 24 + row * ((h - 46) / 2);
+        const lit = pIdx < placed;
+        ctx.fillStyle = lit ? '#ef4444' : '#1f1215';
+        ctx.beginPath();
+        ctx.arc(nx, ny, lit ? 5 : 4, 0, Math.PI * 2);
+        ctx.fill();
+        if (lit) {
+          ctx.fillStyle = '#fecaca';
+          ctx.beginPath();
+          ctx.arc(nx, ny, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+    case 'rc_body_part_spot': {
+      const collected = prop.interactId ? state.collectedInteractIds.has(prop.interactId) : false;
+      ctx.fillStyle = '#1b1116';
+      ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+      ctx.strokeStyle = collected ? '#3f3f46' : '#dc2626';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
+      if (!collected) {
+        const pulse = 0.28 + 0.22 * Math.sin(state.timeSec * 5.2);
+        ctx.fillStyle = `rgba(220, 38, 38, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + h / 2, 17, 0, Math.PI * 2);
+        ctx.fill();
+        // Crimson bone/cloth bundle resting inside box
+        ctx.fillStyle = '#fecdd3';
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h / 2, 9, 6, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.arc(x + w / 2 + 2, y + h / 2 - 1, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'rc_pool_water': {
+      // Blood-moon lit dark indoor swimming pool
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#1e1b2e';
+      ctx.fillRect(x + 8, y + 8, w - 16, h - 16);
+      const shimmer = 0.14 + 0.06 * Math.sin(state.timeSec * 2.4);
+      ctx.fillStyle = `rgba(185, 28, 28, ${shimmer})`;
+      ctx.fillRect(x + 10, y + 10, w - 20, h - 20);
+      // Subtle water ripple lines
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.22)';
+      ctx.lineWidth = 1.4;
+      for (let r = 0; r < 4; r++) {
+        const ry = y + 26 + r * ((h - 48) / 3) + Math.sin(state.timeSec * 2 + r) * 3;
+        ctx.beginPath();
+        ctx.moveTo(x + 22, ry);
+        ctx.lineTo(x + w - 22, ry);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'fg_puppet_tv': {
+      // Dark CRT pedestal displaying Billy-style Saw Puppet
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(x + 6, y + 6, w - 12, h - 12);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(x + 12, y + 11, w - 24, h - 22);
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      ctx.fillStyle = '#f4f4f5';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(cx - 6, cy + 2, 2.8, 0, Math.PI * 2);
+      ctx.arc(cx + 6, cy + 2, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(cx - 5, cy - 5, 3, 3);
+      ctx.fillRect(cx + 2, cy - 5, 3, 3);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(cx - 5, cy + 12, 10, 4);
+      break;
+    }
+    case 'fg_saw_blade': {
+      // Animated spinning steel saw blade along blood-stained rail track
+      const cx = x + w / 2;
+      const cy = y + h / 2 + Math.sin(state.timeSec * 3.1 + prop.x) * (h * 0.25);
+      ctx.strokeStyle = '#3f3f46';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, y + 4);
+      ctx.lineTo(cx, y + h - 4);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(state.timeSec * 9.5);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const r = i % 2 === 0 ? 18 : 12;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+    case 'fg_laser_wire': {
+      const disarmed = prop.interactId ? state.unlockedFlags.has(prop.interactId) : false;
+      ctx.fillStyle = '#27272a';
+      ctx.fillRect(x + 2, y + 2, 6, 6);
+      ctx.fillRect(x + w - 8, y + h - 8, 6, 6);
+      if (!disarmed) {
+        const flicker = 0.55 + 0.4 * Math.sin(state.timeSec * 14);
+        ctx.strokeStyle = `rgba(239, 68, 68, ${flicker})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x + 5, y + 5);
+        ctx.lineTo(x + w - 5, y + h - 5);
+        ctx.moveTo(x + w - 5, y + 5);
+        ctx.lineTo(x + 5, y + h - 5);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'fg_hostage_cage': {
+      const rescued = prop.interactId ? state.unlockedFlags.has(`${prop.interactId}_done`) : false;
+      ctx.fillStyle = rescued ? '#0c1c17' : '#1b1115';
+      ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+      ctx.strokeStyle = rescued ? '#10b981' : '#dc2626';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
+      // Cage bars if still trapped
+      if (!rescued) {
+        ctx.strokeStyle = '#71717a';
+        ctx.lineWidth = 2;
+        const bars = Math.max(3, Math.floor(w / 24));
+        for (let b = 1; b < bars; b++) {
+          const bx = x + 4 + ((w - 8) * b) / bars;
+          ctx.beginPath();
+          ctx.moveTo(bx, y + 4);
+          ctx.lineTo(bx, y + h - 4);
+          ctx.stroke();
+        }
+        // Hostage silhouette(s)
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(x + w * 0.35, y + h * 0.45, 7, 0, Math.PI * 2);
+        ctx.arc(x + w * 0.65, y + h * 0.45, 7, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#34d399';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('SALVO', x + w / 2, y + h / 2 + 4);
+      }
+      break;
+    }
+    case 'fg_gas_valve': {
+      const closed = state.unlockedFlags.has('fg_gas_valve_mounted');
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(x + 6, y + 6, w - 12, h - 12);
+      ctx.strokeStyle = closed ? '#10b981' : '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h / 2, 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2 - 14, y + h / 2);
+      ctx.lineTo(x + w / 2 + 14, y + h / 2);
+      ctx.moveTo(x + w / 2, y + h / 2 - 14);
+      ctx.lineTo(x + w / 2, y + h / 2 + 14);
+      ctx.stroke();
+      break;
+    }
+    case 'wl_talisman_shrine': {
+      const done = prop.interactId ? state.collectedInteractIds.has(prop.interactId) : false;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x + 4, y + 6, w - 8, h - 10);
+      ctx.strokeStyle = done ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(x + 4, y + 6, w - 8, h - 10);
+      const pulse = 0.5 + 0.45 * Math.sin(state.timeSec * 3.5);
+      ctx.fillStyle = done ? 'rgba(52, 211, 153, 0.25)' : `rgba(56, 189, 248, ${pulse * 0.4})`;
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h / 2, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = done ? '#a7f3d0' : '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h / 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'wl_labyrinth_door': {
+      const unlocked = state.unlockedFlags.has('wl_sanctum_unlocked');
+      ctx.fillStyle = unlocked ? '#0c4a6e' : '#1e293b';
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+      ctx.strokeStyle = unlocked ? '#7dd3fc' : '#64748b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+      const sealFlags = ['wl_seal_wood', 'wl_seal_earth', 'wl_seal_water', 'wl_seal_fire'];
+      const spacing = (w - 16) / 4;
+      for (let i = 0; i < 4; i++) {
+        const lit = state.unlockedFlags.has(sealFlags[i]);
+        ctx.fillStyle = lit ? '#38bdf8' : '#334155';
+        ctx.beginPath();
+        ctx.arc(x + 12 + spacing * (i + 0.5), y + h / 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
   }
 
   // Subtle uncollected item glint (intentionally omits infirmary_hidden_code and unrequested lab diary!)
@@ -2880,12 +3213,18 @@ function drawProp(ctx: CanvasRenderingContext2D, prop: WorldProp, state: RenderS
       prop.interactId === 'es2_typewriter_puzzle' ||
       prop.interactId === 'es2_director_desk' ||
       prop.interactId === 'es2_f3_key_pickup' ||
+      prop.interactId.startsWith('wl_') ||
       prop.interactId.startsWith('es2_sec') ||
       prop.interactId.startsWith('es2_trigger_secret_') ||
       prop.interactId.startsWith('es4_') ||
       prop.interactId === 'es5_lake_flyer' ||
       prop.interactId === 'es5_keepsake_box' ||
       prop.interactId === 'es5_car_depart' ||
+      prop.interactId.startsWith('rc_pickup_') ||
+      prop.interactId === 'rc_pool_key_spot' ||
+      prop.interactId === 'rc_rooftop_key_spot' ||
+      prop.interactId.startsWith('rc_sec') ||
+      prop.interactId.startsWith('rc_trigger_secret_') ||
       prop.interactId === 'fountain_sword' ||
       (prop.interactId === 'purification_clue_interact' && state.unlockedFlags.has('past_5acts_done')))
   ) {
@@ -3507,6 +3846,107 @@ function drawBlondeGhostSprite(
   ctx.restore();
 }
 
+function drawRedGirlSprite(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  chasing: boolean,
+  timeSec: number,
+  isNightmare = false,
+  isIllusion = false,
+  stunnedTimer = 0
+) {
+  const stunned = stunnedTimer > 0 && !isIllusion;
+  const twitch = chasing ? Math.sin(timeSec * 29) * 1.4 : Math.sin(timeSec * 4) * 0.4;
+  const stepBob = stunned ? 0 : Math.abs(Math.sin(timeSec * (chasing ? 12 : 4.5))) * (isNightmare ? 3.2 : 2.2);
+  ctx.save();
+  ctx.translate(x + twitch, y);
+  if (isIllusion) {
+    ctx.globalAlpha = 0.62 + 0.25 * Math.sin(timeSec * 16);
+  }
+
+  // Intense crimson blood-aura
+  const auraR = (chasing ? 32 : 25) + Math.sin(timeSec * 8) * 4;
+  const aura = ctx.createRadialGradient(0, -10 - stepBob, 3, 0, -10 - stepBob, auraR);
+  aura.addColorStop(
+    0,
+    stunned
+      ? 'rgba(56, 189, 248, 0.42)'
+      : chasing
+        ? 'rgba(220, 38, 38, 0.56)'
+        : 'rgba(185, 28, 28, 0.34)'
+  );
+  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, -10 - stepBob, auraR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Blood puddle under feet
+  ctx.fillStyle = 'rgba(127, 29, 29, 0.72)';
+  ctx.beginPath();
+  ctx.ellipse(0, 13, 15, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dark tangled back hair
+  ctx.fillStyle = '#09090b';
+  ctx.beginPath();
+  ctx.moveTo(-11, -24 - stepBob);
+  ctx.lineTo(11, -24 - stepBob);
+  ctx.lineTo(13, 4 - stepBob * 0.5);
+  ctx.lineTo(-13, 4 - stepBob * 0.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Iconic blood-drenched bright crimson dress
+  ctx.fillStyle = stunned ? '#bae6fd' : '#dc2626';
+  ctx.beginPath();
+  ctx.moveTo(-8, -14 - stepBob);
+  ctx.lineTo(8, -14 - stepBob);
+  ctx.lineTo(13, 11 - stepBob * 0.4);
+  ctx.lineTo(4, 9 - stepBob * 0.4);
+  ctx.lineTo(0, 12 - stepBob * 0.4);
+  ctx.lineTo(-4, 9 - stepBob * 0.4);
+  ctx.lineTo(-13, 11 - stepBob * 0.4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Darker dried blood streaks on dress & reaching hands
+  ctx.fillStyle = '#7f1d1d';
+  ctx.fillRect(-5, -10 - stepBob, 3, 17);
+  ctx.fillRect(3, -7 - stepBob, 2.5, 14);
+  // Outstretched blood-soaked hands
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath();
+  ctx.arc(-11, -6 - stepBob, 3, 0, Math.PI * 2);
+  ctx.arc(11, -6 - stepBob, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pale blood-splattered face
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.ellipse(0, -23 - stepBob, 8.2, 9.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Heavy dark bangs covering forehead & cheek
+  ctx.fillStyle = '#09090b';
+  ctx.beginPath();
+  ctx.arc(0, -26 - stepBob, 9, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-9, -26 - stepBob, 3.2, 18);
+  ctx.fillRect(5.8, -26 - stepBob, 3.2, 18);
+  ctx.fillRect(-2.5, -27 - stepBob, 2.2, 10);
+
+  // Piercing blood-red eyes
+  ctx.fillStyle = stunned ? '#38bdf8' : '#ff1e1e';
+  ctx.beginPath();
+  ctx.arc(-3.1, -22 - stepBob, chasing ? 2.4 : 1.9, 0, Math.PI * 2);
+  ctx.arc(3.1, -22 - stepBob, chasing ? 2.4 : 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawLucySprite(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -4103,6 +4543,193 @@ function drawMotherSprite(
   ctx.beginPath();
   ctx.arc(0, -18.5 + breathe, 2.5, 0.2, Math.PI - 0.2);
   ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawSikoSprite(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  moving: boolean,
+  timeSec: number,
+  invisible = false
+) {
+  const bob = moving ? Math.sin(timeSec * 14) * 2.5 : 0;
+  const step = moving ? Math.sin(timeSec * 14) * 4.5 : 0;
+  const facingBack = Math.sin(angle) < -0.5;
+
+  ctx.save();
+  if (invisible) ctx.globalAlpha = 0.36;
+  ctx.translate(x, y);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.52)';
+  ctx.beginPath();
+  ctx.ellipse(0, 12, 12, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-6.5, 3 + step * 0.4, 5.5, 10);
+  ctx.fillRect(1, 3 - step * 0.4, 5.5, 10);
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(-7, 11 + step * 0.4, 6, 3);
+  ctx.fillRect(1, 11 - step * 0.4, 6, 3);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-10, -13 + bob, 20, 18);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-10, -13 + bob, 20, 18);
+
+  if (!facingBack) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-4, -13 + bob);
+    ctx.lineTo(4, -13 + bob);
+    ctx.lineTo(0, -5 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(-1.5, -11 + bob, 3, 10);
+  }
+
+  ctx.fillStyle = '#f3d2b8';
+  ctx.beginPath();
+  ctx.arc(0, -21 + bob, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#292524';
+  ctx.beginPath();
+  ctx.arc(0, -23 + bob, 10.5, Math.PI, Math.PI * 2);
+  ctx.fill();
+
+  // Siko's artist beret
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.ellipse(0, -29 + bob, 11.5, 4.5, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#7dd3fc';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  if (!facingBack) {
+    const lx = Math.cos(angle) * 2.2;
+    const ly = Math.sin(angle) * 1.2;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-4 + lx, -20.5 + bob + ly, 2.3, 3);
+    ctx.fillRect(1.8 + lx, -20.5 + bob + ly, 2.3, 3);
+  }
+
+  ctx.restore();
+}
+
+function drawMilitaSprite(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  timeSec: number
+) {
+  const bob = Math.sin(timeSec * 3.1) * 1.2;
+  ctx.save();
+  ctx.translate(x, y);
+
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, 10, 15, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#3f2720';
+  ctx.fillRect(-10, -20 + bob, 20, 22);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(-6, -1 + bob);
+  ctx.lineTo(6, -1 + bob);
+  ctx.lineTo(10, 6 + bob);
+  ctx.lineTo(-10, 6 + bob);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-7, -11 + bob, 14, 10);
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillRect(-3.5, -9 + bob, 7, 3);
+
+  ctx.fillStyle = '#f6d8c0';
+  ctx.beginPath();
+  ctx.arc(0, -20 + bob, 8.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#2b1914';
+  ctx.beginPath();
+  ctx.arc(0, -22 + bob, 9.5, Math.PI, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-3.8, -20 + bob, 2, 2.4);
+  ctx.fillRect(1.8, -20 + bob, 2, 2.4);
+
+  ctx.restore();
+}
+
+function drawPossessedJanitorSprite(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  chasing: boolean,
+  timeSec: number,
+  isNightmare = false,
+  isIllusion = false
+) {
+  const stride = Math.sin(timeSec * (chasing ? 12 : 5.5)) * 2.5;
+  ctx.save();
+  ctx.translate(x, y);
+  if (isIllusion) ctx.globalAlpha = 0.65;
+
+  // Spectral aura
+  ctx.fillStyle = chasing ? 'rgba(220, 38, 38, 0.42)' : 'rgba(56, 189, 248, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(0, 13, 18, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Heavy boots & coveralls
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(-7, 5 + stride * 0.4, 5.5, 9);
+  ctx.fillRect(1.5, 5 - stride * 0.4, 5.5, 9);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-11, -16, 22, 23);
+  ctx.strokeStyle = chasing ? '#ef4444' : '#38bdf8';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(-11, -16, 22, 23);
+
+  // Jangling rusted keyring + flashlight cone
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath();
+  ctx.arc(8, 3 + stride * 0.3, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(-11, -2, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head & peaked cap with glowing red eyes
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.ellipse(0, -24, 9.5, 10.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(-11, -33, 22, 7);
+  ctx.fillRect(-8, -37, 16, 5);
+
+  ctx.fillStyle = isNightmare || chasing ? '#ef4444' : '#f87171';
+  ctx.beginPath();
+  ctx.arc(-3.5, -24, 2.2, 0, Math.PI * 2);
+  ctx.arc(3.5, -24, 2.2, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.restore();
 }

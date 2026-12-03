@@ -274,6 +274,7 @@ export const DualScreenCompanionView: React.FC<{ fallbackLanguage: Language }> =
                 playerSanity={st.sanity}
                 isDanger={st.stalkerDistance < 330 && !st.isHiding && !st.invisible}
                 controlMode="touch"
+                voiceEnabled={false}
                 t={t}
                 onAdvance={() => sendDualScreenCommand({ type: 'story_dialogue_advance' })}
                 onChoice={(actionId) =>
@@ -453,27 +454,28 @@ export const DualScreenCompanionView: React.FC<{ fallbackLanguage: Language }> =
           </div>
         ) : mg.id === 'spooky_tetris' ? (
           <div className="flex-1 min-h-0 grid grid-cols-3 gap-2">
-            <button onClick={() => cmd('left')} className="min-h-[46px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer">{mt.tetris.left}</button>
-            <button onClick={() => cmd('down')} className="min-h-[46px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer">{mt.tetris.down}</button>
-            <button onClick={() => cmd('right')} className="min-h-[46px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer">{mt.tetris.right}</button>
-            <button onClick={() => cmd('rotate')} className="min-h-[46px] bg-purple-900/80 active:bg-purple-700 border border-purple-500 text-xs font-semibold text-white touch-none cursor-pointer">{mt.tetris.rotate}</button>
-            <button onClick={() => cmd('drop')} className="min-h-[46px] bg-cyan-900/80 active:bg-cyan-700 border border-cyan-500 text-xs font-semibold text-white touch-none cursor-pointer">{mt.tetris.drop}</button>
-            <button onClick={() => cmd('hold')} className="min-h-[46px] bg-[#1a1428] active:bg-zinc-800 border border-zinc-600 text-xs text-zinc-200 touch-none cursor-pointer">{mt.tetris.holdBtn}</button>
+            <button onPointerDown={() => cmd('left')} className="min-h-[46px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer">{mt.tetris.left}</button>
+            <button onPointerDown={() => cmd('down')} className="min-h-[46px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer">{mt.tetris.down}</button>
+            <button onPointerDown={() => cmd('right')} className="min-h-[46px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer">{mt.tetris.right}</button>
+            <button onPointerDown={() => cmd('rotate')} className="min-h-[46px] bg-purple-900/80 active:bg-purple-700 border border-purple-500 text-xs font-semibold text-white touch-none cursor-pointer">{mt.tetris.rotate}</button>
+            <button onPointerDown={() => cmd('drop')} className="min-h-[46px] bg-cyan-900/80 active:bg-cyan-700 border border-cyan-500 text-xs font-semibold text-white touch-none cursor-pointer">{mt.tetris.drop}</button>
+            <button onPointerDown={() => cmd('hold')} className="min-h-[46px] bg-[#1a1428] active:bg-zinc-800 border border-zinc-600 text-xs text-zinc-200 touch-none cursor-pointer">{mt.tetris.holdBtn}</button>
           </div>
         ) : mg.id === 'kart3d' ? (
           <div className="flex-1 min-h-0 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-center gap-1.5 overflow-x-auto shrink-0">
+            <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto shrink-0 pb-0.5">
               {mt.kart.levels.map((lvlName, idx) => (
                 <button
                   key={idx}
                   onClick={() => cmd('level', { value: idx })}
-                  className={`min-h-[34px] px-2.5 py-1 text-xs border cursor-pointer whitespace-nowrap ${
+                  title={lvlName}
+                  className={`min-h-[32px] px-2 py-1 text-[11px] border cursor-pointer whitespace-nowrap shrink-0 ${
                     mg.kartLevelIdx === idx
                       ? 'bg-red-900 border-red-500 text-white font-semibold'
                       : 'bg-[#141118] border-[#2d2531] text-zinc-400 hover:text-white'
                   }`}
                 >
-                  {lvlName}
+                  {mg.kartLevelIdx === idx ? lvlName : `${idx + 1}`}
                 </button>
               ))}
             </div>
@@ -520,6 +522,7 @@ export const DualScreenCompanionView: React.FC<{ fallbackLanguage: Language }> =
           <div className="flex-1 min-h-0 flex gap-2.5">
             <div
               onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
                 const r = e.currentTarget.getBoundingClientRect();
                 cmd('move', {
                   dx: (e.clientX - r.left) / Math.max(1, r.width),
@@ -544,7 +547,7 @@ export const DualScreenCompanionView: React.FC<{ fallbackLanguage: Language }> =
               <span className="text-[10px] text-zinc-400">{mt.candy.dash} / Move</span>
             </div>
             <button
-              onClick={() => cmd('dash')}
+              onPointerDown={() => cmd('dash')}
               className="w-36 bg-purple-900/90 active:bg-purple-700 border-2 border-purple-400 text-sm font-bold text-white flex flex-col items-center justify-center gap-1.5 cursor-pointer touch-none shrink-0"
             >
               <Zap className="w-6 h-6 text-amber-300" />

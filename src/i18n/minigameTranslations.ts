@@ -18,10 +18,16 @@ export interface MinigameBundle {
   bestScore: string;
   noRecord: string;
   soundActive: string;
+  stageLabel: string;
+  nextStageLabel: string;
+  stageClearTitle: string;
+  autoNextStageMsg: string;
+  targetLabel: string;
+  allStagesClearTitle: string;
   cards: Record<MinigameId, MinigameCardCopy>;
   kart: {
     selectLevel: string;
-    levels: [string, string, string, string];
+    levels: string[];
     lap: string;
     position: string;
     speed: string;
@@ -32,6 +38,9 @@ export interface MinigameBundle {
     victoryMsg: string;
     loseMsg: string;
     nextLevel: string;
+    autoNextMsg: string;
+    champTitle: string;
+    champMsg: string;
     controlsHint: string;
     steerLeft: string;
     steerRight: string;
@@ -84,6 +93,7 @@ export interface MinigameBundle {
     stageClear: string;
     stageFail: string;
     nextStage: string;
+    autoNextMsg: string;
     controlsHint: string;
   };
   slender: {
@@ -117,11 +127,17 @@ const ptPT: MinigameBundle = {
   bestScore: 'Recorde',
   noRecord: 'Sem registo',
   soundActive: 'Áudio Web Ativo',
+  stageLabel: 'Fase',
+  nextStageLabel: 'Próxima Fase',
+  stageClearTitle: 'Fase Concluída!',
+  autoNextStageMsg: 'A avançar para a Fase {next} em {sec}s...',
+  targetLabel: 'Meta',
+  allStagesClearTitle: 'Todas as Fases Concluídas!',
   cards: {
     kart3d: {
       title: 'Corrida Kart 3D',
-      subtitle: 'Corrida em 3D com 3 voltas e 4 circuitos progressivos na escola.',
-      badge: '3 Voltas · 4 Níveis',
+      subtitle: 'Corrida em 3D com 3 voltas e 10 circuitos de terror progressivos.',
+      badge: '3 Voltas · 10 Pistas',
     },
     candy_hunt: {
       title: 'Caça aos Doces',
@@ -150,8 +166,19 @@ const ptPT: MinigameBundle = {
     },
   },
   kart: {
-    selectLevel: 'Escolhe o Nível',
-    levels: ['1 · Pátio Noturno', '2 · Bosque Sombrio', '3 · Circuito Carmesim', '4 · Abismo Final'],
+    selectLevel: 'Escolhe a Pista',
+    levels: [
+      '1 · Pátio da Meia-Noite',
+      '2 · Cemitério da Neblina',
+      '3 · Bosque dos Sussurros',
+      '4 · Ala Hospitalar',
+      '5 · Lago Sangrento',
+      '6 · Catacumbas Malditas',
+      '7 · Biblioteca Proibida',
+      '8 · Caldeiras do Inferno',
+      '9 · Catedral Carmesim',
+      '10 · Abismo Final',
+    ],
     lap: 'Volta',
     position: 'Posição',
     speed: 'Vel.',
@@ -160,8 +187,11 @@ const ptPT: MinigameBundle = {
     go: 'VAI!',
     finishedTitle: 'Meta Alcançada!',
     victoryMsg: 'Venceste a corrida em 1.º lugar!',
-    loseMsg: 'Terminaste a corrida. Tenta o 1.º lugar!',
+    loseMsg: 'Terminaste a corrida. Vence em 1.º para avançar!',
     nextLevel: 'Nível Seguinte',
+    autoNextMsg: 'A avançar para a pista {next} em {sec}s...',
+    champTitle: 'Campeão do Terror!',
+    champMsg: 'Venceste todos os 10 circuitos amaldiçoados em 1.º lugar!',
     controlsHint: 'A/D ou Setas para virar · W/Cima acelera · S/Baixo trava · Espaço nitro',
     steerLeft: '◀ Esq.',
     steerRight: 'Dir. ▶',
@@ -214,6 +244,7 @@ const ptPT: MinigameBundle = {
     stageClear: 'Fase Concluída!',
     stageFail: 'Ficaste sem espíritos!',
     nextStage: 'Próxima Fase',
+    autoNextMsg: 'A avançar para a Fase {next} em {sec}s...',
     controlsHint: 'Puxa o estilingue para trás para apontar e larga para disparar',
   },
   slender: {
@@ -238,8 +269,14 @@ const ptPT: MinigameBundle = {
 const ptBR: MinigameBundle = {
   ...ptPT,
   hubSubtitle: 'Seis desafios arcade independentes — todos com efeitos sonoros integrados.',
+  autoNextStageMsg: 'Avançando para a Fase {next} em {sec}s...',
   cards: {
     ...ptPT.cards,
+    kart3d: {
+      title: 'Corrida Kart 3D',
+      subtitle: 'Corrida em 3D com 3 voltas e 10 circuitos de terror progressivos.',
+      badge: '3 Voltas · 10 Pistas',
+    },
     candy_hunt: {
       title: 'Caça aos Doces',
       subtitle: 'Colete o máximo de doces assombrados e dourados em 2 minutos.',
@@ -263,11 +300,14 @@ const ptBR: MinigameBundle = {
   },
   kart: {
     ...ptPT.kart,
-    selectLevel: 'Escolha o Nível',
+    selectLevel: 'Escolha a Pista',
     go: 'VAI!',
     victoryMsg: 'Você venceu a corrida em 1º lugar!',
-    loseMsg: 'Você completou a corrida. Tente o 1º lugar!',
+    loseMsg: 'Você completou a corrida. Vença em 1º para avançar!',
     nextLevel: 'Próximo Nível',
+    autoNextMsg: 'Avançando para a pista {next} em {sec}s...',
+    champTitle: 'Campeão do Terror!',
+    champMsg: 'Você venceu todos os 10 circuitos amaldiçoados em 1º lugar!',
     controlsHint: 'A/D ou Setas para virar · W/Cima acelera · S/Baixo freia · Espaço nitro',
     brake: 'FREAR',
   },
@@ -287,6 +327,7 @@ const ptBR: MinigameBundle = {
     ...ptPT.angry,
     tapAbilityHint: 'Toque / Espaço no ar para ativar poder especial!',
     stageFail: 'Acabaram os espíritos!',
+    autoNextMsg: 'Avançando para a Fase {next} em {sec}s...',
     controlsHint: 'Puxe o estilingue para trás para mirar e solte para lançar',
   },
   slender: {
@@ -311,11 +352,17 @@ const es: MinigameBundle = {
   bestScore: 'Récord',
   noRecord: 'Sin récord',
   soundActive: 'Audio Activo',
+  stageLabel: 'Fase',
+  nextStageLabel: 'Siguiente Fase',
+  stageClearTitle: '¡Fase Completada!',
+  autoNextStageMsg: 'Avanzando a la Fase {next} en {sec}s...',
+  targetLabel: 'Meta',
+  allStagesClearTitle: '¡Todas las Fases Completadas!',
   cards: {
     kart3d: {
       title: 'Carrera Kart 3D',
-      subtitle: 'Carrera en 3D con 3 vueltas y 4 circuitos progresivos.',
-      badge: '3 Vueltas · 4 Niveles',
+      subtitle: 'Carrera en 3D con 3 vueltas y 10 circuitos de terror progresivos.',
+      badge: '3 Vueltas · 10 Pistas',
     },
     candy_hunt: {
       title: 'Caza de Dulces',
@@ -344,8 +391,19 @@ const es: MinigameBundle = {
     },
   },
   kart: {
-    selectLevel: 'Elige el Nivel',
-    levels: ['1 · Patio Nocturno', '2 · Bosque Sombrío', '3 · Circuito Carmesí', '4 · Abismo Final'],
+    selectLevel: 'Elige la Pista',
+    levels: [
+      '1 · Patio de Medianoche',
+      '2 · Cementerio de Niebla',
+      '3 · Bosque de Susurros',
+      '4 · Ala Hospitalaria',
+      '5 · Lago Sangriento',
+      '6 · Catacumbas Malditas',
+      '7 · Biblioteca Prohibida',
+      '8 · Calderas del Infierno',
+      '9 · Catedral Carmesí',
+      '10 · Abismo Final',
+    ],
     lap: 'Vuelta',
     position: 'Posición',
     speed: 'Vel.',
@@ -354,8 +412,11 @@ const es: MinigameBundle = {
     go: '¡YA!',
     finishedTitle: '¡Meta Alcanzada!',
     victoryMsg: '¡Ganaste la carrera en 1.er lugar!',
-    loseMsg: 'Completaste la carrera. ¡Ve por el 1.er lugar!',
+    loseMsg: 'Completaste la carrera. ¡Gana en 1.º para avanzar!',
     nextLevel: 'Siguiente Nivel',
+    autoNextMsg: 'Avanzando a la pista {next} en {sec}s...',
+    champTitle: '¡Campeón del Terror!',
+    champMsg: '¡Ganaste los 10 circuitos malditos en 1.er lugar!',
     controlsHint: 'A/D o Flechas girar · W/Arriba acelerar · S/Abajo frenar · Espacio nitro',
     steerLeft: '◀ Izq.',
     steerRight: 'Der. ▶',
@@ -408,6 +469,7 @@ const es: MinigameBundle = {
     stageClear: '¡Fase Completada!',
     stageFail: '¡Sin espíritus!',
     nextStage: 'Siguiente Fase',
+    autoNextMsg: 'Avanzando a la Fase {next} en {sec}s...',
     controlsHint: 'Arrastra el tirachinas hacia atrás para apuntar y suelta',
   },
   slender: {
@@ -441,11 +503,17 @@ const fr: MinigameBundle = {
   bestScore: 'Record',
   noRecord: 'Aucun record',
   soundActive: 'Audio Actif',
+  stageLabel: 'Niveau',
+  nextStageLabel: 'Niveau Suivant',
+  stageClearTitle: 'Niveau Réussi !',
+  autoNextStageMsg: 'Passage au Niveau {next} dans {sec}s...',
+  targetLabel: 'Objectif',
+  allStagesClearTitle: 'Tous les Niveaux Réussis !',
   cards: {
     kart3d: {
       title: 'Course Kart 3D',
-      subtitle: 'Course 3D avec 3 tours et 4 circuits progressifs.',
-      badge: '3 Tours · 4 Niveaux',
+      subtitle: 'Course 3D avec 3 tours et 10 circuits d’horreur progressifs.',
+      badge: '3 Tours · 10 Pistes',
     },
     candy_hunt: {
       title: 'Chasse aux Bonbons',
@@ -474,8 +542,19 @@ const fr: MinigameBundle = {
     },
   },
   kart: {
-    selectLevel: 'Choisir le Niveau',
-    levels: ['1 · Cour Nocturne', '2 · Bois Brumeux', '3 · Circuit Pourpre', '4 · Abîme Final'],
+    selectLevel: 'Choisir la Piste',
+    levels: [
+      '1 · Cour de Minuit',
+      '2 · Cimetière Brumeux',
+      '3 · Bois des Murmures',
+      '4 · Aile Hospitalière',
+      '5 · Lac Sanglant',
+      '6 · Catacombes Maudites',
+      '7 · Bibliothèque Interdite',
+      '8 · Chaudières Infernales',
+      '9 · Cathédrale Pourpre',
+      '10 · Abîme Final',
+    ],
     lap: 'Tour',
     position: 'Rang',
     speed: 'Vit.',
@@ -484,8 +563,11 @@ const fr: MinigameBundle = {
     go: 'PARTEZ !',
     finishedTitle: 'Arrivée !',
     victoryMsg: 'Victoire à la 1re place !',
-    loseMsg: 'Course terminée. Visez la 1re place !',
+    loseMsg: 'Course terminée. Gagnez en 1re place pour avancer !',
     nextLevel: 'Niveau Suivant',
+    autoNextMsg: 'Passage au circuit {next} dans {sec}s...',
+    champTitle: 'Champion de la Terreur !',
+    champMsg: 'Vous avez remporté les 10 circuits maudits à la 1re place !',
     controlsHint: 'A/D ou Flèches tourner · W/Haut gaz · S/Bas frein · Espace turbo',
     steerLeft: '◀ Gauche',
     steerRight: 'Droite ▶',
@@ -538,6 +620,7 @@ const fr: MinigameBundle = {
     stageClear: 'Niveau Réussi !',
     stageFail: 'Plus d’esprits !',
     nextStage: 'Niveau Suivant',
+    autoNextMsg: 'Passage au Niveau {next} dans {sec}s...',
     controlsHint: 'Tirez la fronde vers l’arrière pour viser et relâchez',
   },
   slender: {
@@ -571,11 +654,17 @@ const en: MinigameBundle = {
   bestScore: 'Best',
   noRecord: 'No record',
   soundActive: 'Web Audio Active',
+  stageLabel: 'Stage',
+  nextStageLabel: 'Next Stage',
+  stageClearTitle: 'Stage Cleared!',
+  autoNextStageMsg: 'Advancing to Stage {next} in {sec}s...',
+  targetLabel: 'Goal',
+  allStagesClearTitle: 'All Stages Cleared!',
   cards: {
     kart3d: {
       title: '3D Kart Racing',
-      subtitle: '3D racing across 4 haunted school tracks with 3 laps each.',
-      badge: '3 Laps · 4 Levels',
+      subtitle: '3D racing across 10 haunted horror tracks with 3 laps each.',
+      badge: '3 Laps · 10 Tracks',
     },
     candy_hunt: {
       title: 'Candy Hunt',
@@ -605,7 +694,18 @@ const en: MinigameBundle = {
   },
   kart: {
     selectLevel: 'Select Track',
-    levels: ['1 · Night Courtyard', '2 · Misty Woods', '3 · Crimson Circuit', '4 · Final Abyss'],
+    levels: [
+      '1 · Midnight Courtyard',
+      '2 · Misty Cemetery',
+      '3 · Whispering Woods',
+      '4 · Abandoned Ward',
+      '5 · Blood Lake',
+      '6 · Cursed Catacombs',
+      '7 · Forbidden Library',
+      '8 · Hell Boilers',
+      '9 · Crimson Cathedral',
+      '10 · Final Abyss',
+    ],
     lap: 'Lap',
     position: 'Pos',
     speed: 'Speed',
@@ -614,8 +714,11 @@ const en: MinigameBundle = {
     go: 'GO!',
     finishedTitle: 'Finish Line!',
     victoryMsg: 'You won the race in 1st place!',
-    loseMsg: 'Race complete. Aim for 1st place!',
+    loseMsg: 'Race complete. Win 1st place to advance!',
     nextLevel: 'Next Level',
+    autoNextMsg: 'Advancing to Track {next} in {sec}s...',
+    champTitle: 'Horror Circuit Champion!',
+    champMsg: 'You conquered all 10 cursed tracks in 1st place!',
     controlsHint: 'A/D or Arrows steer · W/Up gas · S/Down brake · Space boost',
     steerLeft: '◀ Left',
     steerRight: 'Right ▶',
@@ -668,6 +771,7 @@ const en: MinigameBundle = {
     stageClear: 'Stage Cleared!',
     stageFail: 'Out of spirits!',
     nextStage: 'Next Stage',
+    autoNextMsg: 'Advancing to Stage {next} in {sec}s...',
     controlsHint: 'Pull back on the slingshot to aim and release to launch',
   },
   slender: {
@@ -701,11 +805,17 @@ const it: MinigameBundle = {
   bestScore: 'Record',
   noRecord: 'Nessun record',
   soundActive: 'Audio Attivo',
+  stageLabel: 'Livello',
+  nextStageLabel: 'Prossimo Livello',
+  stageClearTitle: 'Livello Superato!',
+  autoNextStageMsg: 'Passaggio al Livello {next} tra {sec}s...',
+  targetLabel: 'Obiettivo',
+  allStagesClearTitle: 'Tutti i Livelli Superati!',
   cards: {
     kart3d: {
       title: 'Corsa Kart 3D',
-      subtitle: 'Gara 3D su 4 piste progressive da 3 giri ciascuna.',
-      badge: '3 Giri · 4 Livelli',
+      subtitle: 'Gara 3D su 10 piste dell’orrore da 3 giri ciascuna.',
+      badge: '3 Giri · 10 Piste',
     },
     candy_hunt: {
       title: 'Caccia ai Dolci',
@@ -735,7 +845,18 @@ const it: MinigameBundle = {
   },
   kart: {
     selectLevel: 'Scegli Pista',
-    levels: ['1 · Cortile Notturno', '2 · Bosco Nebbioso', '3 · Circuito Cremisi', '4 · Abisso Finale'],
+    levels: [
+      '1 · Cortile di Mezzanotte',
+      '2 · Cimitero Nebbioso',
+      '3 · Bosco dei Sussurri',
+      '4 · Ala Ospedaliera',
+      '5 · Lago di Sangue',
+      '6 · Catacombe Maledette',
+      '7 · Biblioteca Proibita',
+      '8 · Caldaie Infernali',
+      '9 · Cattedrale Cremisi',
+      '10 · Abisso Finale',
+    ],
     lap: 'Giro',
     position: 'Pos.',
     speed: 'Vel.',
@@ -744,8 +865,11 @@ const it: MinigameBundle = {
     go: 'VIA!',
     finishedTitle: 'Traguardo!',
     victoryMsg: 'Hai vinto la gara al 1° posto!',
-    loseMsg: 'Gara completata. Punta al 1° posto!',
+    loseMsg: 'Gara completata. Vinci al 1° posto per avanzare!',
     nextLevel: 'Livello Successivo',
+    autoNextMsg: 'Passaggio alla pista {next} tra {sec}s...',
+    champTitle: 'Campione del Terrore!',
+    champMsg: 'Hai vinto tutti i 10 circuiti maledetti al 1° posto!',
     controlsHint: 'A/D o Frecce sterza · W/Su accelera · S/Giù frena · Spazio turbo',
     steerLeft: '◀ Sin.',
     steerRight: 'Des. ▶',
@@ -798,6 +922,7 @@ const it: MinigameBundle = {
     stageClear: 'Livello Superato!',
     stageFail: 'Spiriti esauriti!',
     nextStage: 'Prossimo Livello',
+    autoNextMsg: 'Passaggio al Livello {next} tra {sec}s...',
     controlsHint: 'Tira indietro la fionda per mirare e rilascia per lanciare',
   },
   slender: {
@@ -831,11 +956,17 @@ const zhCN: MinigameBundle = {
   bestScore: '最高分',
   noRecord: '暂无记录',
   soundActive: '音效已开启',
+  stageLabel: '关卡',
+  nextStageLabel: '下一关',
+  stageClearTitle: '关卡通过！',
+  autoNextStageMsg: '{sec}秒后进入第 {next} 关...',
+  targetLabel: '目标',
+  allStagesClearTitle: '全部关卡通关！',
   cards: {
     kart3d: {
       title: '3D 卡丁车竞速',
-      subtitle: '包含 4 个关卡赛道，每场 3 圈的 3D 竞速比赛。',
-      badge: '3 圈 · 4 关卡',
+      subtitle: '包含 10 个恐怖主题赛道关卡、每场 3 圈的 3D 竞速比赛。',
+      badge: '3 圈 · 10 关卡',
     },
     candy_hunt: {
       title: '糖果大搜捕',
@@ -864,8 +995,19 @@ const zhCN: MinigameBundle = {
     },
   },
   kart: {
-    selectLevel: '选择关卡',
-    levels: ['1 · 夜幕庭院', '2 · 迷雾森林', '3 · 绯红赛道', '4 · 终极深渊'],
+    selectLevel: '选择赛道',
+    levels: [
+      '1 · 午夜校园',
+      '2 · 迷雾墓园',
+      '3 · 低语森林',
+      '4 · 废弃病房',
+      '5 · 血色湖畔',
+      '6 · 诅咒地下墓穴',
+      '7 · 禁忌图书馆',
+      '8 · 地狱锅炉厂',
+      '9 · 绯红大教堂',
+      '10 · 终极深渊',
+    ],
     lap: '圈数',
     position: '名次',
     speed: '速度',
@@ -874,8 +1016,11 @@ const zhCN: MinigameBundle = {
     go: '出发！',
     finishedTitle: '冲过终点！',
     victoryMsg: '你以第一名冲过终点！',
-    loseMsg: '完成比赛，再接再厉冲击第一名！',
+    loseMsg: '完成比赛，夺得第一名即可晋级下一关！',
     nextLevel: '下一关',
+    autoNextMsg: '{sec}秒后进入第 {next} 关...',
+    champTitle: '惊悚赛道总冠军！',
+    champMsg: '你已以第一名征服全部 10 条恐怖赛道！',
     controlsHint: 'A/D 或方向键转向 · W/上 加速 · S/下 刹车 · 空格 氮气',
     steerLeft: '◀ 左转',
     steerRight: '右转 ▶',
@@ -928,6 +1073,7 @@ const zhCN: MinigameBundle = {
     stageClear: '关卡通过！',
     stageFail: '灵体用完了！',
     nextStage: '下一关',
+    autoNextMsg: '{sec}秒后进入第 {next} 关...',
     controlsHint: '向后拉动弹弓瞄准，松手发射',
   },
   slender: {
