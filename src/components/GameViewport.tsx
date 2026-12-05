@@ -72,7 +72,6 @@ import { RpgDuelModal } from './RpgDuelModal';
 import { SawFighterModal } from './SawFighterModal';
 import { SawPuzzleModal, SawTrialId } from './SawPuzzleModal';
 import { SmartphoneCheatModal } from './SmartphoneCheatModal';
-import { ThreeRoomViewport } from './ThreeRoomViewport';
 import { TouchControls } from './TouchControls';
 import { WhiteDayPuzzleModal, WhiteDayTrialId } from './WhiteDayPuzzleModal';
 
@@ -971,7 +970,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     playerX: initPlayerX,
     playerY: initPlayerY,
     playerAngle: initPlayerAngle,
-    cameraPitch: 0,
     playerMoving: false,
     hp: initHp,
     sanity: initSanity,
@@ -1192,8 +1190,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   dlcChapterRef.current = dlcChapter;
   const extraChapterRef = useRef(extraChapter);
   extraChapterRef.current = extraChapter;
-  const renderModeRef = useRef(settings.renderMode ?? '2d');
-  renderModeRef.current = settings.renderMode ?? '2d';
   const inputBindingsRef = useRef(normalizeInputBindings(settings.inputBindings));
   inputBindingsRef.current = normalizeInputBindings(settings.inputBindings);
 
@@ -6515,17 +6511,15 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       const canvas = canvasRef.current;
       const container = containerRef.current;
 
-      if (container && (canvas || renderModeRef.current === '3d')) {
+      if (container && canvas) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = container.clientWidth;
         const h = container.clientHeight;
-        if (canvas) {
-          const targetW = Math.max(1, Math.round(w * dpr));
-          const targetH = Math.max(1, Math.round(h * dpr));
-          if (canvas.width !== targetW || canvas.height !== targetH) {
-            canvas.width = targetW;
-            canvas.height = targetH;
-          }
+        const targetW = Math.max(1, Math.round(w * dpr));
+        const targetH = Math.max(1, Math.round(h * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
         }
 
         const isFrozen =
@@ -7181,32 +7175,12 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               (code === 'ControlLeft' && sim.keyCodes.has('ControlRight')) ||
               (code.startsWith('Key') && sim.keys.has(code.slice(3).toLowerCase()));
 
-            const is3dMode = renderModeRef.current === '3d';
             let mx = 0;
             let my = 0;
-            if (is3dMode) {
-              if (codeActive(kb.up)) my -= 1;
-              if (codeActive(kb.down)) my += 1;
-              if (codeActive(kb.left)) mx -= 1;
-              if (codeActive(kb.right)) mx += 1;
-
-              // Unbound arrow keys gently rotate 1st-person camera for trackpad/keyboard-only play
-              if (!sim.isHiding) {
-                if (sim.keys.has('arrowleft') && kb.left !== 'ArrowLeft') sim.playerAngle -= 2.25 * dt;
-                if (sim.keys.has('arrowright') && kb.right !== 'ArrowRight') sim.playerAngle += 2.25 * dt;
-                if (sim.keys.has('arrowup') && kb.up !== 'ArrowUp') {
-                  sim.cameraPitch = Math.min(0.58, sim.cameraPitch + 1.55 * dt);
-                }
-                if (sim.keys.has('arrowdown') && kb.down !== 'ArrowDown') {
-                  sim.cameraPitch = Math.max(-0.58, sim.cameraPitch - 1.55 * dt);
-                }
-              }
-            } else {
-              if (codeActive(kb.up) || sim.keys.has('arrowup')) my -= 1;
-              if (codeActive(kb.down) || sim.keys.has('arrowdown')) my += 1;
-              if (codeActive(kb.left) || sim.keys.has('arrowleft')) mx -= 1;
-              if (codeActive(kb.right) || sim.keys.has('arrowright')) mx += 1;
-            }
+            if (codeActive(kb.up) || sim.keys.has('arrowup')) my -= 1;
+            if (codeActive(kb.down) || sim.keys.has('arrowdown')) my += 1;
+            if (codeActive(kb.left) || sim.keys.has('arrowleft')) mx -= 1;
+            if (codeActive(kb.right) || sim.keys.has('arrowright')) mx += 1;
 
             if (settings.controlMode === 'touch') {
               mx += sim.touchMove.x;
@@ -7217,11 +7191,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               my += gpDy;
             }
 
-            if (is3dMode && (gpAimX !== 0 || gpAimY !== 0) && !sim.isHiding) {
-              sim.playerAngle += gpAimX * 2.6 * dt;
-              sim.cameraPitch = Math.max(-0.58, Math.min(0.58, sim.cameraPitch - gpAimY * 1.9 * dt));
-            }
-
             if (sim.speedBoostTimer > 0) {
               sim.speedBoostTimer = Math.max(0, sim.speedBoostTimer - dt);
             }
@@ -7229,17 +7198,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             const isSprinting =
               codeActive(kb.sprint) || sim.keys.has('shift') || sim.touchSprint || gpSprint;
             if (mag > 0.05 && !sim.isHiding) {
-              const localStrafe = mx / Math.max(1, mag);
-              const localY = my / Math.max(1, mag);
-              let nx = localStrafe;
-              let ny = localY;
-              if (is3dMode) {
-                const forward = -localY;
-                const cosA = Math.cos(sim.playerAngle);
-                const sinA = Math.sin(sim.playerAngle);
-                nx = forward * cosA - localStrafe * sinA;
-                ny = forward * sinA + localStrafe * cosA;
-              }
+              const nx = mx / Math.max(1, mag);
+              const ny = my / Math.max(1, mag);
               let baseSpeed = hasQuietBoots ? 196 : 168;
               if (sim.speedBoostTimer > 0) baseSpeed *= 1.22;
               if (cSuperSpeed) baseSpeed *= 1.85;
@@ -7266,23 +7226,21 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 soundEngine.playFootstep(isSprinting);
               }
 
-              if (!is3dMode) {
-                if (gpAimX !== 0 || gpAimY !== 0) {
-                  sim.playerAngle = Math.atan2(gpAimY, gpAimX);
-                } else if (!sim.mouseAimActive || settings.controlMode !== 'keyboard') {
-                  sim.playerAngle = Math.atan2(ny, nx);
-                }
+              if (gpAimX !== 0 || gpAimY !== 0) {
+                sim.playerAngle = Math.atan2(gpAimY, gpAimX);
+              } else if (!sim.mouseAimActive || settings.controlMode !== 'keyboard') {
+                sim.playerAngle = Math.atan2(ny, nx);
               }
             } else {
               sim.playerMoving = false;
               sim.stalkerPlayerVx = 0;
               sim.stalkerPlayerVy = 0;
-              if (!is3dMode && (gpAimX !== 0 || gpAimY !== 0) && !sim.isHiding) {
+              if ((gpAimX !== 0 || gpAimY !== 0) && !sim.isHiding) {
                 sim.playerAngle = Math.atan2(gpAimY, gpAimX);
               }
             }
 
-            if (!is3dMode && settings.controlMode === 'keyboard' && sim.mouseAimActive && !sim.isHiding) {
+            if (settings.controlMode === 'keyboard' && sim.mouseAimActive && !sim.isHiding) {
               const zoom = getCameraZoom(w, h);
               const effW = w / zoom;
               const effH = h / zoom;
@@ -8207,7 +8165,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             ? { x: sim.lucyX, y: sim.lucyY }
             : undefined;
 
-        if (ctx && canvas && renderModeRef.current !== '3d') {
+        if (ctx && canvas) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           renderGameCanvas(ctx, w, h, {
             room: ROOMS[sim.roomId],
@@ -8897,14 +8855,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             : 'relative shrink-0 overflow-hidden flex items-center justify-center bg-[#050507] border border-[#1d1822]'
         }
         onMouseMove={(e) => {
-          if (settings.controlMode !== 'keyboard' || settings.renderMode === '3d') return;
+          if (settings.controlMode !== 'keyboard') return;
           const rect = e.currentTarget.getBoundingClientRect();
           simRef.current.mouseAimActive = true;
           simRef.current.mouseScreenX = e.clientX - rect.left;
           simRef.current.mouseScreenY = e.clientY - rect.top;
         }}
         onClick={(e) => {
-          if (settings.renderMode === '3d') return;
           const sim = simRef.current;
           if (dialogueOpenRef.current || modalOpenRef.current || isPaused || sim.ended) return;
           if (extraChapter === 'extra_the_move' && sim.roomId === 'es5_home_downstairs') {
@@ -8945,48 +8902,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           }
         }}
       >
-        {settings.renderMode === '3d' ? (
-          <ThreeRoomViewport
-            simRef={simRef}
-            t={t}
-            gender={profile.gender}
-            controlMode={settings.controlMode}
-            uiBlocked={Boolean(
-              isPaused ||
-                dialogueQueue.length > 0 ||
-                inventoryOpen ||
-                smartphoneOpen ||
-                redDiaryOpen ||
-                fountainCodeOpen ||
-                lsCodeModalOpen ||
-                esCodeModalOpen ||
-                es4CodeModalOpen ||
-                es5RpgBattleOpen ||
-                sawPuzzleTrial !== null ||
-                sawFighterOpen ||
-                whiteDayPuzzleTrial !== null ||
-                hud.hp <= 0
-            )}
-            nearbyPrompt={hud.nearbyPrompt}
-            onAction={handleAction}
-            stalkerVariant={
-              dlcChapter === 'dlc_red_curse'
-                ? 'red_girl'
-                : dlcChapter === 'dlc_lake_street'
-                  ? 'blonde_ghost'
-                  : dlcChapter === 'dlc_white_labyrinth'
-                    ? 'wl_janitor'
-                    : 'default'
-            }
-            activeCheats={activeCheats}
-          />
-        ) : (
-          <canvas
-            ref={canvasRef}
-            style={{ imageRendering: 'pixelated' }}
-            className="block mx-auto w-full h-full"
-          />
-        )}
+        <canvas
+          ref={canvasRef}
+          style={{ imageRendering: 'pixelated' }}
+          className="block mx-auto w-full h-full"
+        />
 
         {/* Dual-Screen Top-Screen Compact Alert Badges (clean uncluttered viewport) */}
         {ds.active && (
@@ -9031,11 +8951,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           >
             {/* Left: Ultra-Compact Vitality & Sanity Strip */}
             <div
-              className={`${
-                settings.renderMode === '3d'
-                  ? 'bg-[#0b0a0e]/88'
-                  : 'bg-[#0b0a0e]/75 backdrop-blur-[2px]'
-              } border shrink-0 ${
+              className={`bg-[#0b0a0e]/75 backdrop-blur-[2px] border shrink-0 ${
                 hud.isIllusion
                   ? 'border-purple-500 animate-purple-illusion-blink shadow-[0_0_12px_rgba(168,85,247,0.45)]'
                   : 'border-[#342c33]/90'

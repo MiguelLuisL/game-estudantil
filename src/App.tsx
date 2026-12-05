@@ -113,7 +113,6 @@ const DEFAULT_SETTINGS: GameSettings = {
   difficulty: 'medium',
   controlMode: 'keyboard',
   controlModeAuto: true,
-  renderMode: '2d',
   inputBindings: DEFAULT_INPUT_BINDINGS,
   dualScreenMode: 'single',
   muted: false,
@@ -188,7 +187,6 @@ function loadSettings(): GameSettings {
           muted: Boolean(parsed.muted),
           volume: safeVolume,
           voiceEnabled: false,
-          renderMode: parsed.renderMode === '3d' ? '3d' : '2d',
           inputBindings: normalizeInputBindings(parsed.inputBindings),
           dualScreenMode: 'single',
           controlModeAuto: auto,
@@ -2363,45 +2361,6 @@ function MainGameApp() {
                   <Keyboard className="w-3.5 h-3.5 text-purple-300 shrink-0" />
                   <span>{CONTROLS_UI_TEXT[settings.language].configureControlsBtn}</span>
                 </button>
-              </div>
-            </section>
-
-            {/* Visual Renderer Mode (2D Pixel Art vs 3D Three.js) */}
-            <section className="space-y-2.5">
-              <h2 className="text-sm font-semibold text-zinc-300 tracking-wide">
-                {CONTROLS_UI_TEXT[settings.language].renderModeTitle}
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                {(['2d', '3d'] as const).map((mode) => {
-                  const active = (settings.renderMode ?? '2d') === mode;
-                  const copy = CONTROLS_UI_TEXT[settings.language];
-                  return (
-                    <button
-                      key={mode}
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        setSettings((s) => ({ ...s, renderMode: mode }));
-                      }}
-                      className={`min-w-0 p-3.5 text-left border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#1d1720] border-amber-500/80 text-white'
-                          : 'bg-[#100e13] border-[#28222a] text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="font-semibold text-sm flex items-center gap-2">
-                          <Layers className="w-4 h-4 text-amber-300 shrink-0" />
-                          {mode === '2d' ? copy.render2dName : copy.render3dName}
-                        </span>
-                        {active && <span className="text-xs text-amber-400 shrink-0">●</span>}
-                      </div>
-                      <p className="text-xs text-zinc-400 leading-relaxed">
-                        {mode === '2d' ? copy.render2dDesc : copy.render3dDesc}
-                      </p>
-                    </button>
-                  );
-                })}
               </div>
             </section>
 

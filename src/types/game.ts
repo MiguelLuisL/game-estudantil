@@ -4,8 +4,6 @@ export type Difficulty = 'easy' | 'medium' | 'hard' | 'nightmare';
 
 export type ControlMode = 'keyboard' | 'touch' | 'gamepad';
 
-export type RenderMode = '2d' | '3d';
-
 export type ControlAction =
   | 'up'
   | 'down'
@@ -676,7 +674,6 @@ export interface GameSettings {
   difficulty: Difficulty;
   controlMode: ControlMode;
   controlModeAuto?: boolean;
-  renderMode?: RenderMode;
   inputBindings?: InputBindings;
   dualScreenMode?: DualScreenMode;
   dualScreenDevice?: DualScreenDeviceProfile;
