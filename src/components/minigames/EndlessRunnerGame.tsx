@@ -32,12 +32,12 @@ const VIEW_W = 860;
 const VIEW_H = 440;
 const GROUND_Y = 360;
 
-const RUNNER_SECTORS = [
-  { startDist: 0, startMult: 1.0, skyTop: '#040611', skyMid: '#0d1126', skyBot: '#1a1633', horizon: '#2b1930' },
-  { startDist: 140, startMult: 1.22, skyTop: '#070515', skyMid: '#150d2b', skyBot: '#25153c', horizon: '#3b1838' },
-  { startDist: 300, startMult: 1.44, skyTop: '#0c0512', skyMid: '#1b0b22', skyBot: '#30102d', horizon: '#4c162b' },
-  { startDist: 480, startMult: 1.66, skyTop: '#11040b', skyMid: '#260816', skyBot: '#3e0d20', horizon: '#5f1422' },
-  { startDist: 680, startMult: 1.88, skyTop: '#160307', skyMid: '#31060c', skyBot: '#4c0a12', horizon: '#751218' },
+const SKY_PALETTES = [
+  { startDist: 0, skyTop: '#040611', skyMid: '#0d1126', skyBot: '#1a1633', horizon: '#2b1930' },
+  { startDist: 140, skyTop: '#070515', skyMid: '#150d2b', skyBot: '#25153c', horizon: '#3b1838' },
+  { startDist: 300, skyTop: '#0c0512', skyMid: '#1b0b22', skyBot: '#30102d', horizon: '#4c162b' },
+  { startDist: 480, skyTop: '#11040b', skyMid: '#260816', skyBot: '#3e0d20', horizon: '#5f1422' },
+  { startDist: 680, skyTop: '#160307', skyMid: '#31060c', skyBot: '#4c0a12', horizon: '#751218' },
 ];
 
 type ObstacleKind =
@@ -101,7 +101,6 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const arenaBoxRef = useRef<HTMLDivElement | null>(null);
   const endModalRef = useRef<HTMLDivElement | null>(null);
-  const [startStageIdx, setStartStageIdx] = useState(0);
   const [runSeed, setRunSeed] = useState(0);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
@@ -113,14 +112,12 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
   onBackRef.current = onBack;
 
   const [hud, setHud] = useState({
-    stageIdx: 0,
     distance: 0,
     speedMult: 1.0,
     orbs: 0,
     hasShield: false,
     magnetActive: false,
     speedAlert: false,
-    stageAlert: false,
     crashed: false,
   });
   const crashedRef = useRef(false);
@@ -176,17 +173,6 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     inputRef.current.duckHeld = false;
     inputRef.current.slideTimer = 0;
     inputRef.current.landSlideQueued = false;
-    setPaused(false);
-    setRunSeed((s) => s + 1);
-  }, []);
-
-  const selectStage = useCallback((idx: number) => {
-    soundEngine.playUiClick();
-    inputRef.current.jumpQueued = false;
-    inputRef.current.duckHeld = false;
-    inputRef.current.slideTimer = 0;
-    inputRef.current.landSlideQueued = false;
-    setStartStageIdx(idx);
     setPaused(false);
     setRunSeed((s) => s + 1);
   }, []);
@@ -259,7 +245,6 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const startSector = RUNNER_SECTORS[startStageIdx] ?? RUNNER_SECTORS[0];
     inputRef.current = {
       jumpQueued: false,
       duckHeld: false,
@@ -267,14 +252,12 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       landSlideQueued: false,
     };
     setHud({
-      stageIdx: startStageIdx,
-      distance: startSector.startDist,
-      speedMult: startSector.startMult,
+      distance: 0,
+      speedMult: 1.0,
       orbs: 0,
       hasShield: false,
       magnetActive: false,
       speedAlert: false,
-      stageAlert: false,
       crashed: false,
     });
 
@@ -289,13 +272,11 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       squashY: 1,
     };
 
-    let activeSectorIdx = startStageIdx;
-    let distance = startSector.startDist;
-    let aliveTime = (startSector.startMult - 1.0) / 0.04;
-    let speedMult = startSector.startMult;
+    let distance = 0;
+    let aliveTime = 0;
+    let speedMult = 1.0;
     let lastTier = Math.floor(speedMult * 2);
     let speedAlertTimer = 0;
-    let stageAlertTimer = 0;
     let orbs = 0;
     let orbCombo = 0;
     let orbComboTimer = 0;
@@ -601,7 +582,6 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
           soundEngine.playRunnerSpeedUp();
         }
         if (speedAlertTimer > 0) speedAlertTimer -= dt;
-        if (stageAlertTimer > 0) stageAlertTimer -= dt;
         if (player.invuln > 0) player.invuln -= dt;
         if (magnetTimer > 0) magnetTimer = Math.max(0, magnetTimer - dt);
         if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
@@ -859,18 +839,6 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
             }
           }
         }
-
-        // Automatic sector progression based on distance milestones
-        for (let k = RUNNER_SECTORS.length - 1; k >= 0; k--) {
-          if (distance >= RUNNER_SECTORS[k].startDist) {
-            if (k > activeSectorIdx) {
-              activeSectorIdx = k;
-              stageAlertTimer = 2.0;
-              soundEngine.playRunnerSpeedUp();
-            }
-            break;
-          }
-        }
       }
 
       // Update particles, shockwaves, afterimages & floating popups
@@ -913,7 +881,13 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
 
       // 1. Atmospheric Twilight / Blood-Eclipse Sky + Stars + Drifting Clouds + Shaded Moon
       const dreadFactor = Math.min(1, (speedMult - 1.0) / 1.15);
-      const secPal = RUNNER_SECTORS[activeSectorIdx] ?? RUNNER_SECTORS[0];
+      let secPal = SKY_PALETTES[0];
+      for (let k = SKY_PALETTES.length - 1; k >= 0; k--) {
+        if (distance >= SKY_PALETTES[k].startDist) {
+          secPal = SKY_PALETTES[k];
+          break;
+        }
+      }
       const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
       skyGrad.addColorStop(0, secPal.skyTop);
       skyGrad.addColorStop(0.42, secPal.skyMid);
@@ -2334,14 +2308,12 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         lastHudSync = now;
         if (crashed) terminalHudSynced = true;
         setHud({
-          stageIdx: activeSectorIdx,
           distance: Math.floor(distance),
           speedMult: Number(speedMult.toFixed(1)),
           orbs,
           hasShield,
           magnetActive: magnetTimer > 0,
           speedAlert: speedAlertTimer > 0,
-          stageAlert: stageAlertTimer > 0,
           crashed,
         });
       }
@@ -2356,7 +2328,7 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [gender, runSeed, startStageIdx]);
+  }, [gender, runSeed]);
 
   const headerBar = (
     <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 px-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] py-1.5 sm:py-2 pt-[max(0.35rem,env(safe-area-inset-top))] bg-[#0e0b12] border-b border-[#31242b] shrink-0">
@@ -2378,22 +2350,6 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono-tabular">
-        <div className="flex items-center gap-1">
-          {RUNNER_SECTORS.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => selectStage(i)}
-              data-testid={`runner-stage-btn-${i + 1}`}
-              className={`min-h-[28px] min-w-[26px] px-1.5 border cursor-pointer shrink-0 ${
-                hud.stageIdx === i
-                  ? 'bg-red-900 border-red-400 text-white font-bold'
-                  : 'bg-[#19131c] border-[#3d2e39] text-zinc-400 hover:text-white'
-              }`}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </div>
         <div className="bg-[#161119] border border-[#362832] px-2 py-1 text-zinc-100">
           {t.runner.distance}: <span className="text-amber-300 font-bold">{hud.distance}m</span>
         </div>
@@ -2480,11 +2436,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         className="block max-w-full max-h-full aspect-[860/440] border border-[#382631] shadow-2xl touch-none"
       />
 
-      {(hud.speedAlert || hud.stageAlert) && !hud.crashed && !paused && (
+      {hud.speedAlert && !hud.crashed && !paused && (
         <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 bg-red-900/95 border border-red-400 px-4 py-1 text-xs font-bold tracking-wider text-white">
-          {hud.stageAlert
-            ? `${t.stageLabel} ${hud.stageIdx + 1}/${RUNNER_SECTORS.length}`
-            : `${t.runner.speedUpAlert} x${hud.speedMult.toFixed(1)}`}
+          {`${t.runner.speedUpAlert} x${hud.speedMult.toFixed(1)}`}
         </div>
       )}
 

@@ -4,6 +4,24 @@ export type Difficulty = 'easy' | 'medium' | 'hard' | 'nightmare';
 
 export type ControlMode = 'keyboard' | 'touch' | 'gamepad';
 
+export type RenderMode = '2d' | '3d';
+
+export type ControlAction =
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'interact'
+  | 'sprint'
+  | 'inventory'
+  | 'pause'
+  | 'shoot';
+
+export interface InputBindings {
+  keyboard: Record<ControlAction, string>;
+  gamepad: Record<ControlAction, number>;
+}
+
 export type DeviceLayout = 'smartphone' | 'tablet' | 'pc';
 
 export type Gender = 'male' | 'female';
@@ -215,7 +233,30 @@ export type RoomId =
   | 'wl_auditorium'
   | 'wl_secret_boiler_vault'
   | 'wl_boiler_basement'
-  | 'wl_inner_sanctum';
+  | 'wl_inner_sanctum'
+  // Expansão Escolar Multi-Zona (Cantina, Convívio, Cacifos & Alas DLC/Extra)
+  | 'cafeteria'
+  | 'student_lounge'
+  | 'locker_hall'
+  | 'ls_cafeteria'
+  | 'ls_student_lounge'
+  | 'rc_cafeteria'
+  | 'rc_lounge'
+  | 'fg_cafeteria'
+  | 'wl_student_lounge'
+  | 'wl_locker_wing'
+  | 'es_rest_alcove'
+  | 'es2_cafeteria'
+  | 'es4_lounge'
+  // Novas Salas Secretas das Novas Alas (Todas as Campanhas)
+  | 'secret_cafeteria_pantry'
+  | 'secret_ls_cold_storage'
+  | 'es_secret_lounge_nook'
+  | 'es2_secret_pantry'
+  | 'es4_secret_lounge_archive'
+  | 'rc_secret_pantry'
+  | 'fg_secret_kitchen_control'
+  | 'wl_secret_locker_shrine';
 
 export type ItemId =
   | 'bronze_seal'
@@ -337,7 +378,14 @@ export type ItemId =
   | 'wl_diary_page_1'
   | 'wl_diary_page_2'
   | 'wl_diary_page_3'
-  | 'wl_diary_page_4';
+  | 'wl_diary_page_4'
+  // Mochila & Novos Consumíveis Escolares
+  | 'backpack_tier_1'
+  | 'backpack_tier_2'
+  | 'cafeteria_coffee'
+  | 'vending_soda'
+  | 'school_bento'
+  | 'energy_snack';
 
 export type CheatId =
   | 'infinite_hp'
@@ -514,7 +562,24 @@ export type PropType =
   | 'fg_laser_wire'
   | 'fg_gas_valve'
   | 'wl_talisman_shrine'
-  | 'wl_labyrinth_door';
+  | 'wl_labyrinth_door'
+  // Novos Móveis & Objetos de Montagem Cutaway
+  | 'sofa_crimson'
+  | 'coffee_table'
+  | 'tv_console'
+  | 'refrigerator'
+  | 'kitchen_counter'
+  | 'folding_screen'
+  | 'patterned_rug'
+  | 'potted_plant'
+  | 'wall_poster'
+  | 'pouf_stool'
+  | 'welcome_mat'
+  | 'nightstand_lamp'
+  | 'vending_machine'
+  | 'cafeteria_table'
+  | 'backpack_pickup'
+  | 'window_blinds';
 
 export interface WorldProp {
   id: string;
@@ -555,12 +620,32 @@ export interface RoomLight {
   flicker?: boolean;
 }
 
+export type FloorZoneStyle = 'marble' | 'wood' | 'tile' | 'stone' | 'checker' | 'carpet_dots';
+
+export interface FloorZone {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  style: FloorZoneStyle;
+  trimEdge?: boolean;
+}
+
+export interface CutoutRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface RoomDefinition {
   id: RoomId;
   floor?: number;
   width: number;
   height: number;
-  floorStyle: 'marble' | 'wood' | 'tile' | 'stone';
+  floorStyle: FloorZoneStyle;
+  floorZones?: FloorZone[];
+  cutoutBlocks?: CutoutRect[];
   ambientDarkness: number;
   isSafeRoom?: boolean;
   props: WorldProp[];
@@ -591,6 +676,8 @@ export interface GameSettings {
   difficulty: Difficulty;
   controlMode: ControlMode;
   controlModeAuto?: boolean;
+  renderMode?: RenderMode;
+  inputBindings?: InputBindings;
   dualScreenMode?: DualScreenMode;
   dualScreenDevice?: DualScreenDeviceProfile;
   muted: boolean;
@@ -690,6 +777,9 @@ export interface HudSnapshot {
   stalkerStunTimer?: number;
   rcDeathsCount?: number;
   fgSavedCount?: number;
+  backpackUsed?: number;
+  backpackMax?: number;
+  backpackTier?: number;
 }
 
 export type DlcFinalGameEndingMode = 'escaped_uncaught' | 'stayed_fought_arrested';
@@ -778,6 +868,8 @@ export interface GameSaveSlot {
   rcDeathCount?: number;
   rcDiaryEntries?: RedDiaryEntry[];
   rcPlacedParts?: ItemId[];
+  backpackTier?: number;
+  speedBoostTimer?: number;
 }
 
 export type SavedRunsMap = Partial<Record<SaveSlotKey, GameSaveSlot>>;

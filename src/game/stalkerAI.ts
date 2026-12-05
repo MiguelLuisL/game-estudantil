@@ -1,4 +1,5 @@
 import { RoomDoor, RoomId, WorldProp } from '../types/game';
+import { isTileInCutout } from './pixelEnvironment';
 import { ROOMS, TILE_SIZE } from './worldData';
 
 function isStalkerForbiddenRoom(roomId: RoomId): boolean {
@@ -27,6 +28,9 @@ function isTileBlockedForStalker(
 ): boolean {
   const room = ROOMS[roomId];
   if (tx <= 0 || ty <= 0 || tx >= room.width - 1 || ty >= room.height - 1) {
+    return true;
+  }
+  if (isTileInCutout(room, tx, ty)) {
     return true;
   }
 
@@ -77,6 +81,9 @@ export function hasRoomLineOfSight(
       py < TILE_SIZE + 4 ||
       py > (room.height - 1) * TILE_SIZE - 4
     ) {
+      return false;
+    }
+    if (isTileInCutout(room, Math.floor(px / TILE_SIZE), Math.floor(py / TILE_SIZE))) {
       return false;
     }
 

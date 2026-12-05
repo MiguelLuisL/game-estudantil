@@ -1,5 +1,10 @@
 import { DialogueEmotion, Difficulty, EndingId, ItemId, Language, RoomId } from '../types/game';
 import { CHEAT_TRANSLATIONS } from './cheatTranslations';
+import {
+  EXPANSION_ITEMS_TEXT,
+  EXPANSION_ROOMS_TEXT,
+  EXPANSION_STORY_TEXT,
+} from './expansionTranslations';
 
 const ptPTCheats = CHEAT_TRANSLATIONS['pt-PT'];
 
@@ -506,6 +511,7 @@ const ptPT: TranslationDict = {
     wl_secret_boiler_vault: 'Área Secreta III — Cofre das Caldeiras',
     wl_boiler_basement: 'Cave das Caldeiras Térmicas',
     wl_inner_sanctum: 'Santuário do Labirinto Escolar',
+    ...EXPANSION_ROOMS_TEXT['pt-PT'],
   },
   items: {
     bronze_seal: { name: 'Selo de Bronze', desc: 'Um dos três selos antigos necessários para abrir o Portão Principal.' },
@@ -620,6 +626,7 @@ const ptPT: TranslationDict = {
     wl_diary_page_2: { name: 'Página II do Diário (Milita)', desc: '"Ouvi dizer que os quadros antigos da escola aprisionam quem entra após as 00:00."' },
     wl_diary_page_3: { name: 'Página III do Diário (Milita)', desc: '"O zelador guardava quatro talismãs para conter o espírito da galeria — Madeira, Fogo, Terra e Água."' },
     wl_diary_page_4: { name: 'Página IV do Diário (Milita)', desc: '"Se ficares preso comigo na escola esta noite, encontra-me no Santuário. Nunca te esqueças da tua arte, Siko."' },
+    ...EXPANSION_ITEMS_TEXT['pt-PT'],
   },
   endings: {
     good: {
@@ -836,6 +843,7 @@ const ptPT: TranslationDict = {
     wl_choose_seal: 'Selar o Labirinto por dentro e proteger a Milita para sempre (Final 2)',
   },
   story: {
+    ...EXPANSION_STORY_TEXT['pt-PT'],
     intro_1: 'O sino tocou três vezes à meia-noite... mas ninguém devia estar na Academia São Silvestre a esta hora.',
     intro_2: '{name}: "As portas trancaram-se sozinhas atrás de mim. Preciso de encontrar os 3 Selos e a Chave de Saída nos pisos superiores para escapar com vida."',
     intro_3: 'Um rangido pesado ecoa pelo corredor superior. Algo sem rosto patrulha estas salas. Se se aproximar demasiado, a minha mente vai ceder.',
@@ -883,7 +891,7 @@ const ptPT: TranslationDict = {
     f2_yumo_rescue_2: 'Yumo: "Depressa, sobe para o 3.º Piso! Não olhes para trás — eu fecho o ferrolho!"',
     yumo_intro_1: 'Yumo: "Estás salvo... por agora. O meu nome é Yumo. Sou a aluna mais nova desta escola — ou pelo menos, a última que ainda respira aqui dentro."',
     yumo_intro_2: 'Os seus olhos verdes brilham intensamente sob a luz fraca, enquanto os cabelos brancos como diamante refletem um brilho quase irreal.',
-    yumo_intro_3: 'Yumo: "Aquela criatura que te perseguiu... era o guarda-noturno de 1984. Quando os fundadores sacrificaram os alunos na cave, arrancaram-lhe o rosto para que nunca esquecesse a vigília."',
+    yumo_intro_3: 'Yumo: "Aquele fantasma que te perseguiu... é o espírito do zelador que morreu em 1984. Quando os fundadores realizaram o pacto na cave, condenaram o seu espectro a vigiar estes corredores para sempre."',
     yumo_intro_4: 'Yumo: "Aqui no 3.º Piso ele não consegue entrar facilmente. Explora o Dormitório, o Arquivo Norte e a Sala do Conselho para encontrares a Chave do 4.º Piso. A Chave de Saída da escola só está guardada no 5.º Piso."',
     yumo_talk_calm: 'Yumo: "Obrigada por não desistires, {name}. Procura pistas no Dormitório e no Arquivo Norte para abrires o cofre da Sala do Conselho."',
     yumo_talk_hint: 'Yumo: "Ouvi dizer que o ano da tragédia — 1984 — abre o cofre do Conselho. Tem cuidado quando encontrares a Chave do 4.º Piso..."',
@@ -1305,6 +1313,7 @@ const ptBR: TranslationDict = {
   pastLsHudBadge: 'Passado de Lake Street · Eco {act}/4',
   rooms: {
     ...ptPT.rooms,
+    ...EXPANSION_ROOMS_TEXT['pt-BR'],
     es_f3_lounge: '3.º Andar — Saguão de Descanso (Yumo)',
     es_f3_dormitory: '3.º Andar — Dormitório Bloqueado',
     es_f3_archive_north: '3.º Andar — Arquivo Norte',
@@ -1343,6 +1352,7 @@ const ptBR: TranslationDict = {
   },
   items: {
     ...ptPT.items,
+    ...EXPANSION_ITEMS_TEXT['pt-BR'],
     quiet_boots: { name: 'Botas Silenciosas', desc: 'Vantagem: Mova-se mais rápido e faça menos barulho ao caminhar.' },
     bandage: { name: 'Atadura Esterilizada', desc: 'Restaura +35 de Vitalidade.' },
     ls_consecrated_salt: { name: 'Sal Consagrado', desc: 'Elemento I do Ritual: quebra o selo do Espelho Amaldiçoado no 20.º Piso.' },
@@ -1365,6 +1375,7 @@ const ptBR: TranslationDict = {
   },
   story: {
     ...ptPT.story,
+    ...EXPANSION_STORY_TEXT['pt-BR'],
     intro_2: '{name}: "As portas se trancaram sozinhas atrás de mim. Preciso encontrar os 3 Selos e a Chave de Saída nos andares superiores para escapar com vida."',
     need_seals: 'O Portão Principal exige os 3 Selos ({count}/3) e a Chave de Saída escondida no 5.º Piso.',
     found_item: 'Você encontrou: {item}!',
@@ -1735,6 +1746,7 @@ const es: TranslationDict = {
     wl_secret_boiler_vault: 'Área Secreta III — Bóveda de Calderas',
     wl_boiler_basement: 'Sótano de Calderas Térmicas',
     wl_inner_sanctum: 'Santuario del Laberinto Escolar',
+    ...EXPANSION_ROOMS_TEXT.es,
   },
   items: {
     bronze_seal: { name: 'Sello de Bronce', desc: 'Uno de los tres sellos antiguos para abrir el Portón Principal.' },
@@ -1849,6 +1861,7 @@ const es: TranslationDict = {
     wl_diary_page_2: { name: 'Página II del Diario (Milita)', desc: '"Dicen que los cuadros antiguos atrapan a quien entra después de las 00:00."' },
     wl_diary_page_3: { name: 'Página III del Diario (Milita)', desc: '"El conserje guardaba cuatro talismanes: Madera, Fuego, Tierra y Agua."' },
     wl_diary_page_4: { name: 'Página IV del Diario (Milita)', desc: '"Si quedas atrapado esta noche, encuéntrame en el Santuario. Nunca olvides tu arte, Siko."' },
+    ...EXPANSION_ITEMS_TEXT.es,
   },
   endings: {
     good: {
@@ -2065,6 +2078,7 @@ const es: TranslationDict = {
     wl_choose_seal: 'Sellar el Laberinto desde dentro para salvar a Milita (Final 2)',
   },
   story: {
+    ...EXPANSION_STORY_TEXT.es,
     intro_1: 'La campana sonó tres veces a medianoche... nadie debería seguir en la Academia San Silvestre.',
     intro_2: '{name}: "Las puertas se cerraron solas. Debo encontrar los 3 Sellos y la Llave de Salida en los pisos superiores para escapar vivo."',
     intro_3: 'Un crujido pesado resuena arriba. Algo sin rostro patrulla estas aulas. Si se acerca demasiado, perderé la razón.',
@@ -2112,7 +2126,7 @@ const es: TranslationDict = {
     f2_yumo_rescue_2: 'Yumo: "¡Rápido, sube al Piso 3! No mires atrás, ¡yo trabo la puerta!"',
     yumo_intro_1: 'Yumo: "Estás a salvo... por ahora. Soy Yumo, la estudiante más joven de la escuela — la última que sigue con vida aquí."',
     yumo_intro_2: 'Sus ojos verdes brillan intensamente bajo la penumbra, y su cabello blanco como el diamante refleja destellos cristalinos.',
-    yumo_intro_3: 'Yumo: "Esa criatura era el velador de 1984. Cuando los fundadores sacrificaron estudiantes en el sótano, le arrancaron el rostro para condenarlo a patrullar eternamente."',
+    yumo_intro_3: 'Yumo: "Ese fantasma que te perseguía... es el espíritu del conserje que murió en 1984. Cuando los fundadores sellaron el pacto en el sótano, condenaron su alma a vigilar estos pasillos eternamente."',
     yumo_intro_4: 'Yumo: "En el Piso 3 estamos tranquilos. Explora el Dormitorio, el Archivo Norte y la Sala del Consejo para hallar la Llave del Piso 4. La Llave de Salida solo está en el Piso 5."',
     yumo_talk_calm: 'Yumo: "Gracias por seguir adelante, {name}. Busca pistas en el Dormitorio y el Archivo Norte para abrir la caja fuerte del Consejo."',
     yumo_talk_hint: 'Yumo: "El año de la tragedia — 1984 — abre la caja fuerte del Consejo. Ten cuidado al tomar la Llave del Piso 4..."',
@@ -2740,6 +2754,7 @@ const fr: TranslationDict = {
     wl_secret_boiler_vault: 'Zone Secrète III — Coffre des Chaudières',
     wl_boiler_basement: 'Sous-sol des Chaudières Thermiques',
     wl_inner_sanctum: 'Sanctuaire du Labyrinthe Scolaire',
+    ...EXPANSION_ROOMS_TEXT.fr,
   },
   items: {
     bronze_seal: { name: 'Sceau de Bronze', desc: 'Un des trois sceaux anciens pour ouvrir le Portail Principal.' },
@@ -2854,6 +2869,7 @@ const fr: TranslationDict = {
     wl_diary_page_2: { name: 'Page II du Journal (Milita)', desc: '« On dit que les anciens tableaux retiennent quiconque entre après 00:00. »' },
     wl_diary_page_3: { name: 'Page III du Journal (Milita)', desc: '« Le concierge gardait quatre talismans : Bois, Feu, Terre et Eau. »' },
     wl_diary_page_4: { name: 'Page IV du Journal (Milita)', desc: '« Si tu restes piégé cette nuit, retrouve-moi au Sanctuaire. N’oublie jamais ton art, Siko. »' },
+    ...EXPANSION_ITEMS_TEXT.fr,
   },
   endings: {
     good: {
@@ -3070,6 +3086,7 @@ const fr: TranslationDict = {
     wl_choose_seal: 'Sceller le Labyrinthe de l’intérieur pour protéger Milita (Fin 2)',
   },
   story: {
+    ...EXPANSION_STORY_TEXT.fr,
     intro_1: 'La cloche a sonné trois fois à minuit... personne ne devrait encore être à l’Académie.',
     intro_2: '{name} : "Les portes se sont verrouillées toutes seules. Je dois trouver les 3 Sceaux et la Clé de Sortie aux étages supérieurs."',
     intro_3: 'Un craquement lourd résonne à l’étage. Quelque chose sans visage rôde ici. S’il approche trop, je perdrai l’esprit.',
@@ -3117,7 +3134,7 @@ const fr: TranslationDict = {
     f2_yumo_rescue_2: 'Yumo : "Vite, monte au 3e Étage ! Ne te retourne pas !"',
     yumo_intro_1: 'Yumo : "Tu es en sécurité... pour l’instant. Je m’appelle Yumo, la plus jeune élève de l’école."',
     yumo_intro_2: 'Ses yeux verts luisent dans la pénombre tandis que ses cheveux couleur diamant scintillent doucement.',
-    yumo_intro_3: 'Yumo : "Ce monstre était le gardien de 1984. Les fondateurs lui ont arraché le visage après le rituel pour qu’il garde ces murs à jamais."',
+    yumo_intro_3: 'Yumo : "Ce spectre qui te poursuivait... est le fantôme du concierge mort en 1984. Après le pacte dans le sous-sol, les fondateurs ont condamné son esprit à hanter et surveiller ces couloirs à jamais."',
     yumo_intro_4: 'Yumo : "Le 3e Étage est calme. Fouille le Dortoir, les Archives et le Conseil pour obtenir la Clé du 4e Étage. La Clé de Sortie est au 5e Étage."',
     yumo_talk_calm: 'Yumo : "Courage, {name}. Cherche des indices dans le Dortoir et les Archives Nord pour le coffre du Conseil."',
     yumo_talk_hint: 'Yumo : "L’année du drame — 1984 — ouvre le coffre du Conseil. Fais attention quand tu auras la Clé du 4e Étage..."',
@@ -3745,6 +3762,7 @@ const en: TranslationDict = {
     wl_secret_boiler_vault: 'Secret Area III — Boiler Vault',
     wl_boiler_basement: 'Thermal Boiler Basement',
     wl_inner_sanctum: 'Inner Labyrinth Sanctum',
+    ...EXPANSION_ROOMS_TEXT.en,
   },
   items: {
     bronze_seal: { name: 'Bronze Seal', desc: 'One of three ancient seals required to unlock the Main Gate.' },
@@ -3859,6 +3877,7 @@ const en: TranslationDict = {
     wl_diary_page_2: { name: 'Diary Page II (Milita)', desc: '"They say the old gallery paintings trap anyone who enters past 00:00."' },
     wl_diary_page_3: { name: 'Diary Page III (Milita)', desc: '"The janitor guarded four elemental seals against the gallery spirit: Wood, Fire, Earth, and Water."' },
     wl_diary_page_4: { name: 'Diary Page IV (Milita)', desc: '"If you get trapped inside with me tonight, meet me at the Sanctum. Never lose your art, Siko."' },
+    ...EXPANSION_ITEMS_TEXT.en,
   },
   endings: {
     good: {
@@ -4075,6 +4094,7 @@ const en: TranslationDict = {
     wl_choose_seal: 'Seal the Labyrinth from within to protect Milita forever (Ending 2)',
   },
   story: {
+    ...EXPANSION_STORY_TEXT.en,
     intro_1: 'The bell rang three times at midnight... nobody should still be inside Saint Silvestre Academy.',
     intro_2: '{name}: "The doors locked behind me on their own. I need the 3 School Seals and the Exit Key hidden on the upper floors to get out alive."',
     intro_3: 'Heavy floorboards creak upstairs. Something faceless stalks these halls. If it gets too close, my sanity will shatter.',
@@ -4122,7 +4142,7 @@ const en: TranslationDict = {
     f2_yumo_rescue_2: 'Yumo: "Quick, up to Floor 3! Don’t look back — I’ll bolt it shut!"',
     yumo_intro_1: 'Yumo: "You’re safe... for now. My name is Yumo. I’m the youngest student in this academy — or at least the last one still breathing."',
     yumo_intro_2: 'Her emerald green eyes glow softly in the gloom, while her diamond-white hair shimmers with crystalline light.',
-    yumo_intro_3: 'Yumo: "That thing chasing you was the 1984 night watchman. When the founders sacrificed students downstairs, they tore off his face so his vigil would never end."',
+    yumo_intro_3: 'Yumo: "That ghost chasing you... is the spirit of the school janitor who died in 1984. When the founders sealed their pact downstairs, his restless soul was bound to patrol these hallways forever."',
     yumo_intro_4: 'Yumo: "Floor 3 is calm — he can’t enter easily yet. Explore the Dormitory, North Archive, and Council Room for the Floor 4 Key. The School Exit Key is locked away on Floor 5."',
     yumo_talk_calm: 'Yumo: "Thank you for not giving up, {name}. Search the Dormitory and North Archive for clues to open the Council safe."',
     yumo_talk_hint: 'Yumo: "The year of the tragedy — 1984 — opens the Council safe. Be ready the moment you claim the Floor 4 Key..."',
@@ -4750,6 +4770,7 @@ const it: TranslationDict = {
     wl_secret_boiler_vault: 'Area Segreta III — Camera delle Caldaie',
     wl_boiler_basement: 'Sotterraneo delle Caldaie Termiche',
     wl_inner_sanctum: 'Santuario del Labirinto Scolastico',
+    ...EXPANSION_ROOMS_TEXT.it,
   },
   items: {
     bronze_seal: { name: 'Sigillo di Bronzo', desc: 'Uno dei tre sigilli antichi per aprire il Cancello Principale.' },
@@ -4864,6 +4885,7 @@ const it: TranslationDict = {
     wl_diary_page_2: { name: 'Pagina II del Diario (Milita)', desc: '"Dicono che i quadri antichi intrappolino chiunque entri dopo le 00:00."' },
     wl_diary_page_3: { name: 'Pagina III del Diario (Milita)', desc: '"Il bidello custodiva quattro talismani: Legno, Fuoco, Terra e Acqua."' },
     wl_diary_page_4: { name: 'Pagina IV del Diario (Milita)', desc: '"Se resti intrappolato stanotte, raggiungimi al Santuario. Non dimenticare mai la tua arte, Siko."' },
+    ...EXPANSION_ITEMS_TEXT.it,
   },
   endings: {
     good: {
@@ -5080,6 +5102,7 @@ const it: TranslationDict = {
     wl_choose_seal: 'Sigillare il Labirinto dall’interno per salvare Milita (Finale 2)',
   },
   story: {
+    ...EXPANSION_STORY_TEXT.it,
     intro_1: 'La campana ha suonato tre volte a mezzanotte... nessuno dovrebbe trovarsi ancora nell’Accademia.',
     intro_2: '{name}: "Le porte si sono chiuse da sole. Devo trovare i 3 Sigilli e la Chiave di Uscita ai piani superiori per fuggire vivo."',
     intro_3: 'Un scricchiolio pesante echeggia al piano superiore. Qualcosa senza volto pattuglia queste aule.',
@@ -5127,7 +5150,7 @@ const it: TranslationDict = {
     f2_yumo_rescue_2: 'Yumo: "Presto, sali al 3° Piano! Non voltarti!"',
     yumo_intro_1: 'Yumo: "Sei al sicuro... per ora. Mi chiamo Yumo, la studentessa più giovane della scuola."',
     yumo_intro_2: 'I suoi occhi verdi brillano nel buio mentre i capelli color diamante riflettono una luce cristallina.',
-    yumo_intro_3: 'Yumo: "Quel mostro era il guardiano del 1984. Gli strapparono il volto dopo il rituale affinché vegliasse in eterno."',
+    yumo_intro_3: 'Yumo: "Quel fantasma che ti inseguiva... è lo spirito del custode morto nel 1984. Dopo il patto nei sotterranei, la sua anima fu condannata a vigilare questi corridoi per sempre."',
     yumo_intro_4: 'Yumo: "Al 3° Piano c’è calma. Esplora Dormitorio, Archivio e Consiglio per la Chiave del 4° Piano. La Chiave di Uscita è solo al 5° Piano."',
     yumo_talk_calm: 'Yumo: "Grazie per non arrenderti, {name}. Cerca indizi nel Dormitorio e nell’Archivio Nord."',
     yumo_talk_hint: 'Yumo: "L’anno della tragedia — 1984 — apre la cassaforte del Consiglio. Stai attento quando prenderai la Chiave del 4° Piano..."',
@@ -5755,6 +5778,7 @@ const zhCN: TranslationDict = {
     wl_secret_boiler_vault: '秘密区域 III — 锅炉密室',
     wl_boiler_basement: '热能锅炉地下室',
     wl_inner_sanctum: '校园迷宫内殿圣坛',
+    ...EXPANSION_ROOMS_TEXT['zh-CN'],
   },
   items: {
     bronze_seal: { name: '青铜封印', desc: '打开校园大门所需的三枚古老封印之一。' },
@@ -5869,6 +5893,7 @@ const zhCN: TranslationDict = {
     wl_diary_page_2: { name: '日记残页 II（米莉塔）', desc: '“听说学校老画廊的画作会困住所有 00:00 后进入的人。”' },
     wl_diary_page_3: { name: '日记残页 III（米莉塔）', desc: '“校工曾经守着四枚护符压制画廊怨灵：木、火、土、水。”' },
     wl_diary_page_4: { name: '日记残页 IV（米莉塔）', desc: '“如果你今晚也和我一起被困住了，就来圣坛找我。永远别忘记你的画笔，Siko。”' },
+    ...EXPANSION_ITEMS_TEXT['zh-CN'],
   },
   endings: {
     good: {
@@ -6085,6 +6110,7 @@ const zhCN: TranslationDict = {
     wl_choose_seal: '从内部封印白夜迷宫，永远守护米莉塔（结局 2）',
   },
   story: {
+    ...EXPANSION_STORY_TEXT['zh-CN'],
     intro_1: '午夜钟声响了三下……此时本不该有任何人留在圣西尔维斯特学院。',
     intro_2: '{name}：“大门在身后自己锁死了。我必须找到 3 枚封印以及高层中的离开钥匙才能活着出去。”',
     intro_3: '楼上传来沉重的木板吱呀声。某个没有脸的存在正在巡逻。它靠得太近时，我的理智会崩溃。',
@@ -6132,7 +6158,7 @@ const zhCN: TranslationDict = {
     f2_yumo_rescue_2: 'Yumo：“快！爬上3楼！别回头，我来顶住门闩！”',
     yumo_intro_1: 'Yumo：“暂时安全了……我叫 Yumo，是这所学院年纪最小的学生——也是最后一个还活着的人。”',
     yumo_intro_2: '她翠绿色的双眸在微光中闪耀，如钻石般晶莹的白发散发着奇异微光。',
-    yumo_intro_3: 'Yumo：“刚才追你的怪物，原本是1984年的夜班守卫。创校者在地下献祭学生时撕下了他的脸，诅咒他永远巡逻。”',
+    yumo_intro_3: 'Yumo：“刚才追你的幽灵……正是1984年死去的校工冤魂。创校者在地下室结下血契后，他的灵魂便被诅咒永远巡视这些走廊。”',
     yumo_intro_4: 'Yumo：“3楼很平静，他一时进不来。你去探索宿舍、北侧档案室和理事会室寻找4楼钥匙。学校的离开钥匙藏在5楼。”',
     yumo_talk_calm: 'Yumo：“谢谢你没有放弃，{name}。去宿舍和北侧档案室找找开启保险箱的密码线索吧。”',
     yumo_talk_hint: 'Yumo：“悲剧发生的那一年——1984——可以打开理事会的保险箱。拿到4楼钥匙时千万小心……”',

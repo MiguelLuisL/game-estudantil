@@ -24,7 +24,17 @@ const LANG_BCP47_CANDIDATES: Record<Language, string[]> = {
   fr: ['fr-FR', 'fr-CA', 'fr'],
   en: ['en-US', 'en-GB', 'en'],
   it: ['it-IT', 'it'],
-  'zh-CN': ['zh-CN', 'zh-Hans', 'zh_CN', 'zh'],
+  'zh-CN': ['zh-CN', 'zh-Hans', 'zh-TW', 'zh_CN', 'zh'],
+};
+
+const LANG_PROSODY: Record<Language, { rateMul: number; pitchMul: number; arcHz: number }> = {
+  'pt-PT': { rateMul: 0.99, pitchMul: 0.98, arcHz: 0.11 },
+  'pt-BR': { rateMul: 1.02, pitchMul: 1.03, arcHz: 0.14 },
+  es: { rateMul: 1.03, pitchMul: 1.01, arcHz: 0.13 },
+  fr: { rateMul: 0.97, pitchMul: 1.02, arcHz: 0.1 },
+  en: { rateMul: 1.01, pitchMul: 1.0, arcHz: 0.11 },
+  it: { rateMul: 1.03, pitchMul: 1.04, arcHz: 0.15 },
+  'zh-CN': { rateMul: 0.96, pitchMul: 1.05, arcHz: 0.18 },
 };
 
 const FEMALE_SPEAKERS = new Set<SpeakerType>([
@@ -69,19 +79,25 @@ const FEMALE_VOICE_HINTS = [
   'raquel',
   'francisca',
   'luciana',
+  'thalita',
   'vitoria',
   'monica',
   'paulina',
+  'elena',
   'helena',
   'amelie',
   'hortense',
   'denise',
   'samantha',
   'victoria',
+  'jenny',
+  'aria',
   'karen',
   'alice',
   'elsa',
+  'isabella',
   'xiaoxiao',
+  'xiaoyi',
   'tingting',
   'huihui',
   'yaoyao',
@@ -92,20 +108,26 @@ const MALE_VOICE_HINTS = [
   'male',
   'man',
   'duarte',
+  'diogo',
   'cristiano',
   'daniel',
   'antonio',
+  'alvaro',
   'jorge',
   'pablo',
   'henri',
+  'remy',
   'thomas',
   'alex',
   'david',
+  'guy',
   'mark',
   'diego',
   'luca',
   'cosimo',
   'yunxi',
+  'yunjian',
+  'yunyang',
   'kangkang',
 ];
 
@@ -133,9 +155,9 @@ function getBaseProfile(speaker: SpeakerType, playerGender: Gender): VoiceProfil
     case 'red_girl':
       return { pitch: 1.32, rate: 0.89, f0Hz: 274, formantScale: 1.26 };
     case 'stalker':
-      return { pitch: 0.68, rate: 0.86, f0Hz: 86, formantScale: 0.82 };
+      return { pitch: 0.65, rate: 0.85, f0Hz: 82, formantScale: 0.80 };
     case 'janitor':
-      return { pitch: 0.72, rate: 0.88, f0Hz: 94, formantScale: 0.85 };
+      return { pitch: 0.70, rate: 0.87, f0Hz: 90, formantScale: 0.84 };
     case 'fg_puppet':
       return { pitch: 1.42, rate: 0.93, f0Hz: 285, formantScale: 1.32 };
     case 'fg_teacher':
@@ -143,13 +165,13 @@ function getBaseProfile(speaker: SpeakerType, playerGender: Gender): VoiceProfil
     case 'wl_milita':
       return { pitch: 1.16, rate: 1.01, f0Hz: 224, formantScale: 1.16 };
     case 'wl_spirit':
-      return { pitch: 0.76, rate: 0.85, f0Hz: 98, formantScale: 0.84 };
+      return { pitch: 0.74, rate: 0.85, f0Hz: 96, formantScale: 0.84 };
     case 'mother':
       return { pitch: 1.08, rate: 0.96, f0Hz: 198, formantScale: 1.12 };
     case 'night_guard':
       return { pitch: 0.82, rate: 0.92, f0Hz: 108, formantScale: 0.90 };
     case 'guardian_ghost':
-      return { pitch: 0.76, rate: 0.89, f0Hz: 104, formantScale: 0.88 };
+      return { pitch: 0.72, rate: 0.88, f0Hz: 96, formantScale: 0.85 };
     case 'sebastian':
     case 'mateus_1984':
     case 'first_victim':
@@ -205,7 +227,7 @@ function applyEmotionOffset(base: VoiceProfile, emotion: DialogueEmotion): Voice
 
 function splitSpeechChunks(text: string, maxChunkLen = 175): string[] {
   if (text.length <= maxChunkLen) return [text];
-  const sentences = text.match(/[^.!?…;]+[.!?…;]*\s*/g) ?? [text];
+  const sentences = text.match(/[^.!?…;。！？；]+[.!?…;。！？；]*\s*/g) ?? [text];
   const chunks: string[] = [];
   let current = '';
   for (const rawPart of sentences) {
@@ -217,6 +239,11 @@ function splitSpeechChunks(text: string, maxChunkLen = 175): string[] {
       if (current) chunks.push(current);
       if (part.length <= maxChunkLen) {
         current = part;
+      } else if (/[\u4e00-\u9fff]/.test(part) && !/\s/.test(part)) {
+        for (let i = 0; i < part.length; i += maxChunkLen) {
+          chunks.push(part.slice(i, i + maxChunkLen));
+        }
+        current = '';
       } else {
         const words = part.split(/\s+/);
         let sub = '';
@@ -245,6 +272,8 @@ const VOWEL_FORMANTS: Record<string, [number, number, number]> = {
   u: [330, 740, 2280],
 };
 
+const VOWEL_KEYS = ['a', 'e', 'i', 'o', 'u'] as const;
+
 function getFormantsForWord(word: string): [number, number, number] {
   const norm = word
     .toLowerCase()
@@ -253,13 +282,14 @@ function getFormantsForWord(word: string): [number, number, number] {
   for (const ch of norm) {
     if (VOWEL_FORMANTS[ch]) return VOWEL_FORMANTS[ch];
   }
-  return VOWEL_FORMANTS.e;
+  const code = word.charCodeAt(0) || 0;
+  return VOWEL_FORMANTS[VOWEL_KEYS[code % VOWEL_KEYS.length]];
 }
 
 class VoiceEngine {
   private muted = false;
   private volume = 0.75;
-  private enabled = true;
+  private enabled = false;
   private language: Language = 'pt-PT';
   private voices: SpeechSynthesisVoice[] = [];
   private listenersAttached = false;
@@ -529,11 +559,19 @@ class VoiceEngine {
         FEMALE_VOICE_HINTS.some((hint) => m.nameLower.includes(hint))
       );
       if (fem) return { voice: fem.voice, langTag: fem.voice.lang || defaultLangTag };
+      const nonMale = langMatches.find(
+        (m) => !MALE_VOICE_HINTS.some((hint) => m.nameLower.includes(hint))
+      );
+      if (nonMale) return { voice: nonMale.voice, langTag: nonMale.voice.lang || defaultLangTag };
     } else if (wantMale) {
       const mal = langMatches.find((m) =>
         MALE_VOICE_HINTS.some((hint) => m.nameLower.includes(hint))
       );
       if (mal) return { voice: mal.voice, langTag: mal.voice.lang || defaultLangTag };
+      const nonFem = langMatches.find(
+        (m) => !FEMALE_VOICE_HINTS.some((hint) => m.nameLower.includes(hint))
+      );
+      if (nonFem) return { voice: nonFem.voice, langTag: nonFem.voice.lang || defaultLangTag };
     }
 
     const localFirst = langMatches.find((m) => m.voice.localService) ?? langMatches[0];
@@ -603,38 +641,16 @@ class VoiceEngine {
   }
 
   replayLast() {
-    if (!this.lastRequest || this.muted || !this.enabled) return;
-    this.userHasInteracted = true;
-    this.ensureAudioContext();
-    this.speak(
-      this.lastRequest.text,
-      this.lastRequest.speaker,
-      this.lastRequest.emotion,
-      this.lastRequest.playerGender
-    );
+    return;
   }
 
   speak(
-    rawText: string,
-    speaker: SpeakerType,
-    emotion: DialogueEmotion = 'neutral',
-    playerGender: Gender = 'male'
+    _rawText: string,
+    _speaker: SpeakerType,
+    _emotion: DialogueEmotion = 'neutral',
+    _playerGender: Gender = 'male'
   ) {
-    const cleanText = rawText
-      .replace(/[*_`~#<>]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!cleanText) return;
-
-    this.lastRequest = { text: cleanText, speaker, emotion, playerGender };
-    if (this.muted || !this.enabled || this.volume <= 0.01) return;
-
-    this.pendingOnUnlock = null;
-    const token = ++this.speakToken;
-    this.clearActivePlayback(true);
-    this.ensureAudioContext();
-
-    this.dispatchDubbing(token, cleanText, speaker, emotion, playerGender).catch(() => {});
+    return;
   }
 
   private async dispatchDubbing(
@@ -833,7 +849,13 @@ class VoiceEngine {
     }
 
     const base = getBaseProfile(speaker, playerGender);
-    const tuned = applyEmotionOffset(base, emotion);
+    const prosody = LANG_PROSODY[this.language] ?? LANG_PROSODY.en;
+    const tunedBase = applyEmotionOffset(base, emotion);
+    const tuned = {
+      ...tunedBase,
+      pitch: Math.max(0.5, Math.min(1.85, tunedBase.pitch * prosody.pitchMul)),
+      rate: Math.max(0.68, Math.min(1.42, tunedBase.rate * prosody.rateMul)),
+    };
     // Keep chunks <=115 chars so Chromium never hits its ~15s speechSynthesis silent stall
     const chunks = splitSpeechChunks(cleanText, 115);
 
@@ -985,14 +1007,26 @@ class VoiceEngine {
       if (token !== this.speakToken || ctx.state === 'closed') return;
 
       const base = getBaseProfile(speaker, playerGender);
-      const tuned = applyEmotionOffset(base, emotion);
+      const prosody = LANG_PROSODY[this.language] ?? LANG_PROSODY.en;
+      const tunedBase = applyEmotionOffset(base, emotion);
+      const tuned = {
+        ...tunedBase,
+        f0Hz: tunedBase.f0Hz * prosody.pitchMul,
+        rate: tunedBase.rate * prosody.rateMul,
+      };
       const isEerie = GHOST_OR_EERIE_SPEAKERS.has(speaker);
       const isNarrator = speaker === 'narrator';
+      const isMaleJanitorGhost =
+        speaker === 'stalker' || speaker === 'guardian_ghost' || speaker === 'janitor';
 
-      const rawWords = cleanText.split(/\s+/).filter(Boolean);
+      // Tokenize CJK characters individually so Mandarin Chinese has expressive multi-syllable prosody
+      const hasCjk = /[\u4e00-\u9fff]/.test(cleanText);
+      const rawWords = hasCjk
+        ? (cleanText.match(/[\u4e00-\u9fff][，。！？；、]?|[A-Za-z0-9']+|[.,!?;:…]/g) ?? [cleanText])
+        : cleanText.split(/\s+/).filter(Boolean);
       const maxSyllables = Math.min(120, Math.max(4, rawWords.length * 2));
       const speedFactor = 1 / tuned.rate;
-      const stepMs = Math.round((isNarrator ? 124 : 106) * speedFactor);
+      const stepMs = Math.round((isNarrator ? 122 : hasCjk ? 116 : 104) * speedFactor);
 
       this.emitState({ speaking: true, speaker, mode: 'synth' });
 
@@ -1021,35 +1055,61 @@ class VoiceEngine {
 
       for (let wi = 0; wi < rawWords.length && sylCount < maxSyllables; wi++) {
         const word = rawWords[wi];
-        const sylsInWord = word.length > 7 ? 3 : word.length > 3 ? 2 : 1;
+        const sylsInWord = hasCjk ? 1 : word.length > 7 ? 3 : word.length > 3 ? 2 : 1;
         const [f1Base, f2Base, f3Base] = getFormantsForWord(word);
-        const hasPause = /[.,!?;:…]$/.test(word);
-        const isQuestion = /\?$/.test(word);
-        const isExclaim = /!$/.test(word);
+        const hasPause = /[.,!?;:…，。！？；、]$/.test(word);
+        const isQuestion = /[?？]$/.test(word);
+        const isExclaim = /[!！]$/.test(word);
 
         for (let s = 0; s < sylsInWord && sylCount < maxSyllables; s++) {
           const delayMs = cursorMs;
           const wordProgress = wi / Math.max(1, rawWords.length - 1);
           const localSylIdx = sylCount;
+          const toneType = hasCjk ? (word.charCodeAt(0) + localSylIdx) % 4 : 0;
           const timerId = window.setTimeout(() => {
             if (stopped || token !== this.speakToken || ctx.state !== 'running') return;
 
             const t0 = ctx.currentTime;
             const durSec = Math.max(0.068, Math.min(0.135, (stepMs / 1000) * 0.9));
 
-            let f0 = tuned.f0Hz * (0.94 + Math.sin(wordProgress * Math.PI) * 0.11);
+            let f0 = tuned.f0Hz * (0.94 + Math.sin(wordProgress * Math.PI) * prosody.arcHz);
             if (isQuestion) f0 *= 1.16;
             if (isExclaim) f0 *= 1.1;
             if (emotion === 'panicked') f0 *= 0.96 + (localSylIdx % 2) * 0.1;
 
+            let f0End = f0 * (isQuestion ? 1.12 : 0.93);
+            if (hasCjk) {
+              if (toneType === 1) f0End = f0 * 1.16;
+              else if (toneType === 2) {
+                f0 *= 0.9;
+                f0End = f0 * 1.12;
+              } else if (toneType === 3) {
+                f0 *= 1.12;
+                f0End = f0 * 0.78;
+              }
+            }
+
             const src = ctx.createOscillator();
             src.type = isEerie ? 'sawtooth' : 'triangle';
             src.frequency.setValueAtTime(f0, t0);
-            src.frequency.exponentialRampToValueAtTime(
-              Math.max(60, f0 * (isQuestion ? 1.12 : 0.93)),
-              t0 + durSec
-            );
+            src.frequency.exponentialRampToValueAtTime(Math.max(58, f0End), t0 + durSec);
             activeOscs.add(src);
+
+            // Spectral sub-octave drone for the 1984 Male Janitor Ghost & Vigilante
+            if (isMaleJanitorGhost) {
+              const subOsc = ctx.createOscillator();
+              const subGain = ctx.createGain();
+              subOsc.type = 'sine';
+              subOsc.frequency.setValueAtTime(Math.max(45, f0 * 0.5), t0);
+              subGain.gain.setValueAtTime(0.001, t0);
+              subGain.gain.linearRampToValueAtTime(0.26, t0 + durSec * 0.3);
+              subGain.gain.exponentialRampToValueAtTime(0.001, t0 + durSec);
+              subOsc.connect(subGain);
+              subGain.connect(masterGain);
+              activeOscs.add(subOsc);
+              subOsc.start(t0);
+              subOsc.stop(t0 + durSec + 0.02);
+            }
 
             let lfo: OscillatorNode | null = null;
             if (isEerie || emotion === 'scared' || emotion === 'panicked') {

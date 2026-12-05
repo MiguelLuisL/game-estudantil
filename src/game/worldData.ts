@@ -1,8 +1,9 @@
 import { RoomDefinition, RoomId } from '../types/game';
+import { applySchoolExpansion } from './schoolExpansionData';
 
 export const TILE_SIZE = 48;
 
-export const ROOMS: Record<RoomId, RoomDefinition> = {
+export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
   atrium: {
     id: 'atrium',
     floor: 1,
@@ -4127,4 +4128,4 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
       { id: 'wlsanc_altar', type: 'wl_talisman_shrine', x: 8, y: 7, w: 2, h: 2, solid: true, interactId: 'wl_final_diary_ritual' },
     ],
   },
-};
+});

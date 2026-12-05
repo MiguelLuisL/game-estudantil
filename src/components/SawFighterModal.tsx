@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw, Shield, Sparkles, Swords } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { voiceEngine } from '../audio/voiceEngine';
 import { Difficulty, Gender, Language } from '../types/game';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
 import { getActiveGamepad } from '../utils/gamepad';
@@ -348,7 +347,6 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
     let lastHudSync = 0;
 
     soundEngine.playFightSpecial();
-    voiceEngine.speak(`${copy.roundLabel} 1. ${copy.fightAnnounce}`, 'fg_puppet', 'menacing', gender);
 
     const addSparks = (x: number, y: number, color: string, count = 10) => {
       for (let i = 0; i < count; i++) {
@@ -379,7 +377,6 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
       aiCooldown = 0.65;
       banner = `${round >= 3 ? copy.finalRoundLabel : `${copy.roundLabel} ${round}`} · ${copy.fightAnnounce}`;
       soundEngine.playFightSpecial();
-      voiceEngine.speak(banner, 'fg_puppet', 'menacing', gender);
     };
 
     const drawFighter = (
@@ -835,12 +832,6 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
               banner = copy.koAnnounce;
             }
             soundEngine.playFightKO();
-            voiceEngine.speak(
-              boss.hp <= 0 ? `${copy.koAnnounce} ${copy.youWinMatch}` : copy.koAnnounce,
-              boss.hp <= 0 ? 'narrator' : 'janitor',
-              boss.hp <= 0 ? 'determined' : 'menacing',
-              gender
-            );
             shakeTimer = 0.3;
           }
         }
@@ -983,7 +974,6 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
       window.clearTimeout(victoryTimer);
-      voiceEngine.stop();
     };
   }, [
     copy.fightAnnounce,

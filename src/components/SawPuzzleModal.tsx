@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Scissors, ShieldAlert, Volume2, Wrench, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Scissors, ShieldAlert, Wrench, X } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { voiceEngine } from '../audio/voiceEngine';
 import { Difficulty, Language } from '../types/game';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
@@ -402,11 +401,6 @@ export const SawPuzzleModal: React.FC<SawPuzzleModalProps> = ({
   });
 
   useEffect(() => {
-    voiceEngine.speak(`${trial.title}. ${trial.clue}`, 'fg_puppet', 'menacing', 'male');
-    return () => voiceEngine.stop();
-  }, [trial.clue, trial.title]);
-
-  useEffect(() => {
     if (solved) return;
     const id = window.setInterval(() => {
       setTimeLeft((prev) => {
@@ -416,7 +410,6 @@ export const SawPuzzleModal: React.FC<SawPuzzleModalProps> = ({
             timedOutRef.current = true;
             window.clearInterval(id);
             soundEngine.playSawBuzz();
-            voiceEngine.speak(copy.wrongPenalty, 'fg_puppet', 'menacing', 'male');
             window.setTimeout(() => onTimeOut(), 160);
           }
           return 0;
@@ -432,7 +425,6 @@ export const SawPuzzleModal: React.FC<SawPuzzleModalProps> = ({
 
   const applyWrong = useCallback(() => {
     soundEngine.playSawBuzz();
-    voiceEngine.speak(copy.wrongPenalty, 'fg_puppet', 'menacing', 'male');
     setStatusError(copy.wrongPenalty);
     setTimeLeft((prev) => {
       const next = Math.max(0, prev - penaltySec);
@@ -530,19 +522,8 @@ export const SawPuzzleModal: React.FC<SawPuzzleModalProps> = ({
         </div>
 
         {/* Clue banner */}
-        <div className="bg-[#140d12] border border-[#312229] px-3.5 py-2.5 text-xs sm:text-sm text-zinc-200 leading-relaxed flex items-start justify-between gap-2.5">
+        <div className="bg-[#140d12] border border-[#312229] px-3.5 py-2.5 text-xs sm:text-sm text-zinc-200 leading-relaxed">
           <span>{trial.clue}</span>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playUiClick();
-              voiceEngine.speak(`${trial.title}. ${trial.clue}`, 'fg_puppet', 'menacing', 'male');
-            }}
-            aria-label={trial.title}
-            className="p-1.5 bg-[#1d1419] hover:bg-red-950 border border-red-800/60 text-red-200 cursor-pointer shrink-0"
-          >
-            <Volume2 className="w-3.5 h-3.5" />
-          </button>
         </div>
 
         {/* Puzzle body */}

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Candy, Pause, RotateCcw, Sparkles, Trophy, Zap } from 'lucide-react';
+import { ArrowLeft, Candy, Pause, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode, Gender } from '../../types/game';
@@ -50,25 +50,14 @@ interface FloatingPopup {
   life: number;
 }
 
-interface CandyStageDef {
-  durationSec: number;
-  targetScore: number;
-  maxEntities: number;
-  spawnInterval: number;
-  skullChance: number;
-  skullSpeed: number;
-}
-
 const ARENA_W = 860;
 const ARENA_H = 520;
 
-const CANDY_STAGES: CandyStageDef[] = [
-  { durationSec: 45, targetScore: 300, maxEntities: 12, spawnInterval: 0.72, skullChance: 0.16, skullSpeed: 56 },
-  { durationSec: 50, targetScore: 550, maxEntities: 14, spawnInterval: 0.65, skullChance: 0.21, skullSpeed: 74 },
-  { durationSec: 55, targetScore: 850, maxEntities: 16, spawnInterval: 0.58, skullChance: 0.25, skullSpeed: 90 },
-  { durationSec: 60, targetScore: 1200, maxEntities: 18, spawnInterval: 0.52, skullChance: 0.29, skullSpeed: 108 },
-  { durationSec: 65, targetScore: 1650, maxEntities: 20, spawnInterval: 0.46, skullChance: 0.33, skullSpeed: 126 },
-];
+const GAME_DURATION_SEC = 120;
+const MAX_ENTITIES = 15;
+const SPAWN_INTERVAL = 0.6;
+const SKULL_CHANCE = 0.22;
+const SKULL_SPEED = 78;
 
 export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
   t,
@@ -82,10 +71,8 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const arenaBoxRef = useRef<HTMLDivElement | null>(null);
   const endModalRef = useRef<HTMLDivElement | null>(null);
-  const [stageIdx, setStageIdx] = useState(0);
   const [runSeed, setRunSeed] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
 
@@ -94,16 +81,13 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
 
-  const stageCfg = CANDY_STAGES[stageIdx] ?? CANDY_STAGES[0];
-
   const [hud, setHud] = useState({
     score: 0,
-    timeLeft: stageCfg.durationSec,
+    timeLeft: GAME_DURATION_SEC,
     combo: 1,
     collected: 0,
     magnetSec: 0,
     finished: false,
-    won: false,
   });
 
   const touchTargetRef = useRef<{ x: number; y: number } | null>(null);
@@ -119,53 +103,15 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
   const fittedSize = useAspectFitBox(arenaBoxRef, ARENA_W / ARENA_H, layout === 'smartphone' ? 6 : 14);
 
   const handleRestart = useCallback(() => {
-    setAutoNextSec(null);
     setPaused(false);
     setRunSeed((s) => s + 1);
   }, []);
-
-  const handleNextStage = useCallback(() => {
-    setAutoNextSec(null);
-    setPaused(false);
-    setStageIdx((s) => Math.min(CANDY_STAGES.length - 1, s + 1));
-    setRunSeed((s) => s + 1);
-  }, []);
-
-  const selectStage = useCallback((idx: number) => {
-    soundEngine.playUiClick();
-    setAutoNextSec(null);
-    setStageIdx(idx);
-    setPaused(false);
-    setRunSeed((s) => s + 1);
-  }, []);
-
-  useEffect(() => {
-    if (!hud.finished || !hud.won || paused || stageIdx >= CANDY_STAGES.length - 1) {
-      setAutoNextSec(null);
-      return;
-    }
-    setAutoNextSec(3);
-  }, [hud.finished, hud.won, paused, stageIdx]);
-
-  useEffect(() => {
-    if (autoNextSec === null || autoNextSec <= 0 || paused) return;
-    const timer = window.setTimeout(() => {
-      setAutoNextSec((s) => (s !== null && s > 0 ? s - 1 : s));
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [autoNextSec, paused]);
-
-  useEffect(() => {
-    if (autoNextSec === 0 && !paused) {
-      handleNextStage();
-    }
-  }, [autoNextSec, paused, handleNextStage]);
 
   useGamepadNav({
     active: hud.finished && !paused,
     containerRef: endModalRef,
     onBack,
-    onStart: hud.won && stageIdx < CANDY_STAGES.length - 1 ? handleNextStage : handleRestart,
+    onStart: handleRestart,
   });
 
   useEffect(() => {
@@ -235,17 +181,15 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const cfg = CANDY_STAGES[stageIdx] ?? CANDY_STAGES[0];
     touchTargetRef.current = null;
     dashTriggerRef.current = false;
     setHud({
       score: 0,
-      timeLeft: cfg.durationSec,
+      timeLeft: GAME_DURATION_SEC,
       combo: 1,
       collected: 0,
       magnetSec: 0,
       finished: false,
-      won: false,
     });
 
     const player = {
@@ -267,19 +211,18 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
     let collected = 0;
     let combo = 1;
     let comboDecayTimer = 0;
-    let timeLeft = cfg.durationSec;
-    let lastWholeSec = cfg.durationSec;
+    let timeLeft = GAME_DURATION_SEC;
+    let lastWholeSec = GAME_DURATION_SEC;
     let magnetTimer = 0;
     let spawnAccum = 0;
     let finished = false;
-    let won = false;
 
     const spawnEntity = () => {
       const roll = Math.random();
       let kind: CandyKind = 'strawberry';
       if (roll > 0.94) kind = 'golden';
       else if (roll > 0.89) kind = 'magnet';
-      else if (roll > 0.89 - cfg.skullChance) kind = 'skull';
+      else if (roll > 0.89 - SKULL_CHANCE) kind = 'skull';
       else if (roll > 0.45) kind = 'lollipop';
       else if (roll > 0.22) kind = 'caramel';
 
@@ -292,7 +235,7 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
         x = pad + Math.random() * (ARENA_W - pad * 2);
         y = pad + Math.random() * (ARENA_H - pad * 2);
       }
-      const drift = kind === 'skull' ? cfg.skullSpeed : kind === 'golden' ? 46 : 14;
+      const drift = kind === 'skull' ? SKULL_SPEED : kind === 'golden' ? 46 : 14;
       const ang = Math.random() * Math.PI * 2;
       candies.push({
         id: nextId++,
@@ -307,7 +250,7 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
       });
     };
 
-    for (let i = 0; i < cfg.maxEntities - 1; i++) spawnEntity();
+    for (let i = 0; i < MAX_ENTITIES - 1; i++) spawnEntity();
 
     const keys = new Set<string>();
     const onKeyDown = (e: KeyboardEvent) => {
@@ -368,12 +311,7 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
         }
         if (timeLeft <= 0) {
           finished = true;
-          won = score >= cfg.targetScore;
-          if (won) {
-            soundEngine.playMinigameVictory();
-          } else {
-            soundEngine.playMinigameFail();
-          }
+          soundEngine.playMinigameVictory();
           onRecordScoreRef.current(score);
         }
 
@@ -445,7 +383,7 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
 
         // Spawn candies periodically
         spawnAccum += dt;
-        if (spawnAccum >= cfg.spawnInterval && candies.length < cfg.maxEntities) {
+        if (spawnAccum >= SPAWN_INTERVAL && candies.length < MAX_ENTITIES) {
           spawnAccum = 0;
           spawnEntity();
         }
@@ -503,12 +441,6 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                 color: c.kind === 'golden' ? '#fde047' : '#f472b6',
                 life: 0.9,
               });
-              if (!finished && score >= cfg.targetScore) {
-                finished = true;
-                won = true;
-                soundEngine.playMinigameVictory();
-                onRecordScoreRef.current(score);
-              }
             }
           }
         }
@@ -674,7 +606,6 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
           collected,
           magnetSec: Math.ceil(magnetTimer),
           finished,
-          won,
         });
       }
 
@@ -688,7 +619,7 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [gender, runSeed, stageIdx]);
+  }, [gender, runSeed]);
 
   const handlePointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (paused || hud.finished) return;
@@ -801,21 +732,18 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                   className="max-w-sm w-full bg-[#100c16] border border-pink-700/60 p-4 text-center space-y-3 max-h-[94%] overflow-y-auto"
                 >
                   <div className="flex justify-center text-pink-400">
-                    {hud.won ? <Trophy className="w-8 h-8 text-amber-400" /> : <Candy className="w-8 h-8" />}
+                    <Candy className="w-8 h-8" />
                   </div>
                   <h2 className="font-display text-xl text-white">
-                    {hud.won
-                      ? stageIdx === CANDY_STAGES.length - 1
-                        ? t.allStagesClearTitle
-                        : t.stageClearTitle
-                      : t.candy.timesUpTitle}
+                    {t.candy.timesUpTitle}
                   </h2>
+                  <p className="text-xs text-zinc-400">{t.candy.timesUpDesc}</p>
                   <div className="flex items-center justify-center gap-6 py-1 font-mono-tabular">
                     <div>
                       <div className="text-xs text-zinc-400">{t.candy.score}</div>
                       <div className="text-xl font-bold text-amber-300 flex items-center gap-1">
                         <Sparkles className="w-4 h-4" />
-                        {hud.score} / {stageCfg.targetScore}
+                        {hud.score}
                       </div>
                     </div>
                     <div>
@@ -823,13 +751,6 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                       <div className="text-xl font-bold text-pink-300">{hud.collected}</div>
                     </div>
                   </div>
-                  {autoNextSec !== null && hud.won && stageIdx < CANDY_STAGES.length - 1 && (
-                    <div className="text-xs font-mono-tabular text-emerald-300">
-                      {t.autoNextStageMsg
-                        .replace('{next}', `${stageIdx + 2}`)
-                        .replace('{sec}', `${autoNextSec}`)}
-                    </div>
-                  )}
                   {ds.externalDisplayActive && (
                     <div className="flex flex-wrap items-center justify-center gap-2.5">
                       <button
@@ -852,18 +773,6 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                       >
                         {t.restart}
                       </button>
-                      {hud.won && stageIdx < CANDY_STAGES.length - 1 && (
-                        <button
-                          data-gp-item="true"
-                          onClick={() => {
-                            soundEngine.playUiClick();
-                            handleNextStage();
-                          }}
-                          className="min-h-[42px] px-5 py-2 bg-pink-800 hover:bg-pink-700 border border-pink-400 text-xs font-semibold text-white cursor-pointer"
-                        >
-                          {t.nextStageLabel}
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
@@ -893,29 +802,14 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                 ds.orientation === 'horizontal' ? 'border-l border-[#29203a]' : ''
               } p-2 sm:p-2.5 flex flex-col gap-1.5 sm:gap-2 overflow-y-auto`}
             >
-              <div className="flex items-center gap-1 overflow-x-auto shrink-0">
-                {CANDY_STAGES.map((_, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => selectStage(idx)}
-                    className={`min-h-[30px] px-2 py-0.5 text-[11px] border cursor-pointer whitespace-nowrap ${
-                      stageIdx === idx
-                        ? 'bg-pink-900 border-pink-400 text-white font-semibold'
-                        : 'bg-[#15101e] border-[#342840] text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    {t.stageLabel} {idx + 1}
-                  </button>
-                ))}
-              </div>
               <div className="grid grid-cols-4 gap-1.5 text-center font-mono-tabular text-xs shrink-0">
                 <div className="bg-[#15101e] border border-[#342840] py-1.5 px-1 text-amber-300">
                   <div className="text-[10px] text-zinc-400">{t.candy.timeLeft}</div>
                   <div className={`font-bold ${hud.timeLeft <= 15 ? 'text-red-400' : ''}`}>{formattedTime}</div>
                 </div>
                 <div className="bg-[#15101e] border border-[#342840] py-1.5 px-1 text-pink-300">
-                  <div className="text-[10px] text-zinc-400">{t.targetLabel}</div>
-                  <div className="font-bold">{hud.score}/{stageCfg.targetScore}</div>
+                  <div className="text-[10px] text-zinc-400">{t.candy.score}</div>
+                  <div className="font-bold">{hud.score}</div>
                 </div>
                 <div className="bg-[#15101e] border border-[#342840] py-1.5 px-1 text-emerald-300">
                   <div className="text-[10px] text-zinc-400">COMBO</div>
@@ -947,17 +841,6 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                   >
                     {t.restart}
                   </button>
-                  {hud.won && stageIdx < CANDY_STAGES.length - 1 && (
-                    <button
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        handleNextStage();
-                      }}
-                      className="flex-1 min-h-[52px] bg-pink-800 hover:bg-pink-700 border-2 border-pink-400 text-xs font-bold text-white cursor-pointer"
-                    >
-                      {t.nextStageLabel}
-                    </button>
-                  )}
                 </div>
               ) : (
                 <div className="flex-1 min-h-0 flex gap-2.5">
@@ -1044,28 +927,12 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-1 overflow-x-auto max-w-full">
-          {CANDY_STAGES.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={() => selectStage(idx)}
-              className={`min-h-[32px] px-2 py-1 text-[11px] border cursor-pointer whitespace-nowrap ${
-                stageIdx === idx
-                  ? 'bg-pink-900 border-pink-400 text-white font-semibold'
-                  : 'bg-[#16111f] border-[#362b42] text-zinc-400 hover:text-white'
-              }`}
-            >
-              {t.stageLabel} {idx + 1}
-            </button>
-          ))}
-        </div>
-
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono-tabular">
           <div className="bg-[#16111f] border border-[#362b42] px-2 py-1 text-amber-300">
             {t.candy.timeLeft}: <span className={hud.timeLeft <= 15 ? 'text-red-400 font-bold' : ''}>{formattedTime}</span>
           </div>
           <div className="bg-[#16111f] border border-[#362b42] px-2 py-1 text-pink-300">
-            {t.candy.score}: <span className="font-bold">{hud.score}</span> / {stageCfg.targetScore}
+            {t.candy.score}: <span className="font-bold">{hud.score}</span>
           </div>
           <div className="bg-[#16111f] border border-[#362b42] px-2 py-1 text-emerald-300">
             x{hud.combo}
@@ -1155,17 +1022,13 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
               className="max-w-sm w-full bg-[#100c16] border border-pink-700/60 p-4 sm:p-6 text-center space-y-3.5 sm:space-y-4 max-h-[92dvh] overflow-y-auto"
             >
               <div className="flex justify-center text-pink-400">
-                {hud.won ? <Trophy className="w-10 h-10 text-amber-400" /> : <Candy className="w-10 h-10" />}
+                <Candy className="w-10 h-10" />
               </div>
               <h2 className="font-display text-2xl text-white">
-                {hud.won
-                  ? stageIdx === CANDY_STAGES.length - 1
-                    ? t.allStagesClearTitle
-                    : t.stageClearTitle
-                  : t.candy.timesUpTitle}
+                {t.candy.timesUpTitle}
               </h2>
               <p className="text-xs text-zinc-400">
-                {t.stageLabel} {stageIdx + 1} · {t.targetLabel}: {stageCfg.targetScore}
+                {t.candy.timesUpDesc}
               </p>
               <div className="flex items-center justify-center gap-6 py-2 font-mono-tabular">
                 <div>
@@ -1180,13 +1043,6 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                   <div className="text-2xl font-bold text-pink-300">{hud.collected}</div>
                 </div>
               </div>
-              {autoNextSec !== null && hud.won && stageIdx < CANDY_STAGES.length - 1 && (
-                <div className="text-xs font-mono-tabular text-emerald-300">
-                  {t.autoNextStageMsg
-                    .replace('{next}', `${stageIdx + 2}`)
-                    .replace('{sec}', `${autoNextSec}`)}
-                </div>
-              )}
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   data-gp-item="true"
@@ -1208,18 +1064,6 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                 >
                   {t.restart}
                 </button>
-                {hud.won && stageIdx < CANDY_STAGES.length - 1 && (
-                  <button
-                    data-gp-item="true"
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      handleNextStage();
-                    }}
-                    className="min-h-[42px] px-5 py-2 bg-pink-800 hover:bg-pink-700 border border-pink-400 text-xs font-semibold text-white cursor-pointer"
-                  >
-                    {t.nextStageLabel}
-                  </button>
-                )}
               </div>
             </div>
           </div>

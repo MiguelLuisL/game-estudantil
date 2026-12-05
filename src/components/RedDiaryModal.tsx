@@ -1,7 +1,6 @@
-import React, { useEffect, useRef } from 'react';
-import { BookOpen, CheckCircle2, Clock, Package, Search, Skull, Volume2, X } from 'lucide-react';
+import React, { useRef } from 'react';
+import { BookOpen, CheckCircle2, Clock, Package, Search, Skull, X } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { voiceEngine } from '../audio/voiceEngine';
 import { TranslationDict } from '../i18n/translations';
 import { ItemId, RedDiaryEntry } from '../types/game';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
@@ -46,17 +45,6 @@ export const RedDiaryModal: React.FC<RedDiaryModalProps> = ({
   const placedSet = new Set(placedParts);
   const carriedSet = new Set(carriedItemIds);
   const chronological = [...entries].reverse();
-
-  useEffect(() => {
-    const latest = chronological[0];
-    if (latest) {
-      voiceEngine.speak(`${latest.cause}. ${latest.hint}`, 'narrator', 'scared', 'male');
-    } else {
-      voiceEngine.speak(t.redDiaryEmpty, 'narrator', 'neutral', 'male');
-    }
-    return () => voiceEngine.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const renderChecklist = () => (
     <div className="bg-[#120b0e] border border-red-900/50 p-3 space-y-2">
@@ -134,17 +122,6 @@ export const RedDiaryModal: React.FC<RedDiaryModalProps> = ({
                 <span className="text-[11px] font-mono-tabular text-zinc-400">
                   {entry.placedCount}/6 · {t.rooms[entry.roomId] ?? entry.roomId}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    voiceEngine.speak(`${entry.cause}. ${entry.hint}`, 'narrator', 'scared', 'male');
-                  }}
-                  aria-label={t.voiceReplay}
-                  className="p-1 bg-[#1e1217] hover:bg-red-950 border border-red-800/60 text-red-200 cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                </button>
               </div>
             </div>
             <div className="text-xs text-zinc-300 leading-relaxed">

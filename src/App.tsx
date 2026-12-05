@@ -25,7 +25,6 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
-import { voiceEngine } from './audio/voiceEngine';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
@@ -57,6 +56,7 @@ import { MINIGAME_TRANSLATIONS } from './i18n/minigameTranslations';
 import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 import {
   AchievementId,
+  ControlAction,
   ControlMode,
   Difficulty,
   DlcChapterId,
@@ -77,6 +77,14 @@ import {
   ScreenState,
   WhiteDayEndingSummary,
 } from './types/game';
+import {
+  CONTROL_ACTION_ORDER,
+  CONTROLS_UI_TEXT,
+  DEFAULT_INPUT_BINDINGS,
+  formatGamepadButtonLabel,
+  formatKeyCodeLabel,
+  normalizeInputBindings,
+} from './utils/controlsConfig';
 import {
   detectDeviceMetrics,
   DualScreenProvider,
@@ -105,10 +113,12 @@ const DEFAULT_SETTINGS: GameSettings = {
   difficulty: 'medium',
   controlMode: 'keyboard',
   controlModeAuto: true,
+  renderMode: '2d',
+  inputBindings: DEFAULT_INPUT_BINDINGS,
   dualScreenMode: 'single',
   muted: false,
   volume: 0.75,
-  voiceEnabled: true,
+  voiceEnabled: false,
 };
 
 const DEFAULT_PROGRESS: SavedProgress = {
@@ -177,7 +187,9 @@ function loadSettings(): GameSettings {
           difficulty: safeDiff,
           muted: Boolean(parsed.muted),
           volume: safeVolume,
-          voiceEnabled: parsed.voiceEnabled !== false,
+          voiceEnabled: false,
+          renderMode: parsed.renderMode === '3d' ? '3d' : '2d',
+          inputBindings: normalizeInputBindings(parsed.inputBindings),
           dualScreenMode: 'single',
           controlModeAuto: auto,
           controlMode: auto ? detected.recommendedControlMode : safeControlMode,
@@ -487,6 +499,11 @@ function MainGameApp() {
   const [saveToastSlot, setSaveToastSlot] = useState<number | null>(null);
   const [pauseSaveView, setPauseSaveView] = useState(false);
   const [loadModalOpen, setLoadModalOpen] = useState(false);
+  const [controlsModalOpen, setControlsModalOpen] = useState(false);
+  const [capturingBind, setCapturingBind] = useState<{
+    device: 'keyboard' | 'gamepad';
+    action: ControlAction;
+  } | null>(null);
   const saveToastTimerRef = useRef<number | null>(null);
   const saveGetterRef = useRef<(() => GameSaveSlot | null) | null>(null);
 
@@ -541,12 +558,6 @@ function MainGameApp() {
   // Sync audio & persist settings (works across browsers, PWAs, and file:// APK WebViews)
   useEffect(() => {
     soundEngine.setSettings(settings.muted, settings.volume);
-    voiceEngine.setSettings({
-      muted: settings.muted,
-      volume: settings.volume,
-      voiceEnabled: settings.voiceEnabled,
-      language: settings.language,
-    });
     safeSetStorageItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
   }, [settings]);
 
@@ -618,6 +629,87 @@ function MainGameApp() {
     }
   }, [gamepadConnected, recommendedControlMode, settings.controlMode, settings.controlModeAuto]);
 
+  // Live Keyboard / Gamepad button capture when configuring custom bindings
+  useEffect(() => {
+    if (!controlsModalOpen || !capturingBind) return;
+
+    if (capturingBind.device === 'keyboard') {
+      const onKeyCapture = (e: KeyboardEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.code) return;
+        const boundCode = e.code;
+        setSettings((prev) => {
+          const cur = normalizeInputBindings(prev.inputBindings);
+          return {
+            ...prev,
+            inputBindings: {
+              ...cur,
+              keyboard: {
+                ...cur.keyboard,
+                [capturingBind.action]: boundCode,
+              },
+            },
+          };
+        });
+        soundEngine.playUiClick();
+        setCapturingBind(null);
+      };
+      window.addEventListener('keydown', onKeyCapture, true);
+      return () => window.removeEventListener('keydown', onKeyCapture, true);
+    }
+
+    let rafId = 0;
+    const baseline = new Set<number>();
+    if (navigator.getGamepads) {
+      for (const pad of Array.from(navigator.getGamepads())) {
+        if (!pad || !pad.connected) continue;
+        pad.buttons.forEach((b, idx) => {
+          if (b && (b.pressed || b.value > 0.5)) baseline.add(idx);
+        });
+      }
+    }
+
+    const pollPadCapture = () => {
+      if (navigator.getGamepads) {
+        const pads = Array.from(navigator.getGamepads());
+        for (const pad of pads) {
+          if (!pad || !pad.connected) continue;
+          for (let idx = 0; idx < pad.buttons.length; idx++) {
+            const btn = pad.buttons[idx];
+            const active = Boolean(btn && (btn.pressed || btn.value > 0.55));
+            if (!active) {
+              baseline.delete(idx);
+              continue;
+            }
+            if (!baseline.has(idx)) {
+              setSettings((prev) => {
+                const cur = normalizeInputBindings(prev.inputBindings);
+                return {
+                  ...prev,
+                  inputBindings: {
+                    ...cur,
+                    gamepad: {
+                      ...cur.gamepad,
+                      [capturingBind.action]: idx,
+                    },
+                  },
+                };
+              });
+              soundEngine.playUiClick();
+              setCapturingBind(null);
+              return;
+            }
+          }
+        }
+      }
+      rafId = requestAnimationFrame(pollPadCapture);
+    };
+
+    rafId = requestAnimationFrame(pollPadCapture);
+    return () => cancelAnimationFrame(rafId);
+  }, [capturingBind, controlsModalOpen]);
+
   const handleBackFromMenu = useCallback(() => {
     if (screen === 'OPTIONS') {
       setScreen(returnFromOptions);
@@ -669,6 +761,7 @@ function MainGameApp() {
       screen !== 'MINIGAME_PLAY' &&
       !resetModalOpen &&
       !loadModalOpen &&
+      !controlsModalOpen &&
       !downloadModalOpen &&
       !achievementsModalOpen,
     navKey: screen,
@@ -709,117 +802,6 @@ function MainGameApp() {
     onBack: pauseSaveView ? () => setPauseSaveView(false) : handleResumeFromPause,
     onStart: handleResumeFromPause,
   });
-
-  // Voice dubbing for Ending and Game Over screens across Main Game, DLCs, and Extra Stories
-  useEffect(() => {
-    if (settings.voiceEnabled === false || settings.muted) return;
-
-    if (screen === 'ENDING' && activeEnding) {
-      const endData = t.endings[activeEnding.id];
-      const emotion =
-        activeEnding.id === 'bad' || activeEnding.id === 'sacrifice'
-          ? 'hurt'
-          : activeEnding.id === 'secret'
-            ? 'determined'
-            : 'relieved';
-      voiceEngine.speak(
-        `${endData.title}. ${endData.subtitle}. ${endData.epilogue}`,
-        'narrator',
-        emotion,
-        profile.gender
-      );
-      return () => voiceEngine.stop();
-    }
-
-    if (screen === 'ENDING' && activeDlcEnding) {
-      const dlcCopy = dt.chapters[activeDlcEnding.id];
-      const epilogueText = dlcCopy.victoryEpilogue.replace('{name}', profile.name);
-      if (activeDlcEnding.id === 'dlc_red_curse') {
-        const rcEnd = dt.redCurseEnding;
-        if (!rcEndingDiaryRead) {
-          voiceEngine.speak(
-            `${rcEnd.amnesiaTitle}. ${rcEnd.amnesiaText}`,
-            'player',
-            'scared',
-            profile.gender
-          );
-        } else {
-          voiceEngine.speak(
-            `${rcEnd.rememberedTitle}. ${rcEnd.rememberedText} ${epilogueText}`,
-            'narrator',
-            'relieved',
-            profile.gender
-          );
-        }
-      } else if (activeDlcEnding.id === 'dlc_final_game') {
-        const fgEnd = dt.finalGameEnding;
-        const fgSummary = activeDlcEnding.fgSummary;
-        const fgArrested = fgSummary?.mode === 'stayed_fought_arrested';
-        const title = fgArrested ? fgEnd.arrestedTitle : fgEnd.escapedTitle;
-        const body = (fgArrested ? fgEnd.arrestedText : fgEnd.escapedText).replace(
-          '{saved}',
-          String(fgSummary?.savedCount ?? 11)
-        );
-        voiceEngine.speak(
-          `${title}. ${body} ${epilogueText}`,
-          'narrator',
-          fgArrested ? 'determined' : 'scared',
-          profile.gender
-        );
-      } else if (activeDlcEnding.id === 'dlc_white_labyrinth') {
-        const wlEnd = dt.whiteLabyrinthEnding;
-        const wlDawn = (activeDlcEnding.wlSummary?.mode ?? 'dawn_together') === 'dawn_together';
-        voiceEngine.speak(
-          `${wlDawn ? wlEnd.dawnTitle : wlEnd.sealedTitle}. ${wlDawn ? wlEnd.dawnText : wlEnd.sealedText} ${epilogueText}`,
-          'narrator',
-          'relieved',
-          profile.gender
-        );
-      } else {
-        voiceEngine.speak(
-          `${dlcCopy.victoryTitle}. ${epilogueText} ${dt.narratorContinuation}`,
-          'narrator',
-          'relieved',
-          profile.gender
-        );
-      }
-      return () => voiceEngine.stop();
-    }
-
-    if (screen === 'ENDING' && activeExtraEnding) {
-      const extraCopy = et.chapters[activeExtraEnding.id];
-      voiceEngine.speak(
-        `${extraCopy.victoryTitle}. ${extraCopy.victoryEpilogue} ${extraCopy.homeReflection}`,
-        'narrator',
-        'relieved',
-        profile.gender
-      );
-      return () => voiceEngine.stop();
-    }
-
-    if (screen === 'GAME_OVER') {
-      voiceEngine.speak(
-        `${t.gameOverTitle}. ${t.gameOverDesc}`,
-        'narrator',
-        'menacing',
-        profile.gender
-      );
-      return () => voiceEngine.stop();
-    }
-  }, [
-    activeDlcEnding,
-    activeEnding,
-    activeExtraEnding,
-    dt,
-    et,
-    profile.gender,
-    profile.name,
-    rcEndingDiaryRead,
-    screen,
-    settings.muted,
-    settings.voiceEnabled,
-    t,
-  ]);
 
   // Enter/Space on Title Screen triggers START
   useEffect(() => {
@@ -2360,6 +2342,67 @@ function MainGameApp() {
                   {gamepadConnected ? t.gamepadStatusConnected : t.gamepadStatusDisconnected}
                 </div>
               )}
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 bg-[#100e13] border border-[#28222a] px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-zinc-200">
+                    {CONTROLS_UI_TEXT[settings.language].controlsTitle}
+                  </div>
+                  <div className="text-[11px] text-zinc-400 truncate">
+                    {CONTROLS_UI_TEXT[settings.language].controlsModalSub}
+                  </div>
+                </div>
+                <button
+                  data-gp-item="true"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setCapturingBind(null);
+                    setControlsModalOpen(true);
+                  }}
+                  className="min-h-[38px] px-3.5 py-1.5 bg-[#1b1622] hover:bg-[#271f31] border border-purple-700/60 text-xs font-semibold text-purple-100 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Keyboard className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                  <span>{CONTROLS_UI_TEXT[settings.language].configureControlsBtn}</span>
+                </button>
+              </div>
+            </section>
+
+            {/* Visual Renderer Mode (2D Pixel Art vs 3D Three.js) */}
+            <section className="space-y-2.5">
+              <h2 className="text-sm font-semibold text-zinc-300 tracking-wide">
+                {CONTROLS_UI_TEXT[settings.language].renderModeTitle}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                {(['2d', '3d'] as const).map((mode) => {
+                  const active = (settings.renderMode ?? '2d') === mode;
+                  const copy = CONTROLS_UI_TEXT[settings.language];
+                  return (
+                    <button
+                      key={mode}
+                      data-gp-item="true"
+                      onClick={() => {
+                        soundEngine.playUiClick();
+                        setSettings((s) => ({ ...s, renderMode: mode }));
+                      }}
+                      className={`min-w-0 p-3.5 text-left border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#1d1720] border-amber-500/80 text-white'
+                          : 'bg-[#100e13] border-[#28222a] text-zinc-300 hover:border-zinc-600'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="font-semibold text-sm flex items-center gap-2">
+                          <Layers className="w-4 h-4 text-amber-300 shrink-0" />
+                          {mode === '2d' ? copy.render2dName : copy.render3dName}
+                        </span>
+                        {active && <span className="text-xs text-amber-400 shrink-0">●</span>}
+                      </div>
+                      <p className="text-xs text-zinc-400 leading-relaxed">
+                        {mode === '2d' ? copy.render2dDesc : copy.render3dDesc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
             </section>
 
             {/* Audio & Language */}
@@ -2392,51 +2435,6 @@ function MainGameApp() {
                       }
                       className="w-full min-w-0 flex-1 accent-red-700 cursor-pointer"
                     />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#221c25]">
-                    <span className="text-xs text-zinc-300">{t.voiceLabel}</span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        data-gp-item="true"
-                        data-testid="voice-test-btn"
-                        disabled={settings.voiceEnabled === false || settings.muted}
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          voiceEngine.speak(
-                            t.voiceTestLine,
-                            'narrator',
-                            'menacing',
-                            profile.gender
-                          );
-                        }}
-                        className={`min-h-[34px] px-2.5 py-1 border text-xs flex items-center gap-1 transition-colors whitespace-nowrap ${
-                          settings.voiceEnabled !== false && !settings.muted
-                            ? 'bg-[#1a1524] hover:bg-[#251d34] border-purple-700/60 text-purple-200 cursor-pointer'
-                            : 'bg-[#141118] border-[#28222a] text-zinc-600 cursor-not-allowed'
-                        }`}
-                      >
-                        <Volume2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t.voiceTestBtn}</span>
-                      </button>
-                      <button
-                        data-gp-item="true"
-                        data-testid="voice-toggle-btn"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setSettings((s) => ({
-                            ...s,
-                            voiceEnabled: s.voiceEnabled === false,
-                          }));
-                        }}
-                        className={`min-h-[34px] px-3 py-1 border text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                          settings.voiceEnabled !== false
-                            ? 'bg-emerald-950/75 border-emerald-500/70 text-emerald-200'
-                            : 'bg-[#1b1720] border-[#342c36] text-zinc-400 hover:text-zinc-200'
-                        }`}
-                      >
-                        {settings.voiceEnabled !== false ? t.voiceOn : t.voiceOff}
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -2965,24 +2963,6 @@ function MainGameApp() {
                 </div>
 
                 <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
-                  {settings.voiceEnabled !== false && !settings.muted && (
-                    <button
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        voiceEngine.speak(
-                          `${rcEnd.amnesiaTitle}. ${rcEnd.amnesiaText}`,
-                          'player',
-                          'scared',
-                          profile.gender
-                        );
-                      }}
-                      className="min-h-[46px] px-4 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                    >
-                      <Volume2 className="w-4 h-4 text-purple-300" />
-                      <span>{t.voiceReplay}</span>
-                    </button>
-                  )}
                   <button
                     data-gp-item="true"
                     onClick={() => {
@@ -3060,24 +3040,6 @@ function MainGameApp() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[#2a1d22]">
-                  {settings.voiceEnabled !== false && !settings.muted && (
-                    <button
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        voiceEngine.speak(
-                          `${rcEnd.rememberedTitle}. ${rcEnd.rememberedText} ${epilogueText}`,
-                          'narrator',
-                          'relieved',
-                          profile.gender
-                        );
-                      }}
-                      className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                    >
-                      <Volume2 className="w-4 h-4 text-purple-300" />
-                      <span>{t.voiceReplay}</span>
-                    </button>
-                  )}
                   <button
                     data-gp-item="true"
                     onClick={() => {
@@ -3175,29 +3137,6 @@ function MainGameApp() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[#1e2923]">
-              {settings.voiceEnabled !== false && !settings.muted && (
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    const title = fgArrested ? fgEnd.arrestedTitle : fgEnd.escapedTitle;
-                    const body = (fgArrested ? fgEnd.arrestedText : fgEnd.escapedText).replace(
-                      '{saved}',
-                      String(fgSummary.savedCount)
-                    );
-                    voiceEngine.speak(
-                      `${title}. ${body} ${epilogueText}`,
-                      'narrator',
-                      fgArrested ? 'determined' : 'scared',
-                      profile.gender
-                    );
-                  }}
-                  className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Volume2 className="w-4 h-4 text-purple-300" />
-                  <span>{t.voiceReplay}</span>
-                </button>
-              )}
               <button
                 data-gp-item="true"
                 onClick={() => {
@@ -3297,24 +3236,6 @@ function MainGameApp() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-sky-950/80">
-              {settings.voiceEnabled !== false && !settings.muted && (
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    voiceEngine.speak(
-                      `${wlDawn ? wlEnd.dawnTitle : wlEnd.sealedTitle}. ${wlDawn ? wlEnd.dawnText : wlEnd.sealedText} ${epilogueText}`,
-                      'narrator',
-                      'relieved',
-                      profile.gender
-                    );
-                  }}
-                  className="min-h-[44px] px-3.5 py-2.5 bg-[#121928] hover:bg-[#192338] text-sky-200 text-xs sm:text-sm font-medium border border-sky-600/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Volume2 className="w-4 h-4 text-sky-300" />
-                  <span>{t.voiceReplay}</span>
-                </button>
-              )}
               <button
                 data-gp-item="true"
                 onClick={() => {
@@ -3418,24 +3339,6 @@ function MainGameApp() {
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[#262029]">
-              {settings.voiceEnabled !== false && !settings.muted && (
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    voiceEngine.speak(
-                      `${dlcCopy.victoryTitle}. ${epilogueText} ${dt.narratorContinuation}`,
-                      'narrator',
-                      'relieved',
-                      profile.gender
-                    );
-                  }}
-                  className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Volume2 className="w-4 h-4 text-purple-300" />
-                  <span>{t.voiceReplay}</span>
-                </button>
-              )}
               <button
                 data-gp-item="true"
                 onClick={() => {
@@ -3571,24 +3474,6 @@ function MainGameApp() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-[#262029]">
-              {settings.voiceEnabled !== false && !settings.muted && (
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    voiceEngine.speak(
-                      `${extraCopy.victoryTitle}. ${extraCopy.victoryEpilogue} ${extraCopy.homeReflection}`,
-                      'narrator',
-                      'relieved',
-                      profile.gender
-                    );
-                  }}
-                  className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Volume2 className="w-4 h-4 text-purple-300" />
-                  <span>{t.voiceReplay}</span>
-                </button>
-              )}
               <button
                 data-gp-item="true"
                 onClick={() => {
@@ -3694,24 +3579,6 @@ function MainGameApp() {
               {t.endingsUnlocked}: {progress.unlockedEndings.length} / 5 · {achievementStats.percent}%
             </span>
             <div className="flex items-center gap-2 ml-auto">
-              {settings.voiceEnabled !== false && !settings.muted && (
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    voiceEngine.speak(
-                      `${endData.title}. ${endData.subtitle}. ${endData.epilogue}`,
-                      'narrator',
-                      'neutral',
-                      profile.gender
-                    );
-                  }}
-                  className="min-h-[44px] px-3.5 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Volume2 className="w-4 h-4 text-purple-300" />
-                  <span>{t.voiceReplay}</span>
-                </button>
-              )}
               <button
                 data-gp-item="true"
                 onClick={() => {
@@ -3810,24 +3677,6 @@ function MainGameApp() {
         >
           {t.tryAgain}
         </button>
-        {settings.voiceEnabled !== false && !settings.muted && (
-          <button
-            data-gp-item="true"
-            onClick={() => {
-              soundEngine.playUiClick();
-              voiceEngine.speak(
-                `${t.gameOverTitle}. ${t.gameOverDesc}`,
-                'narrator',
-                'menacing',
-                profile.gender
-              );
-            }}
-            className="min-h-[44px] px-4 py-2.5 bg-[#17131d] hover:bg-[#231d2b] text-purple-200 text-xs sm:text-sm font-medium border border-purple-700/50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Volume2 className="w-4 h-4 text-purple-300" />
-            <span>{t.voiceReplay}</span>
-          </button>
-        )}
       </div>
     );
 
@@ -4140,22 +3989,20 @@ function MainGameApp() {
             </div>
           </div>
         ) : (
-        <div className="absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-2.5 sm:p-4">
+        <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-2 sm:p-4">
           <div
             ref={pauseModalRef}
             className={`w-full ${
               pauseSaveView
-                ? 'max-w-md p-4 sm:p-6'
-                : layout === 'pc'
-                  ? 'max-w-sm p-6'
-                  : 'max-w-xs sm:max-w-sm p-4 sm:p-5'
-            } bg-[#0e0c11] border border-[#362d35] space-y-2.5 sm:space-y-3 text-center max-h-[92dvh] overflow-y-auto`}
+                ? 'max-w-sm p-3.5 sm:p-4'
+                : 'max-w-[260px] sm:max-w-[285px] p-3.5 sm:p-4'
+            } bg-[#0e0c11] border border-[#362d35] space-y-2 text-center max-h-[84dvh] overflow-y-auto shadow-2xl`}
           >
             {pauseSaveView ? (
               <>
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#29222b]">
                   <div className="text-left min-w-0">
-                    <h2 className="font-display text-lg sm:text-xl text-[#f5f0ea]">
+                    <h2 className="font-display text-base sm:text-lg text-[#f5f0ea]">
                       {t.saveSlotsTitle}
                     </h2>
                     <p className="text-[11px] text-zinc-400 leading-snug">
@@ -4168,7 +4015,7 @@ function MainGameApp() {
                       soundEngine.playUiClick();
                       setPauseSaveView(false);
                     }}
-                    className="min-h-[38px] px-3 py-1.5 bg-[#17131c] hover:bg-[#231d2b] border border-[#352c38] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer shrink-0"
+                    className="min-h-[34px] px-2.5 py-1 bg-[#17131c] hover:bg-[#231d2b] border border-[#352c38] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>{t.back}</span>
@@ -4176,12 +4023,12 @@ function MainGameApp() {
                 </div>
 
                 {saveToastSlot !== null && (
-                  <div className="py-2 px-3 bg-emerald-950/70 border border-emerald-500/70 text-xs font-semibold text-emerald-300">
+                  <div className="py-1.5 px-2.5 bg-emerald-950/70 border border-emerald-500/70 text-xs font-semibold text-emerald-300">
                     {t.progressSaved} ({t.saveSlotLabel} {saveToastSlot})
                   </div>
                 )}
 
-                <div className="space-y-2.5 text-left pt-1">
+                <div className="space-y-2 text-left pt-1">
                   {MANUAL_SAVE_SLOTS.map((slotId, idx) => {
                     const slotNum = idx + 1;
                     const existing = saveSlots[slotId];
@@ -4198,14 +4045,14 @@ function MainGameApp() {
                         key={slotId}
                         data-gp-item="true"
                         onClick={() => handleSaveToSlot(slotId)}
-                        className={`w-full p-3 border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                        className={`w-full p-2.5 border text-left transition-colors cursor-pointer flex items-center justify-between gap-2.5 ${
                           existing
                             ? 'bg-[#151824] hover:bg-[#1b2133] border-sky-700/60'
                             : 'bg-[#121017] hover:bg-[#1a1622] border-[#332a36]'
                         }`}
                       >
                         <div className="min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-[#f5f0ea]">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f5f0ea]">
                             <Save className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                             <span>
                               {t.saveSlotLabel} {slotNum}
@@ -4217,19 +4064,18 @@ function MainGameApp() {
                             )}
                           </div>
                           {existing ? (
-                            <div className="text-[11px] text-zinc-400 truncate">
+                            <div className="text-[10px] text-zinc-400 truncate">
                               {existing.profile.name} · {t.rooms[existing.roomId] ?? existing.roomId} ·{' '}
-                              {t.difficulties[existing.difficulty].name} ·{' '}
                               {formatTime(Math.floor(existing.elapsedSeconds))}
                             </div>
                           ) : (
-                            <div className="text-[11px] text-zinc-500 truncate">
+                            <div className="text-[10px] text-zinc-500 truncate">
                               {t.emptySaveSlot}
                             </div>
                           )}
                         </div>
                         <span
-                          className={`text-[11px] font-semibold px-2.5 py-1 border shrink-0 whitespace-nowrap ${
+                          className={`text-[10px] font-semibold px-2 py-0.5 border shrink-0 whitespace-nowrap ${
                             existing
                               ? 'bg-sky-900/70 border-sky-500/60 text-sky-100'
                               : 'bg-emerald-900/60 border-emerald-500/60 text-emerald-100'
@@ -4244,7 +4090,7 @@ function MainGameApp() {
               </>
             ) : (
               <>
-                <h2 className="font-display text-xl sm:text-2xl text-[#f5f0ea] mb-3">
+                <h2 className="font-display text-lg sm:text-xl text-[#f5f0ea] mb-1.5 border-b border-[#272028] pb-1.5">
                   {t.pauseTitle}
                 </h2>
 
@@ -4255,62 +4101,66 @@ function MainGameApp() {
                     setSaveToastSlot(null);
                     setScreen('PLAYING');
                   }}
-                  className="min-h-[44px] w-full py-3 bg-red-900/90 hover:bg-red-800 text-white text-sm font-semibold border border-red-600/70 cursor-pointer whitespace-nowrap"
+                  className="min-h-[36px] w-full py-1.5 bg-red-900/90 hover:bg-red-800 text-white text-xs sm:text-sm font-semibold border border-red-600/70 cursor-pointer whitespace-nowrap"
                 >
                   {t.resume}
                 </button>
 
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setSaveToastSlot(null);
-                    setPauseSaveView(true);
-                  }}
-                  className="min-h-[44px] w-full py-3 bg-sky-900/80 hover:bg-sky-800 border border-sky-400/65 text-sm font-semibold text-white flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-                >
-                  <Save className="w-4 h-4 text-sky-200 shrink-0" />
-                  <span>{t.saveProgress}</span>
-                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      setSaveToastSlot(null);
+                      setPauseSaveView(true);
+                    }}
+                    className="min-h-[36px] w-full py-1.5 px-2 bg-sky-900/80 hover:bg-sky-800 border border-sky-400/65 text-xs font-semibold text-white flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <Save className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                    <span className="truncate">{t.saveProgress}</span>
+                  </button>
 
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setLoadModalOpen(true);
-                  }}
-                  className="min-h-[44px] w-full py-3 bg-[#121622] hover:bg-[#192033] border border-sky-700/55 text-sm font-medium text-sky-100 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-                >
-                  <FolderOpen className="w-4 h-4 text-sky-300 shrink-0" />
-                  <span>{t.menuLoadGame}</span>
-                </button>
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      setLoadModalOpen(true);
+                    }}
+                    className="min-h-[36px] w-full py-1.5 px-2 bg-[#121622] hover:bg-[#192033] border border-sky-700/55 text-xs font-medium text-sky-100 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    <span className="truncate">{t.menuLoadGame}</span>
+                  </button>
+                </div>
 
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setSaveToastSlot(null);
-                    setScreen('PLAYING');
-                    setInventoryOpen(true);
-                  }}
-                  className="min-h-[44px] w-full py-3 bg-[#17131d] hover:bg-[#231d2b] border border-amber-700/50 text-sm font-medium text-amber-100 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-                >
-                  <Backpack className="w-4 h-4 text-amber-300" />
-                  {t.inventoryTitle}
-                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      setSaveToastSlot(null);
+                      setScreen('PLAYING');
+                      setInventoryOpen(true);
+                    }}
+                    className="min-h-[36px] w-full py-1.5 px-2 bg-[#17131d] hover:bg-[#231d2b] border border-amber-700/50 text-xs font-medium text-amber-100 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <Backpack className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">{t.inventoryTitle}</span>
+                  </button>
 
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
-                    setAchievementsModalOpen(true);
-                  }}
-                  className="min-h-[44px] w-full py-3 bg-[#17131d] hover:bg-[#231d2b] border border-amber-600/45 text-sm font-medium text-amber-200 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-                >
-                  <Trophy className="w-4 h-4 text-amber-300" />
-                  {at.pauseButton} ({achievementStats.percent}%)
-                </button>
+                  <button
+                    data-gp-item="true"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
+                      setAchievementsModalOpen(true);
+                    }}
+                    className="min-h-[36px] w-full py-1.5 px-2 bg-[#17131d] hover:bg-[#231d2b] border border-amber-600/45 text-xs font-medium text-amber-200 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">{achievementStats.percent}%</span>
+                  </button>
+                </div>
 
                 <button
                   data-gp-item="true"
@@ -4319,7 +4169,7 @@ function MainGameApp() {
                     setReturnFromOptions('PAUSED');
                     setScreen('OPTIONS');
                   }}
-                  className="min-h-[44px] w-full py-3 bg-[#151219] hover:bg-[#1f1a24] border border-[#302831] text-sm text-zinc-200 cursor-pointer whitespace-nowrap"
+                  className="min-h-[36px] w-full py-1.5 bg-[#151219] hover:bg-[#1f1a24] border border-[#302831] text-xs sm:text-sm text-zinc-200 cursor-pointer whitespace-nowrap"
                 >
                   {t.menuOptions}
                 </button>
@@ -4342,7 +4192,7 @@ function MainGameApp() {
                       setScreen('MAIN_MENU');
                     }
                   }}
-                  className="min-h-[44px] w-full py-3 bg-[#100e13] hover:bg-zinc-900 border border-[#262027] text-sm text-zinc-400 hover:text-zinc-200 cursor-pointer whitespace-nowrap"
+                  className="min-h-[36px] w-full py-1.5 bg-[#100e13] hover:bg-zinc-900 border border-[#262027] text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer whitespace-nowrap"
                 >
                   {activeExtra ? et.backToExtraMenu : activeDlc ? dt.backToDlcMenu : t.returnToMenu}
                 </button>
@@ -4587,6 +4437,118 @@ function MainGameApp() {
           </div>
         </div>
         ))}
+
+      {controlsModalOpen && (() => {
+        const copy = CONTROLS_UI_TEXT[settings.language];
+        const bindings = normalizeInputBindings(settings.inputBindings);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-3 sm:p-4">
+            <div className="w-full max-w-md bg-[#0e0c13] border border-purple-800/70 shadow-2xl p-4 sm:p-5 space-y-3.5 max-h-[88dvh] flex flex-col">
+              <div className="flex items-start justify-between gap-2 border-b border-[#282131] pb-2.5">
+                <div className="min-w-0">
+                  <h2 className="font-display text-base sm:text-lg text-[#f5f0ea] flex items-center gap-2">
+                    <Gamepad2 className="w-4 h-4 text-purple-300 shrink-0" />
+                    <span className="truncate">{copy.controlsModalTitle}</span>
+                  </h2>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">{copy.controlsModalSub}</p>
+                </div>
+                <button
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setCapturingBind(null);
+                    setControlsModalOpen(false);
+                  }}
+                  className="px-2.5 py-1.5 bg-[#191520] hover:bg-[#251f2f] border border-[#352d40] text-xs text-zinc-200 cursor-pointer shrink-0"
+                >
+                  {t.back}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-[1fr_92px_92px] gap-2 text-[10px] uppercase tracking-wider text-zinc-400 font-semibold px-1">
+                <span>{t.controlModeLabel}</span>
+                <span className="text-center">{copy.keyboardColumn}</span>
+                <span className="text-center">{copy.gamepadColumn}</span>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
+                {CONTROL_ACTION_ORDER.map((action) => {
+                  const capKb =
+                    capturingBind?.device === 'keyboard' && capturingBind.action === action;
+                  const capGp =
+                    capturingBind?.device === 'gamepad' && capturingBind.action === action;
+                  return (
+                    <div
+                      key={action}
+                      className="grid grid-cols-[1fr_92px_92px] gap-2 items-center bg-[#14111b] border border-[#272030] px-2.5 py-1.5"
+                    >
+                      <span className="text-xs text-zinc-200 truncate">
+                        {copy.actions[action]}
+                      </span>
+                      <button
+                        onClick={() => {
+                          soundEngine.playUiClick();
+                          setCapturingBind(
+                            capKb ? null : { device: 'keyboard', action }
+                          );
+                        }}
+                        className={`px-2 py-1.5 text-[11px] font-mono-tabular border cursor-pointer truncate ${
+                          capKb
+                            ? 'bg-amber-950/90 border-amber-400 text-amber-200 animate-pulse'
+                            : 'bg-[#1a1624] hover:bg-[#241e33] border-[#393047] text-zinc-100'
+                        }`}
+                      >
+                        {capKb ? copy.waitingKey : formatKeyCodeLabel(bindings.keyboard[action])}
+                      </button>
+                      <button
+                        onClick={() => {
+                          soundEngine.playUiClick();
+                          setCapturingBind(
+                            capGp ? null : { device: 'gamepad', action }
+                          );
+                        }}
+                        className={`px-2 py-1.5 text-[11px] font-mono-tabular border cursor-pointer truncate ${
+                          capGp
+                            ? 'bg-sky-950/90 border-sky-400 text-sky-200 animate-pulse'
+                            : 'bg-[#1a1624] hover:bg-[#241e33] border-[#393047] text-sky-200'
+                        }`}
+                      >
+                        {capGp ? copy.waitingGamepad : formatGamepadButtonLabel(bindings.gamepad[action])}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#282131]">
+                <button
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setCapturingBind(null);
+                    setSettings((s) => ({
+                      ...s,
+                      inputBindings: DEFAULT_INPUT_BINDINGS,
+                    }));
+                  }}
+                  className="px-3 py-1.5 bg-[#1b151a] hover:bg-[#2a1d24] border border-red-800/60 text-xs text-red-200 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{copy.resetDefaults}</span>
+                </button>
+                <button
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setCapturingBind(null);
+                    setControlsModalOpen(false);
+                  }}
+                  className="px-4 py-1.5 bg-purple-800 hover:bg-purple-700 border border-purple-500/70 text-xs font-semibold text-white cursor-pointer"
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {achievementToast && (
         <div className="fixed top-4 right-4 z-[60] max-w-xs sm:max-w-sm pointer-events-none bg-[#120f17]/95 border border-amber-500/75 px-4 py-3 shadow-2xl flex items-start gap-3">

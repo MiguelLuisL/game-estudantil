@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Droplets, X } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { voiceEngine } from '../audio/voiceEngine';
 import { TranslationDict } from '../i18n/translations';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
@@ -43,16 +42,6 @@ export const FountainCodeModal: React.FC<FountainCodeModalProps> = ({
     onBack: onClose,
   });
 
-  useEffect(() => {
-    voiceEngine.speak(
-      `${title ?? t.fountainCodeTitle}. ${description ?? t.fountainCodeDesc}`,
-      'narrator',
-      'scared',
-      'male'
-    );
-    return () => voiceEngine.stop();
-  }, [description, t.fountainCodeDesc, t.fountainCodeTitle, title]);
-
   const stepDigit = useCallback((idx: 0 | 1 | 2, delta: 1 | -1) => {
     soundEngine.playCodeBeep();
     setErrorShake(false);
@@ -73,11 +62,10 @@ export const FountainCodeModal: React.FC<FountainCodeModalProps> = ({
       onSuccess();
     } else {
       soundEngine.playCodeBeep(false);
-      voiceEngine.speak(wrongMessage ?? t.fountainCodeWrong, 'narrator', 'hurt', 'male');
       setErrorShake(true);
       onWrong();
     }
-  }, [digits, expectedCode, onSuccess, onWrong, t.fountainCodeWrong, wrongMessage]);
+  }, [digits, expectedCode, onSuccess, onWrong]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

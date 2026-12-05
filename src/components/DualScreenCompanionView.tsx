@@ -61,9 +61,45 @@ const CompanionRadarMap: React.FC<{ story: BridgeStorySnapshot; label: string }>
 
     ctx.fillStyle = '#15121d';
     ctx.fillRect(ox, oy, mapW * scale, mapH * scale);
+
+    if (room.floorZones) {
+      for (const z of room.floorZones) {
+        const zx = ox + z.x * TILE_SIZE * scale;
+        const zy = oy + z.y * TILE_SIZE * scale;
+        const zw = z.w * TILE_SIZE * scale;
+        const zh = z.h * TILE_SIZE * scale;
+        if (z.style === 'checker') {
+          ctx.fillStyle = '#252230';
+        } else if (z.style === 'wood') {
+          ctx.fillStyle = '#2b1d17';
+        } else if (z.style === 'carpet_dots') {
+          ctx.fillStyle = '#1d2228';
+        } else if (z.style === 'marble') {
+          ctx.fillStyle = '#1e1b29';
+        } else if (z.style === 'tile') {
+          ctx.fillStyle = '#1a202c';
+        } else {
+          ctx.fillStyle = '#191722';
+        }
+        ctx.fillRect(zx, zy, zw, zh);
+      }
+    }
+
     ctx.strokeStyle = '#52465a';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(ox, oy, mapW * scale, mapH * scale);
+
+    if (room.cutoutBlocks) {
+      ctx.fillStyle = '#09080f';
+      for (const b of room.cutoutBlocks) {
+        ctx.fillRect(
+          ox + b.x * TILE_SIZE * scale,
+          oy + b.y * TILE_SIZE * scale,
+          b.w * TILE_SIZE * scale,
+          b.h * TILE_SIZE * scale
+        );
+      }
+    }
 
     for (const prop of room.props) {
       const px = ox + prop.x * TILE_SIZE * scale;

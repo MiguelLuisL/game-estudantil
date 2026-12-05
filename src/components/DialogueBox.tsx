@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Volume2 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { voiceEngine, VoiceStateSnapshot } from '../audio/voiceEngine';
 import { TranslationDict } from '../i18n/translations';
 import { ControlMode, DialogueEmotion, DialogueLine, Gender } from '../types/game';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
@@ -197,21 +195,19 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
   isDanger = false,
   protagonistNameOverride,
   inlineDualScreen = false,
-  voiceEnabled = true,
+  voiceEnabled = false,
   t,
   onAdvance,
   onChoice,
 }) => {
   const [visibleChars, setVisibleChars] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState(0);
-  const [voiceState, setVoiceState] = useState<VoiceStateSnapshot>(() => voiceEngine.getState());
   const { layout, isLandscapePhone } = useViewportLayout();
   const ds = useDualScreen();
   const compactDual = inlineDualScreen && ds.bottomPanePx < 225;
   const gamepadConnected = useGamepadConnected();
   const showGamepadHighlight = controlMode === 'gamepad' || gamepadConnected;
 
-  useEffect(() => voiceEngine.subscribe(setVoiceState), []);
   const activePlayerLabel = protagonistNameOverride || playerName;
   const fullText = line.text.replace(/\{name\}/g, activePlayerLabel);
   const isFinished = visibleChars >= fullText.length;
@@ -490,33 +486,6 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
       : line.speaker;
   const effectiveVoiceGender: Gender =
     useSikoPortrait || useSebastianPortrait || useMateus1984Portrait ? 'male' : playerGender;
-
-  const voiceParamsRef = useRef({
-    speaker: effectiveVoiceSpeaker,
-    emotion,
-    gender: effectiveVoiceGender,
-  });
-  voiceParamsRef.current = {
-    speaker: effectiveVoiceSpeaker,
-    emotion,
-    gender: effectiveVoiceGender,
-  };
-
-  // Character & Narrator voice narration synchronized with active dialogue line
-  useEffect(() => {
-    if (!voiceEnabled) {
-      voiceEngine.stop();
-      return;
-    }
-    const { speaker, emotion: activeEmotion, gender } = voiceParamsRef.current;
-    const timer = window.setTimeout(() => {
-      voiceEngine.speak(fullText, speaker, activeEmotion, gender);
-    }, 45);
-    return () => {
-      window.clearTimeout(timer);
-      voiceEngine.stop();
-    };
-  }, [line, fullText, voiceEnabled]);
 
   const portraitFilterClass =
     emotion === 'hurt'
@@ -1140,29 +1109,6 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
                     {emotionLabel}
                   </span>
                 </>
-              )}
-              {voiceEnabled && (
-                <button
-                  type="button"
-                  data-testid="dialogue-replay-voice-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    soundEngine.playUiClick();
-                    voiceEngine.speak(fullText, effectiveVoiceSpeaker, emotion, effectiveVoiceGender);
-                  }}
-                  title={t.voiceReplay}
-                  aria-label={t.voiceReplay}
-                  className={`ml-auto inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                    voiceState.speaking
-                      ? 'bg-emerald-950/75 border-emerald-500/70 text-emerald-200 animate-pulse'
-                      : 'bg-[#1a151d] border-[#3b303e] text-zinc-300 hover:text-white hover:border-zinc-500'
-                  }`}
-                >
-                  <Volume2 className="w-3 h-3 shrink-0" />
-                  <span className="hidden sm:inline">
-                    {voiceState.speaking ? t.voiceSpeaking : t.voiceReplay}
-                  </span>
-                </button>
               )}
             </div>
             <p

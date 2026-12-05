@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Flame, Music, Palette, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
+import { CheckCircle2, Flame, Music, Palette, RotateCcw, Sparkles, X } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { voiceEngine } from '../audio/voiceEngine';
 import { Language } from '../types/game';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
@@ -449,9 +448,7 @@ export const WhiteDayPuzzleModal: React.FC<WhiteDayPuzzleModalProps> = ({
     setActiveValves(new Set());
     setRitualSeq([]);
     setErrorText(null);
-    voiceEngine.speak(`${trial.title}. ${trial.clue}`, 'wl_milita', 'determined', 'male');
-    return () => voiceEngine.stop();
-  }, [trialId, trial.clue, trial.title]);
+  }, [trialId]);
 
   const currentTemp = BOILER_VALVES.reduce(
     (sum, v) => (activeValves.has(v.id) ? sum + v.value : sum),
@@ -481,7 +478,6 @@ export const WhiteDayPuzzleModal: React.FC<WhiteDayPuzzleModalProps> = ({
       onSuccess(trialId);
     } else {
       soundEngine.playCodeBeep(false);
-      voiceEngine.speak(copy.wrongMsg, 'wl_spirit', 'menacing', 'male');
       setErrorText(copy.wrongMsg);
     }
   }, [activeValves, canvasSeq, chimes, copy.wrongMsg, currentTemp, digits, onSuccess, ritualSeq, trialId]);
@@ -528,22 +524,9 @@ export const WhiteDayPuzzleModal: React.FC<WhiteDayPuzzleModalProps> = ({
           </button>
         </div>
 
-        <div className="bg-slate-950/90 border border-sky-900/70 p-3 text-xs sm:text-sm text-sky-100 leading-relaxed flex items-start justify-between gap-2.5">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <Sparkles className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-            <span>{trial.clue}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playUiClick();
-              voiceEngine.speak(`${trial.title}. ${trial.clue}`, 'wl_milita', 'determined', 'male');
-            }}
-            aria-label={trial.title}
-            className="p-1.5 bg-slate-900 hover:bg-sky-950 border border-sky-700/60 text-sky-200 cursor-pointer shrink-0"
-          >
-            <Volume2 className="w-3.5 h-3.5" />
-          </button>
+        <div className="bg-slate-950/90 border border-sky-900/70 p-3 text-xs sm:text-sm text-sky-100 leading-relaxed flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+          <span>{trial.clue}</span>
         </div>
 
         {trialId === 'sketch_digits' && (

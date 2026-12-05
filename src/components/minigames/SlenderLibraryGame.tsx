@@ -29,12 +29,9 @@ interface SlenderLibraryGameProps {
   onRecordResult: (booksCollected: number, timeSec: number, won: boolean) => void;
 }
 
-const SLENDER_STAGES = [
-  { booksGoal: 4, awakeAt: 2, speedScale: 0.85 },
-  { booksGoal: 6, awakeAt: 2, speedScale: 0.98 },
-  { booksGoal: 9, awakeAt: 2, speedScale: 1.12 },
-  { booksGoal: 12, awakeAt: 1, speedScale: 1.25 },
-];
+const BOOKS_GOAL = 12;
+const STALKER_AWAKE_AT = 2;
+const STALKER_SPEED_SCALE = 1.0;
 const CHUNK_SIZE = 18;
 const ACTIVE_RADIUS = 2; // 5x5 chunks = 90m x 90m endless sliding window
 
@@ -1025,11 +1022,9 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const endModalRef = useRef<HTMLDivElement | null>(null);
-  const [stageIdx, setStageIdx] = useState(0);
   const [runSeed, setRunSeed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [webglError, setWebglError] = useState(false);
-  const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
 
@@ -1038,11 +1033,9 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
 
-  const stageCfg = SLENDER_STAGES[stageIdx] ?? SLENDER_STAGES[0];
-
   const [hud, setHud] = useState({
     books: 0,
-    booksGoal: stageCfg.booksGoal,
+    booksGoal: BOOKS_GOAL,
     stamina: 100,
     flashlightOn: true,
     dangerLevel: 0,
@@ -1092,55 +1085,15 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 
   const handleRestart = useCallback(() => {
     soundEngine.stopSlenderTerror();
-    setAutoNextSec(null);
     setPaused(false);
     setRunSeed((s) => s + 1);
   }, []);
-
-  const handleNextStage = useCallback(() => {
-    soundEngine.stopSlenderTerror();
-    setAutoNextSec(null);
-    setPaused(false);
-    setStageIdx((s) => Math.min(SLENDER_STAGES.length - 1, s + 1));
-    setRunSeed((s) => s + 1);
-  }, []);
-
-  const selectStage = useCallback((idx: number) => {
-    soundEngine.playUiClick();
-    soundEngine.stopSlenderTerror();
-    setAutoNextSec(null);
-    setStageIdx(idx);
-    setPaused(false);
-    setRunSeed((s) => s + 1);
-  }, []);
-
-  useEffect(() => {
-    if (hud.status !== 'won' || paused || stageIdx >= SLENDER_STAGES.length - 1) {
-      setAutoNextSec(null);
-      return;
-    }
-    setAutoNextSec(3);
-  }, [hud.status, paused, stageIdx]);
-
-  useEffect(() => {
-    if (autoNextSec === null || autoNextSec <= 0 || paused) return;
-    const timer = window.setTimeout(() => {
-      setAutoNextSec((s) => (s !== null && s > 0 ? s - 1 : s));
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [autoNextSec, paused]);
-
-  useEffect(() => {
-    if (autoNextSec === 0 && !paused) {
-      handleNextStage();
-    }
-  }, [autoNextSec, paused, handleNextStage]);
 
   useGamepadNav({
     active: hud.status !== 'playing' && !paused,
     containerRef: endModalRef,
     onBack: handleBack,
-    onStart: hud.status === 'won' && stageIdx < SLENDER_STAGES.length - 1 ? handleNextStage : handleRestart,
+    onStart: handleRestart,
   });
 
   useEffect(() => {
@@ -1202,20 +1155,18 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         slenderFlashlightOn: hud.flashlightOn,
         slenderBooks: hud.books,
         stats: [
-          { label: t.stageLabel, value: `${stageIdx + 1}/${SLENDER_STAGES.length}`, tone: 'purple' },
           { label: t.slender.books, value: `${hud.books}/${hud.booksGoal}`, tone: 'amber' },
           { label: t.slender.stamina, value: `${hud.stamina}%`, tone: 'cyan' },
         ],
       },
     });
-  }, [ds.externalDisplayActive, hud, paused, stageIdx, t]);
+  }, [ds.externalDisplayActive, hud, paused, t]);
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const cfg = SLENDER_STAGES[stageIdx] ?? SLENDER_STAGES[0];
-    const booksGoal = cfg.booksGoal;
+    const booksGoal = BOOKS_GOAL;
 
     touchControlRef.current = {
       moveX: 0,
@@ -2314,7 +2265,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
       // Brief atmospheric dip flicker on pickup
       player.flickerTimer = 0.35;
 
-      if (booksCollected >= cfg.awakeAt && !stalker.active) {
+      if (booksCollected >= STALKER_AWAKE_AT && !stalker.active) {
         stalker.active = true;
         relocateStalker(booksCollected);
       } else if (stalker.active && booksCollected < booksGoal) {
@@ -2716,8 +2667,8 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
       let proximity = 0;
       let lookingAtStalker = false;
 
-      if (booksCollected >= cfg.awakeAt && stalker.active) {
-        const tier = Math.min(1, Math.max(0, booksCollected - cfg.awakeAt) / Math.max(1, booksGoal - cfg.awakeAt));
+      if (booksCollected >= STALKER_AWAKE_AT && stalker.active) {
+        const tier = Math.min(1, Math.max(0, booksCollected - STALKER_AWAKE_AT) / Math.max(1, booksGoal - STALKER_AWAKE_AT));
         fog.density = THREE.MathUtils.lerp(0.088, 0.142, tier);
 
         stalker.teleportTimer -= dt;
@@ -2732,7 +2683,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         const dz = player.z - stalker.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 0.2) {
-          const creepSpeed = THREE.MathUtils.lerp(2.15, 5.25, tier) * cfg.speedScale;
+          const creepSpeed = THREE.MathUtils.lerp(2.15, 5.25, tier) * STALKER_SPEED_SCALE;
           stalker.x += (dx / dist) * creepSpeed * dt;
           stalker.z += (dz / dist) * creepSpeed * dt;
           stalkerMesh.position.set(stalker.x, 0, stalker.z);
@@ -2945,7 +2896,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
       renderer.forceContextLoss();
       container.innerHTML = '';
     };
-  }, [runSeed, stageIdx]);
+  }, [runSeed]);
 
   const lookTouchRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const movePadRef = useRef<{ id: number; cx: number; cy: number } | null>(null);
@@ -3000,22 +2951,6 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
             >
               {t.cards.slender_library.title}
             </span>
-            <div className="flex items-center gap-1 overflow-x-auto">
-              {SLENDER_STAGES.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => selectStage(i)}
-                  data-testid={`slender-stage-btn-${i + 1}`}
-                  className={`min-h-[28px] min-w-[26px] px-1.5 text-[11px] font-mono-tabular border cursor-pointer shrink-0 ${
-                    stageIdx === i
-                      ? 'bg-red-900 border-red-400 text-white font-bold'
-                      : 'bg-[#14101a] border-[#32273c] text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {i + 1}
-                </button>
-              ))}
-            </div>
           </div>
 
           {!ds.active && (
@@ -3275,13 +3210,6 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                 <div className="text-xs font-mono-tabular text-amber-300">
                   {t.slender.books}: {hud.books} / {hud.booksGoal} · {hud.elapsedSec}s
                 </div>
-                {hud.status === 'won' && autoNextSec !== null && stageIdx < SLENDER_STAGES.length - 1 && (
-                  <div className="text-xs font-mono-tabular text-emerald-300">
-                    {t.autoNextStageMsg
-                      .replace('{next}', `${stageIdx + 2}`)
-                      .replace('{sec}', `${autoNextSec}`)}
-                  </div>
-                )}
                 {!isDualWindowSplit && (
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                     <button
@@ -3304,18 +3232,6 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                     >
                       {t.restart}
                     </button>
-                    {hud.status === 'won' && stageIdx < SLENDER_STAGES.length - 1 && (
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          handleNextStage();
-                        }}
-                        className="min-h-[42px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-400 text-xs font-semibold text-white cursor-pointer"
-                      >
-                        {t.nextStageLabel}
-                      </button>
-                    )}
                   </div>
                 )}
               </div>
@@ -3394,18 +3310,6 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                 >
                   {t.restart}
                 </button>
-                {hud.status === 'won' && stageIdx < SLENDER_STAGES.length - 1 && (
-                  <button
-                    data-gp-item="true"
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      handleNextStage();
-                    }}
-                    className="min-h-[44px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-400 text-xs font-semibold text-white cursor-pointer"
-                  >
-                    {t.nextStageLabel}
-                  </button>
-                )}
               </div>
             ) : (
               /* Bottom Controls: Virtual Move Pad + Look Touchpad + Action Buttons */

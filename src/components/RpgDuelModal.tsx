@@ -1,17 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Flame, Heart, Shield, Sparkles, Sword, Zap } from 'lucide-react';
+import { Coffee, Flame, Heart, Package, Shield, Sparkles, Sword, Zap } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { voiceEngine } from '../audio/voiceEngine';
 import { TranslationDict } from '../i18n/translations';
-import { Difficulty, Gender } from '../types/game';
+import { Difficulty, Gender, Language } from '../types/game';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 type SpellId = 'light_yumo' | 'sacred_flame' | 'ancient_seal' | 'dawn_prayer';
+type BattleItemId = 'medkit' | 'coffee' | 'charm';
 type EnemyIntent = 'shadow_claw' | 'soul_drain' | 'dark_veil' | 'charging' | 'lethal_fury';
+type SubMenu = 'root' | 'magic' | 'items';
+
+interface FloatingPopup {
+  id: number;
+  target: 'player' | 'enemy';
+  label: string;
+  color: string;
+  isCrit?: boolean;
+  offsetX: number;
+  offsetY: number;
+}
 
 interface RpgDuelModalProps {
   t: TranslationDict;
+  language?: Language;
   playerName: string;
   gender: Gender;
   difficulty: Difficulty;
@@ -19,13 +31,233 @@ interface RpgDuelModalProps {
   onDefeat: () => void;
 }
 
-const PLAYER_MAX_HP = 140;
-const PLAYER_MAX_MP = 65;
+interface AtbLocalizedCopy {
+  atbLabel: string;
+  readyBadge: string;
+  limitLabel: string;
+  limitReadyBtn: string;
+  limitSub: string;
+  btnItem: string;
+  btnItemDesc: string;
+  limitLog: string;
+  critPrefix: string;
+  enemyAtbLabel: string;
+  items: Record<BattleItemId, { name: string; desc: string; log: string }>;
+}
+
+const ATB_COPY: Record<Language, AtbLocalizedCopy> = {
+  'pt-PT': {
+    atbLabel: 'ATB',
+    readyBadge: 'PRONTO',
+    limitLabel: 'LIMIT',
+    limitReadyBtn: 'LIMIT BREAK: Juízo 1984',
+    limitSub: '4 golpes purificadores críticos',
+    btnItem: 'Item',
+    btnItemDesc: 'Suprimentos da mochila',
+    limitLog: 'LIMIT BREAK! 4 golpes solares dilaceram o Zelador de 1984 ({dmg} de dano)!',
+    critPrefix: 'CRÍTICO! ',
+    enemyAtbLabel: 'ATB Inimigo',
+    items: {
+      medkit: {
+        name: 'Kit Médico',
+        desc: 'Recupera +80 HP imediatamente.',
+        log: 'Usaste Kit Médico (+{heal} HP)!',
+      },
+      coffee: {
+        name: 'Café 1984',
+        desc: '+30 MP e acelera a tua barra ATB (+40%).',
+        log: 'Bebeste Café 1984 (+30 MP, ATB acelerada)!',
+      },
+      charm: {
+        name: 'Talismã Solar',
+        desc: '+45 HP, +18 MP e quebra o Véu Sombrio.',
+        log: 'O Talismã Solar restaurou +{heal} HP e dissipou o véu!',
+      },
+    },
+  },
+  'pt-BR': {
+    atbLabel: 'ATB',
+    readyBadge: 'PRONTO',
+    limitLabel: 'LIMIT',
+    limitReadyBtn: 'LIMIT BREAK: Juízo 1984',
+    limitSub: '4 golpes purificadores críticos',
+    btnItem: 'Item',
+    btnItemDesc: 'Suprimentos da mochila',
+    limitLog: 'LIMIT BREAK! 4 golpes solares rasgam o Zelador de 1984 ({dmg} de dano)!',
+    critPrefix: 'CRÍTICO! ',
+    enemyAtbLabel: 'ATB Inimigo',
+    items: {
+      medkit: {
+        name: 'Kit Médico',
+        desc: 'Recupera +80 HP imediatamente.',
+        log: 'Você usou Kit Médico (+{heal} HP)!',
+      },
+      coffee: {
+        name: 'Café 1984',
+        desc: '+30 MP e acelera sua barra ATB (+40%).',
+        log: 'Você tomou Café 1984 (+30 MP, ATB acelerada)!',
+      },
+      charm: {
+        name: 'Talismã Solar',
+        desc: '+45 HP, +18 MP e quebra o Véu Sombrio.',
+        log: 'O Talismã Solar restaurou +{heal} HP e dissipou o véu!',
+      },
+    },
+  },
+  es: {
+    atbLabel: 'ATB',
+    readyBadge: 'LISTO',
+    limitLabel: 'LÍMITE',
+    limitReadyBtn: 'LIMIT BREAK: Juicio 1984',
+    limitSub: '4 cortes purificadores críticos',
+    btnItem: 'Objeto',
+    btnItemDesc: 'Suministros de mochila',
+    limitLog: '¡LIMIT BREAK! ¡4 golpes solares hieren al Conserje de 1984 ({dmg} de daño)!',
+    critPrefix: '¡CRÍTICO! ',
+    enemyAtbLabel: 'ATB Enemigo',
+    items: {
+      medkit: {
+        name: 'Botiquín',
+        desc: 'Recupera +80 HP al instante.',
+        log: '¡Usaste Botiquín (+{heal} HP)!',
+      },
+      coffee: {
+        name: 'Café 1984',
+        desc: '+30 MP y acelera tu barra ATB (+40%).',
+        log: '¡Bebiste Café 1984 (+30 MP, ATB acelerada)!',
+      },
+      charm: {
+        name: 'Talismán Solar',
+        desc: '+45 HP, +18 MP y rompe el Velo Oscuro.',
+        log: '¡El Talismán Solar restauró +{heal} HP y disipó el velo!',
+      },
+    },
+  },
+  fr: {
+    atbLabel: 'ATB',
+    readyBadge: 'PRÊT',
+    limitLabel: 'LIMITE',
+    limitReadyBtn: 'LIMIT BREAK : Jugement 1984',
+    limitSub: '4 coups purificateurs critiques',
+    btnItem: 'Objet',
+    btnItemDesc: 'Provisions du sac',
+    limitLog: 'LIMIT BREAK ! 4 coups solaires frappent le Concierge de 1984 ({dmg} dégâts) !',
+    critPrefix: 'CRITIQUE ! ',
+    enemyAtbLabel: 'ATB Ennemi',
+    items: {
+      medkit: {
+        name: 'Kit Médical',
+        desc: 'Restaure +80 PV immédiatement.',
+        log: 'Kit Médical utilisé (+{heal} PV) !',
+      },
+      coffee: {
+        name: 'Café 1984',
+        desc: '+30 PM et booste votre jauge ATB (+40%).',
+        log: 'Café 1984 bu (+30 PM, ATB accélérée) !',
+      },
+      charm: {
+        name: 'Talisman Solaire',
+        desc: '+45 PV, +18 PM et brise le Voile Noir.',
+        log: 'Le Talisman restaure +{heal} PV et brise le voile !',
+      },
+    },
+  },
+  en: {
+    atbLabel: 'ATB',
+    readyBadge: 'READY',
+    limitLabel: 'LIMIT',
+    limitReadyBtn: 'LIMIT BREAK: Judgment 1984',
+    limitSub: '4 critical purifying strikes',
+    btnItem: 'Item',
+    btnItemDesc: 'Backpack supplies',
+    limitLog: 'LIMIT BREAK! 4 solar strikes cleave the 1984 Janitor ({dmg} damage)!',
+    critPrefix: 'CRIT! ',
+    enemyAtbLabel: 'Enemy ATB',
+    items: {
+      medkit: {
+        name: 'Medkit',
+        desc: 'Restores +80 HP instantly.',
+        log: 'Used Medkit (+{heal} HP)!',
+      },
+      coffee: {
+        name: '1984 Coffee',
+        desc: '+30 MP and boosts your ATB gauge (+40%).',
+        log: 'Drank 1984 Coffee (+30 MP, ATB surged)!',
+      },
+      charm: {
+        name: 'Solar Charm',
+        desc: '+45 HP, +18 MP and shatters Dark Veil.',
+        log: 'Solar Charm restored +{heal} HP and shattered the veil!',
+      },
+    },
+  },
+  it: {
+    atbLabel: 'ATB',
+    readyBadge: 'PRONTO',
+    limitLabel: 'LIMITE',
+    limitReadyBtn: 'LIMIT BREAK: Giudizio 1984',
+    limitSub: '4 fendenti purificatori critici',
+    btnItem: 'Oggetto',
+    btnItemDesc: 'Scorte nello zaino',
+    limitLog: 'LIMIT BREAK! 4 colpi solari travolgono il Custode del 1984 ({dmg} danni)!',
+    critPrefix: 'CRITICO! ',
+    enemyAtbLabel: 'ATB Nemico',
+    items: {
+      medkit: {
+        name: 'Kit Medico',
+        desc: 'Ripristina subito +80 HP.',
+        log: 'Kit Medico usato (+{heal} HP)!',
+      },
+      coffee: {
+        name: 'Caffè 1984',
+        desc: '+30 MP e accelera la barra ATB (+40%).',
+        log: 'Hai bevuto Caffè 1984 (+30 MP, ATB rapida)!',
+      },
+      charm: {
+        name: 'Talismano Solare',
+        desc: '+45 HP, +18 MP e spezza il Velo Oscuro.',
+        log: 'Il Talismano ripristina +{heal} HP e dissolve il velo!',
+      },
+    },
+  },
+  'zh-CN': {
+    atbLabel: 'ATB',
+    readyBadge: '就绪',
+    limitLabel: '极限技',
+    limitReadyBtn: '极限爆发：1984 审判',
+    limitSub: '4 连净化暴击斩击',
+    btnItem: '道具',
+    btnItemDesc: '背包应急物资',
+    limitLog: '极限爆发！四道圣光斩击重创 1984 门卫怨灵（造成 {dmg} 伤害）！',
+    critPrefix: '暴击！',
+    enemyAtbLabel: '敌方 ATB',
+    items: {
+      medkit: {
+        name: '急救箱',
+        desc: '立即恢复 +80 生命值。',
+        log: '使用了急救箱（+{heal} HP）！',
+      },
+      coffee: {
+        name: '1984 浓咖啡',
+        desc: '恢复 +30 MP 并加速 ATB 槽（+40%）。',
+        log: '喝下 1984 浓咖啡（+30 MP，ATB 提速）！',
+      },
+      charm: {
+        name: '破晓护符',
+        desc: '+45 HP、+18 MP 并驱散暗影帷幕。',
+        log: '破晓护符恢复了 +{heal} HP 并击碎了帷幕！',
+      },
+    },
+  },
+};
+
+const PLAYER_MAX_HP = 150;
+const PLAYER_MAX_MP = 75;
 
 function getEnemyMaxHp(diff: Difficulty): number {
-  if (diff === 'nightmare') return 620;
-  if (diff === 'hard') return 540;
-  return 480;
+  if (diff === 'nightmare') return 660;
+  if (diff === 'hard') return 580;
+  return 510;
 }
 
 function pickNextIntent(
@@ -37,13 +269,13 @@ function pickNextIntent(
 ): EnemyIntent {
   if (currentIntent === 'charging') return 'lethal_fury';
   const enraged = bossHp <= bossMaxHp * 0.45;
-  if (turn >= 2 && (turn % (enraged ? 3 : 4) === 0)) {
+  if (turn >= 2 && turn % (enraged ? 3 : 4) === 0) {
     return 'charging';
   }
   if (veilTurns <= 0 && turn % 3 === 1 && turn > 1) {
     return 'dark_veil';
   }
-  if (bossHp < bossMaxHp * 0.82 && turn % 2 === 0) {
+  if (bossHp < bossMaxHp * 0.85 && turn % 2 === 0) {
     return 'soul_drain';
   }
   return 'shadow_claw';
@@ -51,6 +283,7 @@ function pickNextIntent(
 
 export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
   t,
+  language = 'pt-PT',
   playerName,
   gender,
   difficulty,
@@ -58,6 +291,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
   onDefeat,
 }) => {
   const rb = t.rpgBattle;
+  const atbText = ATB_COPY[language] ?? ATB_COPY['pt-PT'];
   const enemyMaxHp = getEnemyMaxHp(difficulty);
   const dmgScale = difficulty === 'nightmare' ? 1.18 : difficulty === 'hard' ? 1.08 : 1;
 
@@ -65,8 +299,14 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
   const [playerMp, setPlayerMp] = useState(PLAYER_MAX_MP);
   const [enemyHp, setEnemyHp] = useState(enemyMaxHp);
   const [turn, setTurn] = useState(1);
-  const [phase, setPhase] = useState<'player' | 'enemy_busy' | 'won' | 'lost'>('player');
-  const [magicMenuOpen, setMagicMenuOpen] = useState(false);
+  const [outcome, setOutcome] = useState<'active' | 'won' | 'lost'>('active');
+  const [subMenu, setSubMenu] = useState<SubMenu>('root');
+
+  // Final Fantasy ATB & Limit Break gauges (0..100)
+  const [heroAtb, setHeroAtb] = useState(72);
+  const [bossAtb, setBossAtb] = useState(20);
+  const [limitGauge, setLimitGauge] = useState(25);
+  const [hasteTimer, setHasteTimer] = useState(0);
 
   const [guarding, setGuarding] = useState(false);
   const [counterFocus, setCounterFocus] = useState(false);
@@ -76,302 +316,406 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
   const [enragedAnnounced, setEnragedAnnounced] = useState(false);
   const [flameCd, setFlameCd] = useState(0);
   const [sealCd, setSealCd] = useState(0);
+  const [itemStock, setItemStock] = useState<Record<BattleItemId, number>>({
+    medkit: 2,
+    coffee: 2,
+    charm: 1,
+  });
 
   const [intent, setIntent] = useState<EnemyIntent>('shadow_claw');
   const [combatLog, setCombatLog] = useState<string>(rb.logs.battleStart);
-  const [vfxType, setVfxType] = useState<'slash' | 'light' | 'flame' | 'seal' | 'heal' | 'enemy_hit' | null>(null);
-  const [popText, setPopText] = useState<{ target: 'player' | 'enemy'; label: string; color: string } | null>(null);
+  const [vfxType, setVfxType] = useState<
+    'slash' | 'light' | 'flame' | 'seal' | 'heal' | 'limit' | 'enemy_hit' | null
+  >(null);
+  const [popups, setPopups] = useState<FloatingPopup[]>([]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const timeoutRef = useRef<number | null>(null);
+  const outcomeTimerRef = useRef<number | null>(null);
   const vfxTimerRef = useRef<number | null>(null);
+  const popupIdRef = useRef(1);
+  const actionPauseRef = useRef(0);
+
+  const battleStateRef = useRef({
+    playerHp: PLAYER_MAX_HP,
+    playerMp: PLAYER_MAX_MP,
+    enemyHp: enemyMaxHp,
+    turn: 1,
+    outcome: 'active' as 'active' | 'won' | 'lost',
+    heroAtb: 72,
+    bossAtb: 20,
+    limitGauge: 25,
+    hasteTimer: 0,
+    guarding: false,
+    counterFocus: false,
+    veilTurns: 0,
+    burnTurns: 0,
+    enemyStunned: false,
+    enragedAnnounced: false,
+    flameCd: 0,
+    sealCd: 0,
+    intent: 'shadow_claw' as EnemyIntent,
+    subMenu: 'root' as SubMenu,
+  });
+
+  battleStateRef.current.subMenu = subMenu;
+
   const { layout, isLandscapePhone, height } = useViewportLayout();
   const ds = useDualScreen();
 
+  const heroReady = outcome === 'active' && heroAtb >= 100;
+
   useGamepadNav({
-    active: phase === 'player',
-    navKey: magicMenuOpen ? 'magic' : 'root',
+    active: heroReady,
+    navKey: `${subMenu}-${limitGauge >= 100 ? 'lim' : 'std'}`,
     containerRef,
-    onBack: magicMenuOpen ? () => setMagicMenuOpen(false) : undefined,
+    onBack: subMenu !== 'root' ? () => setSubMenu('root') : undefined,
   });
 
-  useEffect(() => {
-    voiceEngine.speak(rb.logs.battleStart, 'guardian_ghost', 'menacing', gender);
-    return () => {
-      voiceEngine.stop();
-      if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
-      if (vfxTimerRef.current) window.clearTimeout(vfxTimerRef.current);
-    };
-  }, [gender, rb.logs.battleStart]);
-
-  const flashVfx = useCallback(
-    (type: NonNullable<typeof vfxType>, target: 'player' | 'enemy', label: string, color: string) => {
-      setVfxType(type);
-      setPopText({ target, label, color });
-      if (vfxTimerRef.current) window.clearTimeout(vfxTimerRef.current);
-      vfxTimerRef.current = window.setTimeout(() => {
-        setVfxType(null);
-        setPopText(null);
-      }, 620);
+  const spawnPopup = useCallback(
+    (target: 'player' | 'enemy', label: string, color: string, isCrit = false) => {
+      const id = popupIdRef.current++;
+      const offsetX = Math.round((Math.random() - 0.5) * 34);
+      const offsetY = Math.round((Math.random() - 0.5) * 14);
+      setPopups((prev) => [...prev.slice(-6), { id, target, label, color, isCrit, offsetX, offsetY }]);
+      window.setTimeout(() => {
+        setPopups((prev) => prev.filter((p) => p.id !== id));
+      }, 900);
     },
     []
   );
 
-  const triggerEnemyTurn = useCallback(
-    (snap: {
-      nextBossHp: number;
-      nextPlayerHp: number;
-      nextPlayerMp: number;
-      isGuarding: boolean;
-      nextVeilTurns: number;
-      nextBurnTurns: number;
-      nextEnemyStunned: boolean;
-      curIntent: EnemyIntent;
-      nextTurn: number;
-      nextFlameCd: number;
-      nextSealCd: number;
-      wasEnraged: boolean;
-    }) => {
-      setPhase('enemy_busy');
-      setMagicMenuOpen(false);
+  const flashVfx = useCallback(
+    (type: NonNullable<typeof vfxType>) => {
+      setVfxType(type);
+      if (vfxTimerRef.current) window.clearTimeout(vfxTimerRef.current);
+      vfxTimerRef.current = window.setTimeout(() => {
+        setVfxType(null);
+      }, 560);
+    },
+    []
+  );
 
-      timeoutRef.current = window.setTimeout(() => {
-        let bossHp = snap.nextBossHp;
-        let burnLeft = snap.nextBurnTurns;
-        let burnNote = '';
+  const finishVictory = useCallback(() => {
+    if (battleStateRef.current.outcome !== 'active') return;
+    battleStateRef.current.outcome = 'won';
+    setOutcome('won');
+    soundEngine.playRpgVictory();
+    setCombatLog(rb.logs.victoryLog);
+    outcomeTimerRef.current = window.setTimeout(() => onVictory(), 1450);
+  }, [onVictory, rb.logs.victoryLog]);
 
-        if (burnLeft > 0 && bossHp > 0) {
-          const burnDmg = 16;
-          bossHp = Math.max(0, bossHp - burnDmg);
-          burnLeft -= 1;
-          burnNote = ' ' + rb.logs.burnTick.replace('{dmg}', String(burnDmg));
-          setEnemyHp(bossHp);
-          setBurnTurns(burnLeft);
+  const finishDefeat = useCallback(() => {
+    if (battleStateRef.current.outcome !== 'active') return;
+    battleStateRef.current.outcome = 'lost';
+    setOutcome('lost');
+    soundEngine.playPainScream();
+    setCombatLog(rb.logs.defeatLog);
+    outcomeTimerRef.current = window.setTimeout(() => onDefeat(), 1550);
+  }, [onDefeat, rb.logs.defeatLog]);
+
+  const executeBossTurn = useCallback(() => {
+    const st = battleStateRef.current;
+    if (st.outcome !== 'active') return;
+
+    let bossHp = st.enemyHp;
+    let burnNote = '';
+    if (st.burnTurns > 0 && bossHp > 0) {
+      const burnDmg = 18;
+      bossHp = Math.max(0, bossHp - burnDmg);
+      st.burnTurns -= 1;
+      setBurnTurns(st.burnTurns);
+      spawnPopup('enemy', `-${burnDmg}`, '#fb923c');
+      burnNote = ' ' + rb.logs.burnTick.replace('{dmg}', String(burnDmg));
+      st.enemyHp = bossHp;
+      setEnemyHp(bossHp);
+    }
+
+    if (bossHp <= 0) {
+      finishVictory();
+      return;
+    }
+
+    let pHp = st.playerHp;
+    let pMp = st.playerMp;
+    let veil = Math.max(0, st.veilTurns - 1);
+    const enragedNow = bossHp <= enemyMaxHp * 0.45;
+    const rageMul = enragedNow ? 1.18 : 1;
+    let logMsg = '';
+
+    if (st.enemyStunned) {
+      st.enemyStunned = false;
+      setEnemyStunned(false);
+      soundEngine.playRpgDefend();
+      logMsg = rb.logs.enemyStunnedSkip + burnNote;
+    } else {
+      switch (st.intent) {
+        case 'shadow_claw': {
+          const raw = Math.round((22 + Math.floor(Math.random() * 6)) * dmgScale * rageMul);
+          const dealt = st.guarding ? Math.max(4, Math.round(raw * 0.25)) : raw;
+          pHp = Math.max(0, pHp - dealt);
+          soundEngine.playHitDamage();
+          flashVfx('enemy_hit');
+          spawnPopup('player', `-${dealt}`, st.guarding ? '#38bdf8' : '#ef4444');
+          st.limitGauge = Math.min(100, st.limitGauge + (st.guarding ? 18 : 24));
+          logMsg = rb.logs.enemyShadowClaw.replace('{dmg}', String(dealt)) + burnNote;
+          break;
         }
-
-        if (bossHp <= 0) {
-          soundEngine.playRpgVictory();
-          voiceEngine.speak(rb.logs.victoryLog, 'narrator', 'relieved', gender);
-          setPhase('won');
-          setCombatLog(rb.logs.victoryLog);
-          timeoutRef.current = window.setTimeout(() => onVictory(), 1450);
-          return;
+        case 'soul_drain': {
+          if (st.guarding) {
+            const blocked = Math.round(6 * dmgScale);
+            pHp = Math.max(0, pHp - blocked);
+            soundEngine.playRpgDefend();
+            flashVfx('enemy_hit');
+            spawnPopup('player', `-${blocked}`, '#38bdf8');
+            st.limitGauge = Math.min(100, st.limitGauge + 18);
+            logMsg = rb.logs.enemySoulDrainBlocked.replace('{dmg}', String(blocked)) + burnNote;
+          } else {
+            const dealt = Math.round((19 + Math.floor(Math.random() * 5)) * dmgScale * rageMul);
+            const heal = 24;
+            pHp = Math.max(0, pHp - dealt);
+            pMp = Math.max(0, pMp - 8);
+            bossHp = Math.min(enemyMaxHp, bossHp + heal);
+            soundEngine.playHitDamage();
+            flashVfx('enemy_hit');
+            spawnPopup('player', `-${dealt}`, '#c084fc');
+            spawnPopup('enemy', `+${heal}`, '#a855f7');
+            st.limitGauge = Math.min(100, st.limitGauge + 24);
+            logMsg =
+              rb.logs.enemySoulDrain
+                .replace('{dmg}', String(dealt))
+                .replace('{heal}', String(heal)) + burnNote;
+          }
+          break;
         }
+        case 'dark_veil': {
+          veil = 2;
+          soundEngine.playRpgEnemyCharge();
+          logMsg = rb.logs.enemyVeilUp + burnNote;
+          break;
+        }
+        case 'charging': {
+          soundEngine.playRpgEnemyCharge();
+          logMsg = rb.logs.enemyCharging + burnNote;
+          break;
+        }
+        case 'lethal_fury': {
+          const raw = Math.round((56 + Math.floor(Math.random() * 10)) * dmgScale * rageMul);
+          const dealt = st.guarding ? Math.max(10, Math.round(raw * 0.25)) : raw;
+          pHp = Math.max(0, pHp - dealt);
+          soundEngine.playThunderFlash();
+          flashVfx('enemy_hit');
+          spawnPopup('player', `-${dealt}`, '#dc2626', !st.guarding);
+          st.limitGauge = Math.min(100, st.limitGauge + 32);
+          logMsg = rb.logs.enemyFury.replace('{dmg}', String(dealt)) + burnNote;
+          break;
+        }
+      }
+    }
 
-        let pHp = snap.nextPlayerHp;
-        let pMp = snap.nextPlayerMp;
-        let veil = Math.max(0, snap.nextVeilTurns - 1);
-        let stunned = snap.nextEnemyStunned;
-        let logMsg = '';
-        const enragedNow = bossHp <= enemyMaxHp * 0.45;
-        const rageMul = enragedNow ? 1.18 : 1;
+    if (enragedNow && !st.enragedAnnounced) {
+      st.enragedAnnounced = true;
+      setEnragedAnnounced(true);
+      logMsg = `${logMsg} ${rb.logs.enemyEnrage}`;
+    }
 
-        if (stunned) {
-          stunned = false;
-          soundEngine.playRpgDefend();
-          logMsg = rb.logs.enemyStunnedSkip + burnNote;
+    st.playerHp = pHp;
+    st.playerMp = pMp;
+    st.enemyHp = bossHp;
+    st.veilTurns = veil;
+    st.guarding = false;
+    st.turn += 1;
+    st.flameCd = Math.max(0, st.flameCd - 1);
+    st.sealCd = Math.max(0, st.sealCd - 1);
+    st.intent = pickNextIntent(st.turn, bossHp, enemyMaxHp, st.intent, veil);
+    st.bossAtb = 0;
+
+    setPlayerHp(pHp);
+    setPlayerMp(pMp);
+    setEnemyHp(bossHp);
+    setVeilTurns(veil);
+    setGuarding(false);
+    setLimitGauge(st.limitGauge);
+    setTurn(st.turn);
+    setFlameCd(st.flameCd);
+    setSealCd(st.sealCd);
+    setIntent(st.intent);
+    setBossAtb(0);
+    setCombatLog(logMsg);
+
+    actionPauseRef.current = 0.45;
+    if (pHp <= 0) {
+      finishDefeat();
+    }
+  }, [dmgScale, enemyMaxHp, finishDefeat, finishVictory, flashVfx, gender, rb.logs, spawnPopup]);
+
+  useEffect(() => {
+    return () => {
+      if (outcomeTimerRef.current) window.clearTimeout(outcomeTimerRef.current);
+      if (vfxTimerRef.current) window.clearTimeout(vfxTimerRef.current);
+    };
+  }, []);
+
+  // Real-time Final Fantasy Active Time Battle (ATB) tick loop
+  useEffect(() => {
+    let rafId = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const st = battleStateRef.current;
+
+      if (st.outcome === 'active') {
+        if (actionPauseRef.current > 0) {
+          actionPauseRef.current = Math.max(0, actionPauseRef.current - dt);
         } else {
-          switch (snap.curIntent) {
-            case 'shadow_claw': {
-              const raw = Math.round((23 + Math.floor(Math.random() * 6)) * dmgScale * rageMul);
-              const dealt = snap.isGuarding ? Math.max(4, Math.round(raw * 0.25)) : raw;
-              pHp = Math.max(0, pHp - dealt);
-              soundEngine.playHitDamage();
-              flashVfx('enemy_hit', 'player', `-${dealt}`, '#ef4444');
-              logMsg = rb.logs.enemyShadowClaw.replace('{dmg}', String(dealt)) + burnNote;
-              break;
-            }
-            case 'soul_drain': {
-              if (snap.isGuarding) {
-                const blocked = Math.round(6 * dmgScale);
-                pHp = Math.max(0, pHp - blocked);
-                soundEngine.playRpgDefend();
-                flashVfx('enemy_hit', 'player', `-${blocked}`, '#38bdf8');
-                logMsg = rb.logs.enemySoulDrainBlocked.replace('{dmg}', String(blocked)) + burnNote;
-              } else {
-                const dealt = Math.round((19 + Math.floor(Math.random() * 5)) * dmgScale * rageMul);
-                const heal = 24;
-                pHp = Math.max(0, pHp - dealt);
-                pMp = Math.max(0, pMp - 8);
-                bossHp = Math.min(enemyMaxHp, bossHp + heal);
-                soundEngine.playHitDamage();
-                flashVfx('enemy_hit', 'player', `-${dealt}`, '#c084fc');
-                logMsg =
-                  rb.logs.enemySoulDrain
-                    .replace('{dmg}', String(dealt))
-                    .replace('{heal}', String(heal)) + burnNote;
-              }
-              break;
-            }
-            case 'dark_veil': {
-              veil = 2;
-              soundEngine.playRpgEnemyCharge();
-              logMsg = rb.logs.enemyVeilUp + burnNote;
-              break;
-            }
-            case 'charging': {
-              soundEngine.playRpgEnemyCharge();
-              logMsg = rb.logs.enemyCharging + burnNote;
-              break;
-            }
-            case 'lethal_fury': {
-              const raw = Math.round((58 + Math.floor(Math.random() * 10)) * dmgScale * rageMul);
-              const dealt = snap.isGuarding ? Math.max(10, Math.round(raw * 0.25)) : raw;
-              pHp = Math.max(0, pHp - dealt);
-              soundEngine.playThunderFlash();
-              flashVfx('enemy_hit', 'player', `-${dealt}`, '#dc2626');
-              logMsg = rb.logs.enemyFury.replace('{dmg}', String(dealt)) + burnNote;
-              break;
+          if (st.hasteTimer > 0) {
+            st.hasteTimer = Math.max(0, st.hasteTimer - dt);
+            setHasteTimer(st.hasteTimer);
+          }
+
+          // Hero ATB advances unless already full (100%)
+          if (st.heroAtb < 100) {
+            const heroRate = st.hasteTimer > 0 ? 44 : 30;
+            st.heroAtb = Math.min(100, st.heroAtb + heroRate * dt);
+            setHeroAtb(st.heroAtb);
+          }
+
+          // Classic FF Wait-ATB rule: pause enemy ATB while browsing Magia/Item submenus
+          const inSubmenu = st.subMenu !== 'root' && st.heroAtb >= 100;
+          if (!inSubmenu) {
+            const baseBossRate =
+              difficulty === 'nightmare' ? 21.5 : difficulty === 'hard' ? 18.5 : 15.5;
+            const enragedBoost = st.enemyHp <= enemyMaxHp * 0.45 ? 1.15 : 1;
+            const stunSlow = st.enemyStunned ? 0.55 : 1;
+            st.bossAtb = Math.min(100, st.bossAtb + baseBossRate * enragedBoost * stunSlow * dt);
+            setBossAtb(st.bossAtb);
+            if (st.bossAtb >= 100) {
+              executeBossTurn();
             }
           }
         }
+      }
 
-        let nextEnraged = snap.wasEnraged;
-        if (enragedNow && !snap.wasEnraged) {
-          nextEnraged = true;
-          logMsg = `${logMsg} ${rb.logs.enemyEnrage}`;
-          voiceEngine.speak(rb.logs.enemyEnrage, 'guardian_ghost', 'menacing', gender);
-        }
+      rafId = requestAnimationFrame(tick);
+    };
 
-        setPlayerHp(pHp);
-        setPlayerMp(pMp);
-        setEnemyHp(bossHp);
-        setVeilTurns(veil);
-        setEnemyStunned(stunned);
-        setEnragedAnnounced(nextEnraged);
-        setGuarding(false);
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [difficulty, enemyMaxHp, executeBossTurn]);
 
-        if (pHp <= 0) {
-          soundEngine.playPainScream();
-          voiceEngine.speak(rb.logs.defeatLog, 'narrator', 'hurt', gender);
-          setPhase('lost');
-          setCombatLog(rb.logs.defeatLog);
-          timeoutRef.current = window.setTimeout(() => onDefeat(), 1550);
-          return;
-        }
-
-        const upcoming = pickNextIntent(snap.nextTurn, bossHp, enemyMaxHp, snap.curIntent, veil);
-        setIntent(upcoming);
-        setTurn(snap.nextTurn);
-        setFlameCd(Math.max(0, snap.nextFlameCd - 1));
-        setSealCd(Math.max(0, snap.nextSealCd - 1));
-        setCombatLog(logMsg);
-        setPhase('player');
-      }, 720);
-    },
-    [dmgScale, enemyMaxHp, flashVfx, gender, onDefeat, onVictory, rb.logs]
-  );
+  const consumeHeroTurn = useCallback(() => {
+    const st = battleStateRef.current;
+    st.heroAtb = 0;
+    setHeroAtb(0);
+    setSubMenu('root');
+    actionPauseRef.current = 0.32;
+  }, []);
 
   const handleBasicAttack = useCallback(() => {
-    if (phase !== 'player') return;
-    const bonusMul = counterFocus ? 1.45 : 1;
-    const rawDmg = Math.round((30 + Math.floor(Math.random() * 7)) * bonusMul);
-    const actualDmg = veilTurns > 0 ? Math.max(8, Math.round(rawDmg * 0.4)) : rawDmg;
-    const nextBossHp = Math.max(0, enemyHp - actualDmg);
-    const nextMp = Math.min(PLAYER_MAX_MP, playerMp + 8);
+    const st = battleStateRef.current;
+    if (st.outcome !== 'active' || st.heroAtb < 100) return;
+
+    const isCrit = st.counterFocus || Math.random() < 0.22;
+    const focusMul = st.counterFocus ? 1.48 : isCrit ? 1.35 : 1;
+    const rawDmg = Math.round((32 + Math.floor(Math.random() * 8)) * focusMul);
+    const actualDmg = st.veilTurns > 0 ? Math.max(9, Math.round(rawDmg * 0.4)) : rawDmg;
+
+    st.enemyHp = Math.max(0, st.enemyHp - actualDmg);
+    st.playerMp = Math.min(PLAYER_MAX_MP, st.playerMp + 9);
+    st.limitGauge = Math.min(100, st.limitGauge + (isCrit ? 22 : 16));
+    st.counterFocus = false;
+    st.guarding = false;
 
     soundEngine.playRpgSwordSlash();
-    flashVfx('slash', 'enemy', `-${actualDmg}`, veilTurns > 0 ? '#a1a1aa' : '#67e8f9');
-    setEnemyHp(nextBossHp);
-    setPlayerMp(nextMp);
+    flashVfx('slash');
+    spawnPopup(
+      'enemy',
+      `${isCrit ? atbText.critPrefix : ''}-${actualDmg}`,
+      st.veilTurns > 0 ? '#a1a1aa' : isCrit ? '#fde047' : '#67e8f9',
+      isCrit
+    );
+
+    setEnemyHp(st.enemyHp);
+    setPlayerMp(st.playerMp);
+    setLimitGauge(st.limitGauge);
     setCounterFocus(false);
     setGuarding(false);
 
-    if (nextBossHp <= 0) {
-      soundEngine.playRpgVictory();
-      voiceEngine.speak(rb.logs.victoryLog, 'narrator', 'relieved', gender);
-      setPhase('won');
-      setCombatLog(rb.logs.victoryLog);
-      timeoutRef.current = window.setTimeout(() => onVictory(), 1450);
+    if (st.enemyHp <= 0) {
+      finishVictory();
       return;
     }
 
     const msg =
-      veilTurns > 0
+      st.veilTurns > 0
         ? rb.logs.attackVeilBlocked.replace('{dmg}', String(actualDmg))
-        : rb.logs.attackHit.replace('{dmg}', String(actualDmg));
+        : (isCrit ? atbText.critPrefix : '') + rb.logs.attackHit.replace('{dmg}', String(actualDmg));
     setCombatLog(msg);
-
-    triggerEnemyTurn({
-      nextBossHp,
-      nextPlayerHp: playerHp,
-      nextPlayerMp: nextMp,
-      isGuarding: false,
-      nextVeilTurns: veilTurns,
-      nextBurnTurns: burnTurns,
-      nextEnemyStunned: enemyStunned,
-      curIntent: intent,
-      nextTurn: turn + 1,
-      nextFlameCd: flameCd,
-      nextSealCd: sealCd,
-      wasEnraged: enragedAnnounced,
-    });
-  }, [
-    burnTurns,
-    counterFocus,
-    enemyHp,
-    enemyStunned,
-    enragedAnnounced,
-    flameCd,
-    flashVfx,
-    gender,
-    intent,
-    onVictory,
-    phase,
-    playerHp,
-    playerMp,
-    rb.logs,
-    sealCd,
-    triggerEnemyTurn,
-    turn,
-    veilTurns,
-  ]);
+    consumeHeroTurn();
+  }, [atbText.critPrefix, consumeHeroTurn, finishVictory, flashVfx, rb.logs, spawnPopup]);
 
   const handleDefend = useCallback(() => {
-    if (phase !== 'player') return;
-    const nextMp = Math.min(PLAYER_MAX_MP, playerMp + 18);
+    const st = battleStateRef.current;
+    if (st.outcome !== 'active' || st.heroAtb < 100) return;
+
+    st.playerMp = Math.min(PLAYER_MAX_MP, st.playerMp + 18);
+    st.limitGauge = Math.min(100, st.limitGauge + 18);
+    st.guarding = true;
+    st.counterFocus = true;
+
     soundEngine.playRpgDefend();
-    flashVfx('seal', 'player', '+18 MP', '#38bdf8');
+    flashVfx('seal');
+    spawnPopup('player', '+18 MP', '#38bdf8');
+
+    setPlayerMp(st.playerMp);
+    setLimitGauge(st.limitGauge);
     setGuarding(true);
     setCounterFocus(true);
-    setPlayerMp(nextMp);
     setCombatLog(rb.logs.defendReady);
+    consumeHeroTurn();
+  }, [consumeHeroTurn, flashVfx, rb.logs.defendReady, spawnPopup]);
 
-    triggerEnemyTurn({
-      nextBossHp: enemyHp,
-      nextPlayerHp: playerHp,
-      nextPlayerMp: nextMp,
-      isGuarding: true,
-      nextVeilTurns: veilTurns,
-      nextBurnTurns: burnTurns,
-      nextEnemyStunned: enemyStunned,
-      curIntent: intent,
-      nextTurn: turn + 1,
-      nextFlameCd: flameCd,
-      nextSealCd: sealCd,
-      wasEnraged: enragedAnnounced,
+  const handleLimitBreak = useCallback(() => {
+    const st = battleStateRef.current;
+    if (st.outcome !== 'active' || st.heroAtb < 100 || st.limitGauge < 100) return;
+
+    const hits = [36, 42, 46, 62].map((b) => b + Math.floor(Math.random() * 10));
+    const total = hits.reduce((acc, v) => acc + v, 0);
+
+    st.limitGauge = 0;
+    st.veilTurns = 0;
+    st.enemyHp = Math.max(0, st.enemyHp - total);
+    st.counterFocus = false;
+    st.guarding = false;
+
+    soundEngine.playRpgMagicCast('light');
+    flashVfx('limit');
+    hits.forEach((h, idx) => {
+      window.setTimeout(() => {
+        soundEngine.playRpgSwordSlash();
+        spawnPopup('enemy', `${atbText.critPrefix}-${h}`, idx === 3 ? '#facc15' : '#fde047', true);
+      }, idx * 110);
     });
-  }, [
-    burnTurns,
-    enemyHp,
-    enemyStunned,
-    enragedAnnounced,
-    flameCd,
-    flashVfx,
-    intent,
-    phase,
-    playerHp,
-    playerMp,
-    rb.logs,
-    sealCd,
-    triggerEnemyTurn,
-    turn,
-    veilTurns,
-  ]);
+
+    setLimitGauge(0);
+    setVeilTurns(0);
+    setEnemyHp(st.enemyHp);
+    setCounterFocus(false);
+    setGuarding(false);
+    setCombatLog(atbText.limitLog.replace('{dmg}', String(total)));
+
+    if (st.enemyHp <= 0) {
+      finishVictory();
+      return;
+    }
+    consumeHeroTurn();
+  }, [atbText.critPrefix, atbText.limitLog, consumeHeroTurn, finishVictory, flashVfx, spawnPopup]);
 
   const handleCastSpell = useCallback(
     (spell: SpellId) => {
-      if (phase !== 'player') return;
+      const st = battleStateRef.current;
+      if (st.outcome !== 'active' || st.heroAtb < 100) return;
       const costs: Record<SpellId, number> = {
         light_yumo: 16,
         sacred_flame: 24,
@@ -379,122 +723,137 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
         dawn_prayer: 18,
       };
       const mpCost = costs[spell];
-      if (playerMp < mpCost) {
+      if (st.playerMp < mpCost) {
         soundEngine.playUiClick();
         setCombatLog(rb.notEnoughMp);
         return;
       }
-      if (spell === 'sacred_flame' && flameCd > 0) {
+      if (spell === 'sacred_flame' && st.flameCd > 0) {
         soundEngine.playUiClick();
         setCombatLog(rb.onCooldown);
         return;
       }
-      if (spell === 'ancient_seal' && sealCd > 0) {
+      if (spell === 'ancient_seal' && st.sealCd > 0) {
         soundEngine.playUiClick();
         setCombatLog(rb.onCooldown);
         return;
       }
 
-      const focusMul = counterFocus ? 1.45 : 1;
-      let nextMp = playerMp - mpCost;
-      let nextBossHp = enemyHp;
-      let nextPlayerHp = playerHp;
-      let nextVeil = veilTurns;
-      let nextBurn = burnTurns;
-      let nextStun = enemyStunned;
-      let nextFlame = flameCd;
-      let nextSeal = sealCd;
+      const focusMul = st.counterFocus ? 1.45 : 1;
+      st.playerMp -= mpCost;
       let msg = '';
 
       if (spell === 'light_yumo') {
-        const dmg = Math.round((48 + Math.floor(Math.random() * 10)) * focusMul);
-        const hadVeil = nextVeil > 0;
-        nextVeil = 0;
-        nextBossHp = Math.max(0, nextBossHp - dmg);
+        const dmg = Math.round((50 + Math.floor(Math.random() * 10)) * focusMul);
+        const hadVeil = st.veilTurns > 0;
+        st.veilTurns = 0;
+        st.enemyHp = Math.max(0, st.enemyHp - dmg);
         soundEngine.playRpgMagicCast('light');
-        flashVfx('light', 'enemy', `-${dmg}`, '#fde047');
+        flashVfx('light');
+        spawnPopup('enemy', `-${dmg}`, '#fde047', st.counterFocus);
         msg = hadVeil
           ? rb.logs.spellLightShatter.replace('{dmg}', String(dmg))
           : rb.logs.spellLight.replace('{dmg}', String(dmg));
       } else if (spell === 'sacred_flame') {
-        const dmg = Math.round((68 + Math.floor(Math.random() * 12)) * focusMul);
-        nextBossHp = Math.max(0, nextBossHp - dmg);
-        nextBurn = 3;
-        nextFlame = 3;
+        const dmg = Math.round((70 + Math.floor(Math.random() * 12)) * focusMul);
+        st.enemyHp = Math.max(0, st.enemyHp - dmg);
+        st.burnTurns = 3;
+        st.flameCd = 3;
         soundEngine.playRpgMagicCast('flame');
-        flashVfx('flame', 'enemy', `-${dmg}`, '#fb923c');
+        flashVfx('flame');
+        spawnPopup('enemy', `-${dmg}`, '#fb923c', st.counterFocus);
         msg = rb.logs.spellFlame.replace('{dmg}', String(dmg));
       } else if (spell === 'ancient_seal') {
-        const dmg = Math.round((36 + Math.floor(Math.random() * 8)) * focusMul);
-        nextBossHp = Math.max(0, nextBossHp - dmg);
-        nextStun = true;
-        nextSeal = 4;
+        const dmg = Math.round((38 + Math.floor(Math.random() * 8)) * focusMul);
+        st.enemyHp = Math.max(0, st.enemyHp - dmg);
+        st.enemyStunned = true;
+        st.sealCd = 4;
         soundEngine.playRpgMagicCast('seal');
-        flashVfx('seal', 'enemy', `-${dmg}`, '#c084fc');
+        flashVfx('seal');
+        spawnPopup('enemy', `-${dmg}`, '#c084fc');
         msg = rb.logs.spellSeal.replace('{dmg}', String(dmg));
       } else {
-        const heal = 54;
-        nextPlayerHp = Math.min(PLAYER_MAX_HP, nextPlayerHp + heal);
+        const heal = 58;
+        st.playerHp = Math.min(PLAYER_MAX_HP, st.playerHp + heal);
         soundEngine.playRpgMagicCast('heal');
-        flashVfx('heal', 'player', `+${heal}`, '#34d399');
+        flashVfx('heal');
+        spawnPopup('player', `+${heal}`, '#34d399');
         msg = rb.logs.spellHeal.replace('{heal}', String(heal));
       }
 
-      setPlayerMp(nextMp);
-      setPlayerHp(nextPlayerHp);
-      setEnemyHp(nextBossHp);
-      setVeilTurns(nextVeil);
-      setBurnTurns(nextBurn);
-      setEnemyStunned(nextStun);
-      setFlameCd(nextFlame);
-      setSealCd(nextSeal);
+      st.limitGauge = Math.min(100, st.limitGauge + 14);
+      st.counterFocus = false;
+      st.guarding = false;
+
+      setPlayerMp(st.playerMp);
+      setPlayerHp(st.playerHp);
+      setEnemyHp(st.enemyHp);
+      setVeilTurns(st.veilTurns);
+      setBurnTurns(st.burnTurns);
+      setEnemyStunned(st.enemyStunned);
+      setFlameCd(st.flameCd);
+      setSealCd(st.sealCd);
+      setLimitGauge(st.limitGauge);
       setCounterFocus(false);
       setGuarding(false);
       setCombatLog(msg);
 
-      if (nextBossHp <= 0) {
-        soundEngine.playRpgVictory();
-        voiceEngine.speak(rb.logs.victoryLog, 'narrator', 'relieved', gender);
-        setPhase('won');
-        setCombatLog(rb.logs.victoryLog);
-        timeoutRef.current = window.setTimeout(() => onVictory(), 1450);
+      if (st.enemyHp <= 0) {
+        finishVictory();
         return;
       }
-
-      triggerEnemyTurn({
-        nextBossHp,
-        nextPlayerHp,
-        nextPlayerMp: nextMp,
-        isGuarding: false,
-        nextVeilTurns: nextVeil,
-        nextBurnTurns: nextBurn,
-        nextEnemyStunned: nextStun,
-        curIntent: intent,
-        nextTurn: turn + 1,
-        nextFlameCd: nextFlame,
-        nextSealCd: nextSeal,
-        wasEnraged: enragedAnnounced,
-      });
+      consumeHeroTurn();
     },
-    [
-      burnTurns,
-      counterFocus,
-      enemyHp,
-      enemyStunned,
-      enragedAnnounced,
-      flameCd,
-      flashVfx,
-      intent,
-      onVictory,
-      phase,
-      playerHp,
-      playerMp,
-      rb,
-      sealCd,
-      triggerEnemyTurn,
-      turn,
-      veilTurns,
-    ]
+    [consumeHeroTurn, finishVictory, flashVfx, rb, spawnPopup]
+  );
+
+  const handleUseBattleItem = useCallback(
+    (itemId: BattleItemId) => {
+      const st = battleStateRef.current;
+      if (st.outcome !== 'active' || st.heroAtb < 100 || itemStock[itemId] <= 0) return;
+
+      setItemStock((prev) => ({ ...prev, [itemId]: Math.max(0, prev[itemId] - 1) }));
+      st.guarding = false;
+      setGuarding(false);
+
+      if (itemId === 'medkit') {
+        const heal = 80;
+        st.playerHp = Math.min(PLAYER_MAX_HP, st.playerHp + heal);
+        setPlayerHp(st.playerHp);
+        soundEngine.playRpgMagicCast('heal');
+        flashVfx('heal');
+        spawnPopup('player', `+${heal} HP`, '#34d399');
+        setCombatLog(atbText.items.medkit.log.replace('{heal}', String(heal)));
+        consumeHeroTurn();
+      } else if (itemId === 'coffee') {
+        st.playerMp = Math.min(PLAYER_MAX_MP, st.playerMp + 30);
+        st.hasteTimer = 8;
+        st.heroAtb = 40;
+        setPlayerMp(st.playerMp);
+        setHasteTimer(8);
+        setHeroAtb(40);
+        soundEngine.playItemPickup();
+        flashVfx('seal');
+        spawnPopup('player', '+30 MP · HASTE', '#f59e0b');
+        setCombatLog(atbText.items.coffee.log);
+        setSubMenu('root');
+        actionPauseRef.current = 0.25;
+      } else {
+        const heal = 45;
+        st.playerHp = Math.min(PLAYER_MAX_HP, st.playerHp + heal);
+        st.playerMp = Math.min(PLAYER_MAX_MP, st.playerMp + 18);
+        st.veilTurns = 0;
+        setPlayerHp(st.playerHp);
+        setPlayerMp(st.playerMp);
+        setVeilTurns(0);
+        soundEngine.playRpgMagicCast('light');
+        flashVfx('light');
+        spawnPopup('player', `+${heal} HP`, '#fde047');
+        setCombatLog(atbText.items.charm.log.replace('{heal}', String(heal)));
+        consumeHeroTurn();
+      }
+    },
+    [atbText.items, consumeHeroTurn, flashVfx, itemStock, spawnPopup]
   );
 
   const intentText = enemyStunned
@@ -522,7 +881,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
     <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#252130] pb-2">
       <div className="min-w-0">
         <div className="text-[10px] sm:text-[11px] font-mono-tabular uppercase tracking-wider text-cyan-300">
-          {rb.subtitle} · {rb.turnLabel} {turn}
+          {rb.subtitle} · ATB · {rb.turnLabel} {turn}
         </div>
         <h2 className="font-display text-base sm:text-xl text-[#f5f0ea] leading-tight">{rb.title}</h2>
       </div>
@@ -541,27 +900,30 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
   const arenaSection = (
     <div
-      className={`relative bg-gradient-to-b from-[#111322] via-[#0c0d16] to-[#161117] border border-[#2b2738] ${
+      className={`relative bg-gradient-to-b from-[#0f1324] via-[#0b0d17] to-[#170f16] border border-[#2b2738] ${
         compactHeight || ds.active ? 'p-2 sm:p-3' : 'p-3 sm:p-4'
       } overflow-hidden`}
     >
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 items-center">
-            {/* Hero (Player + Purifying Sword) */}
-            <div className={`flex flex-col items-center ${compactHeight ? 'space-y-1.5' : 'space-y-2'} relative min-w-0`}>
-              <div className="w-full space-y-1">
-                <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-cyan-200">
-                  <span className="truncate">{playerName || rb.playerLabel}</span>
-                  <span className="font-mono-tabular shrink-0">
-                    {rb.hpLabel} {playerHp}/{PLAYER_MAX_HP}
-                  </span>
-                </div>
-                <div className="h-2 bg-zinc-900 border border-zinc-700 overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-500 transition-transform duration-200 origin-left"
-                    style={{ transform: `scaleX(${Math.max(0, playerHp / PLAYER_MAX_HP)})` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-sky-300 font-mono-tabular">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 items-center">
+        {/* Hero (Player + Purifying Sword + ATB + Limit) */}
+        <div className={`flex flex-col items-center ${compactHeight ? 'space-y-1' : 'space-y-1.5'} relative min-w-0`}>
+          <div className="w-full space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-cyan-200">
+              <span className="truncate">{playerName || rb.playerLabel}</span>
+              <span className="font-mono-tabular shrink-0">
+                {rb.hpLabel} {playerHp}/{PLAYER_MAX_HP}
+              </span>
+            </div>
+            <div className="h-2 bg-zinc-900 border border-zinc-700 overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 transition-transform duration-150 origin-left"
+                style={{ transform: `scaleX(${Math.max(0, playerHp / PLAYER_MAX_HP)})` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <div>
+                <div className="flex items-center justify-between text-[10px] text-sky-300 font-mono-tabular">
                   <span>{rb.mpLabel}</span>
                   <span>
                     {playerMp}/{PLAYER_MAX_MP}
@@ -569,230 +931,345 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
                 </div>
                 <div className="h-1.5 bg-zinc-900 border border-zinc-800 overflow-hidden">
                   <div
-                    className="h-full bg-sky-500 transition-transform duration-200 origin-left"
+                    className="h-full bg-sky-500 transition-transform duration-150 origin-left"
                     style={{ transform: `scaleX(${Math.max(0, playerMp / PLAYER_MAX_MP)})` }}
                   />
                 </div>
               </div>
-
-              <div
-                className={`relative flex items-center justify-center w-full ${
-                  compactHeight ? 'h-16 sm:h-20' : 'h-20 sm:h-24 md:h-28'
-                }`}
-              >
-                {popText?.target === 'player' && (
+              <div>
+                <div className="flex items-center justify-between text-[10px] font-mono-tabular">
+                  <span className={heroAtb >= 100 ? 'text-amber-300 font-bold' : 'text-cyan-300'}>
+                    {atbText.atbLabel}
+                  </span>
+                  <span className={heroAtb >= 100 ? 'text-amber-300 font-bold' : 'text-zinc-300'}>
+                    {heroAtb >= 100 ? atbText.readyBadge : `${Math.floor(heroAtb)}%`}
+                  </span>
+                </div>
+                <div className="h-1.5 bg-zinc-900 border border-zinc-800 overflow-hidden">
                   <div
-                    className="absolute -top-1 text-sm sm:text-base font-mono-tabular font-bold z-20 animate-bounce"
-                    style={{ color: popText.color }}
-                  >
-                    {popText.label}
-                  </div>
-                )}
-                <svg
-                  viewBox="0 0 120 120"
-                  className={`h-full w-auto transition-transform duration-150 ${
-                    vfxType === 'enemy_hit' ? '-translate-x-2' : ''
-                  }`}
-                >
-                  <ellipse cx="60" cy="108" rx="28" ry="7" fill="rgba(0,0,0,0.5)" />
-                  {/* Hero cloak & uniform */}
-                  <rect x="44" y="54" width="32" height="40" rx="5" fill="#1e293b" stroke="#64748b" strokeWidth="1.5" />
-                  <polygon points="52,54 68,54 60,72" fill="#e2e8f0" />
-                  {/* Head */}
-                  <circle cx="60" cy="36" r="15" fill="#f2cfb3" />
-                  <path
-                    d={
-                      gender === 'female'
-                        ? 'M43 38 C43 16 77 16 77 38 L79 58 L41 58 Z'
-                        : 'M44 36 C44 17 76 17 76 36 C68 27 52 27 44 36 Z'
-                    }
-                    fill="#1c1917"
+                    className={`h-full transition-colors origin-left ${
+                      heroAtb >= 100 ? 'bg-amber-400' : 'bg-cyan-400'
+                    }`}
+                    style={{ transform: `scaleX(${Math.min(1, heroAtb / 100)})` }}
                   />
-                  <circle cx="55" cy="37" r="2" fill="#0f172a" />
-                  <circle cx="66" cy="37" r="2" fill="#0f172a" />
-                  {/* Purifying Sword Held High */}
-                  <line x1="78" y1="74" x2="105" y2="22" stroke="#67e8f9" strokeWidth="5" strokeLinecap="round" />
-                  <line x1="78" y1="74" x2="105" y2="22" stroke="#f8fafc" strokeWidth="2" strokeLinecap="round" />
-                  <line x1="72" y1="68" x2="86" y2="78" stroke="#f59e0b" strokeWidth="4" strokeLinecap="round" />
-                  {guarding && (
-                    <circle cx="64" cy="64" r="42" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" strokeWidth="2.5" />
-                  )}
-                  {vfxType === 'heal' && (
-                    <circle cx="60" cy="60" r="40" fill="rgba(52,211,153,0.22)" stroke="#34d399" strokeWidth="2.5" />
-                  )}
-                </svg>
-              </div>
-
-              <div className="min-h-[16px] flex flex-wrap items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-medium">
-                {counterFocus && (
-                  <span className="text-amber-300 flex items-center gap-1">
-                    <Zap className="w-3 h-3" /> {rb.statusFocusActive}
-                  </span>
-                )}
-                {guarding && (
-                  <span className="text-sky-300 flex items-center gap-1">
-                    <Shield className="w-3 h-3" /> {rb.statusGuarding}
-                  </span>
-                )}
+                </div>
               </div>
             </div>
 
-            {/* Boss: The Stalker */}
-            <div className={`flex flex-col items-center ${compactHeight ? 'space-y-1.5' : 'space-y-2'} relative min-w-0`}>
-              <div className="w-full space-y-1">
-                <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-red-300">
-                  <span className="truncate">{rb.bossName}</span>
-                  <span className="font-mono-tabular shrink-0">
-                    {enemyHp}/{enemyMaxHp}
-                  </span>
-                </div>
-                <div className="h-2 bg-zinc-900 border border-red-950 overflow-hidden">
-                  <div
-                    className="h-full bg-red-600 transition-transform duration-200 origin-left"
-                    style={{ transform: `scaleX(${Math.max(0, enemyHp / enemyMaxHp)})` }}
-                  />
-                </div>
-                <div className="text-[10px] sm:text-[11px] font-mono-tabular text-zinc-400 text-right">
-                  {Math.round((enemyHp / enemyMaxHp) * 100)}%
-                </div>
+            {/* Limit Gauge */}
+            <div>
+              <div className="flex items-center justify-between text-[9px] font-mono-tabular">
+                <span className={limitGauge >= 100 ? 'text-yellow-300 font-bold animate-pulse' : 'text-amber-400/80'}>
+                  {atbText.limitLabel}
+                </span>
+                <span className="text-amber-200">{Math.floor(limitGauge)}%</span>
               </div>
-
-              <div
-                className={`relative flex items-center justify-center w-full ${
-                  compactHeight ? 'h-16 sm:h-20' : 'h-20 sm:h-24 md:h-28'
-                }`}
-              >
-                {popText?.target === 'enemy' && (
-                  <div
-                    className="absolute -top-1 text-sm sm:text-base font-mono-tabular font-bold z-20 animate-bounce"
-                    style={{ color: popText.color }}
-                  >
-                    {popText.label}
-                  </div>
-                )}
-                <svg
-                  viewBox="0 0 120 120"
-                  className={`h-full w-auto transition-transform duration-150 ${
-                    phase === 'won'
-                      ? 'opacity-20 scale-90'
-                      : vfxType && vfxType !== 'enemy_hit' && vfxType !== 'heal'
-                        ? 'translate-x-2'
-                        : ''
+              <div className="h-1 bg-zinc-900 border border-zinc-800 overflow-hidden">
+                <div
+                  className={`h-full origin-left ${
+                    limitGauge >= 100
+                      ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-rose-400'
+                      : 'bg-amber-500/80'
                   }`}
-                >
-                  <ellipse cx="60" cy="108" rx="32" ry="8" fill="rgba(0,0,0,0.65)" />
-                  {/* Dark cloak silhouette */}
-                  <path
-                    d="M32 104 L42 48 C46 38 74 38 78 48 L88 104 L72 96 L60 105 L48 96 Z"
-                    fill="#140b0e"
-                    stroke="#7f1d1d"
-                    strokeWidth="1.6"
-                  />
-                  {/* Faceless pale mask head */}
-                  <ellipse cx="60" cy="34" rx="14" ry="17" fill="#d6d3d1" />
-                  <path d="M51 24 L59 35 M69 24 L61 35" stroke="#991b1b" strokeWidth="2.2" />
-                  {/* Shadow claws */}
-                  <path d="M36 62 L18 76 M38 68 L22 84" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
-                  <path d="M84 62 L102 76 M82 68 L98 84" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
-                  {veilTurns > 0 && (
-                    <circle cx="60" cy="60" r="44" fill="rgba(88,28,135,0.28)" stroke="#a855f7" strokeWidth="2.5" strokeDasharray="6 4" />
-                  )}
-                  {vfxType === 'slash' && (
-                    <line x1="25" y1="88" x2="95" y2="24" stroke="#67e8f9" strokeWidth="6" strokeLinecap="round" />
-                  )}
-                  {vfxType === 'light' && (
-                    <circle cx="60" cy="56" r="40" fill="rgba(253,224,71,0.34)" stroke="#fde047" strokeWidth="3" />
-                  )}
-                  {vfxType === 'flame' && (
-                    <circle cx="60" cy="58" r="38" fill="rgba(251,146,60,0.36)" stroke="#fb923c" strokeWidth="3" />
-                  )}
-                  {vfxType === 'seal' && (
-                    <rect x="24" y="20" width="72" height="72" fill="rgba(192,132,252,0.22)" stroke="#c084fc" strokeWidth="3" />
-                  )}
-                </svg>
-              </div>
-
-              <div className="min-h-[16px] flex flex-wrap items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-medium">
-                {veilTurns > 0 && (
-                  <span className="text-purple-300">
-                    {rb.statusVeilActive} ({veilTurns})
-                  </span>
-                )}
-                {burnTurns > 0 && (
-                  <span className="text-orange-300 flex items-center gap-1">
-                    <Flame className="w-3 h-3" /> {rb.statusBurnActive} ({burnTurns})
-                  </span>
-                )}
-                {enemyStunned && <span className="text-cyan-300">{rb.statusStunned}</span>}
+                  style={{ transform: `scaleX(${Math.min(1, limitGauge / 100)})` }}
+                />
               </div>
             </div>
           </div>
+
+          <div
+            className={`relative flex items-center justify-center w-full ${
+              compactHeight ? 'h-16 sm:h-20' : 'h-20 sm:h-24 md:h-28'
+            }`}
+          >
+            {popups
+              .filter((p) => p.target === 'player')
+              .map((p) => (
+                <div
+                  key={p.id}
+                  style={{
+                    color: p.color,
+                    transform: `translate(${p.offsetX}px, ${p.offsetY}px)`,
+                  }}
+                  className={`absolute -top-2 z-20 font-mono-tabular font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] animate-bounce pointer-events-none ${
+                    p.isCrit ? 'text-base sm:text-lg' : 'text-xs sm:text-sm'
+                  }`}
+                >
+                  {p.label}
+                </div>
+              ))}
+            <svg
+              viewBox="0 0 120 120"
+              className={`h-full w-auto transition-transform duration-150 ${
+                vfxType === 'enemy_hit' ? '-translate-x-2' : ''
+              }`}
+            >
+              <ellipse cx="60" cy="108" rx="28" ry="7" fill="rgba(0,0,0,0.5)" />
+              <rect x="44" y="54" width="32" height="40" rx="5" fill="#1e293b" stroke="#64748b" strokeWidth="1.5" />
+              <polygon points="52,54 68,54 60,72" fill="#e2e8f0" />
+              <circle cx="60" cy="36" r="15" fill="#f2cfb3" />
+              <path
+                d={
+                  gender === 'female'
+                    ? 'M43 38 C43 16 77 16 77 38 L79 58 L41 58 Z'
+                    : 'M44 36 C44 17 76 17 76 36 C68 27 52 27 44 36 Z'
+                }
+                fill="#1c1917"
+              />
+              <circle cx="55" cy="37" r="2" fill="#0f172a" />
+              <circle cx="66" cy="37" r="2" fill="#0f172a" />
+              <line x1="78" y1="74" x2="105" y2="22" stroke="#67e8f9" strokeWidth="5" strokeLinecap="round" />
+              <line x1="78" y1="74" x2="105" y2="22" stroke="#f8fafc" strokeWidth="2" strokeLinecap="round" />
+              <line x1="72" y1="68" x2="86" y2="78" stroke="#f59e0b" strokeWidth="4" strokeLinecap="round" />
+              {guarding && (
+                <circle cx="64" cy="64" r="42" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" strokeWidth="2.5" />
+              )}
+              {vfxType === 'heal' && (
+                <circle cx="60" cy="60" r="40" fill="rgba(52,211,153,0.22)" stroke="#34d399" strokeWidth="2.5" />
+              )}
+            </svg>
+          </div>
+
+          <div className="min-h-[16px] flex flex-wrap items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-medium">
+            {counterFocus && (
+              <span className="text-amber-300 flex items-center gap-1">
+                <Zap className="w-3 h-3" /> {rb.statusFocusActive}
+              </span>
+            )}
+            {guarding && (
+              <span className="text-sky-300 flex items-center gap-1">
+                <Shield className="w-3 h-3" /> {rb.statusGuarding}
+              </span>
+            )}
+            {hasteTimer > 0 && (
+              <span className="text-yellow-300 font-mono-tabular">HASTE {Math.ceil(hasteTimer)}s</span>
+            )}
+          </div>
+        </div>
+
+        {/* Boss: Spectral 1984 Janitor Stalker + ATB Bar */}
+        <div className={`flex flex-col items-center ${compactHeight ? 'space-y-1' : 'space-y-1.5'} relative min-w-0`}>
+          <div className="w-full space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-red-300">
+              <span className="truncate">{rb.bossName}</span>
+              <span className="font-mono-tabular shrink-0">
+                {enemyHp}/{enemyMaxHp}
+              </span>
+            </div>
+            <div className="h-2 bg-zinc-900 border border-red-950 overflow-hidden">
+              <div
+                className="h-full bg-red-600 transition-transform duration-150 origin-left"
+                style={{ transform: `scaleX(${Math.max(0, enemyHp / enemyMaxHp)})` }}
+              />
+            </div>
+            <div>
+              <div className="flex items-center justify-between text-[10px] font-mono-tabular text-rose-300/90">
+                <span>{atbText.enemyAtbLabel}</span>
+                <span>{Math.floor(bossAtb)}%</span>
+              </div>
+              <div className="h-1.5 bg-zinc-900 border border-red-950/90 overflow-hidden">
+                <div
+                  className="h-full bg-rose-500 origin-left"
+                  style={{ transform: `scaleX(${Math.min(1, bossAtb / 100)})` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`relative flex items-center justify-center w-full ${
+              compactHeight ? 'h-16 sm:h-20' : 'h-20 sm:h-24 md:h-28'
+            }`}
+          >
+            {popups
+              .filter((p) => p.target === 'enemy')
+              .map((p) => (
+                <div
+                  key={p.id}
+                  style={{
+                    color: p.color,
+                    transform: `translate(${p.offsetX}px, ${p.offsetY}px)`,
+                  }}
+                  className={`absolute -top-2 z-20 font-mono-tabular font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] animate-bounce pointer-events-none ${
+                    p.isCrit ? 'text-base sm:text-xl' : 'text-xs sm:text-sm'
+                  }`}
+                >
+                  {p.label}
+                </div>
+              ))}
+            <svg
+              viewBox="0 0 120 120"
+              className={`h-full w-auto transition-transform duration-150 ${
+                outcome === 'won'
+                  ? 'opacity-20 scale-90'
+                  : vfxType && vfxType !== 'enemy_hit' && vfxType !== 'heal'
+                    ? 'translate-x-2'
+                    : ''
+              }`}
+            >
+              <ellipse cx="60" cy="108" rx="32" ry="8" fill="rgba(0,0,0,0.65)" />
+              {/* Tattered 1984 Janitor Coveralls */}
+              <path
+                d="M34 103 L42 48 C46 40 74 40 78 48 L86 103 L72 95 L60 105 L48 95 Z"
+                fill="#1e293b"
+                stroke="#475569"
+                strokeWidth="1.6"
+              />
+              {/* Brass pocket name badge & phantom keyring */}
+              <rect x="62" y="57" width="11" height="5" fill="#eab308" />
+              <circle cx="42" cy="78" r="4" fill="none" stroke="#facc15" strokeWidth="1.6" />
+              {/* Spectral male head & mustache */}
+              <ellipse cx="60" cy="34" rx="13" ry="15" fill="#cbd5e1" />
+              <path d="M51 39 Q60 35 69 39" stroke="#334155" strokeWidth="3" fill="none" strokeLinecap="round" />
+              {/* Hollow red eyes */}
+              <circle cx="55" cy="32" r="2.3" fill="#ef4444" />
+              <circle cx="65" cy="32" r="2.3" fill="#ef4444" />
+              {/* Peaked 1984 Janitor Cap */}
+              <path d="M44 26 C46 15 74 15 76 26 Z" fill="#0f172a" />
+              <rect x="42" y="24" width="36" height="4" fill="#1e293b" />
+              <circle cx="60" cy="21" r="2.3" fill="#eab308" />
+              {/* Storm lantern + shadow claws */}
+              <rect x="19" y="66" width="10" height="14" rx="2" fill="#f59e0b" stroke="#78350f" strokeWidth="1.5" />
+              <path d="M84 62 L102 76 M82 68 L98 84" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
+              {veilTurns > 0 && (
+                <circle cx="60" cy="60" r="44" fill="rgba(88,28,135,0.28)" stroke="#a855f7" strokeWidth="2.5" strokeDasharray="6 4" />
+              )}
+              {(vfxType === 'slash' || vfxType === 'limit') && (
+                <>
+                  <line x1="25" y1="88" x2="95" y2="24" stroke="#67e8f9" strokeWidth="6" strokeLinecap="round" />
+                  {vfxType === 'limit' && (
+                    <line x1="22" y1="26" x2="96" y2="88" stroke="#facc15" strokeWidth="6" strokeLinecap="round" />
+                  )}
+                </>
+              )}
+              {vfxType === 'light' && (
+                <circle cx="60" cy="56" r="40" fill="rgba(253,224,71,0.34)" stroke="#fde047" strokeWidth="3" />
+              )}
+              {vfxType === 'flame' && (
+                <circle cx="60" cy="58" r="38" fill="rgba(251,146,60,0.36)" stroke="#fb923c" strokeWidth="3" />
+              )}
+              {vfxType === 'seal' && (
+                <rect x="24" y="20" width="72" height="72" fill="rgba(192,132,252,0.22)" stroke="#c084fc" strokeWidth="3" />
+              )}
+            </svg>
+          </div>
+
+          <div className="min-h-[16px] flex flex-wrap items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-medium">
+            {veilTurns > 0 && (
+              <span className="text-purple-300">
+                {rb.statusVeilActive} ({veilTurns})
+              </span>
+            )}
+            {burnTurns > 0 && (
+              <span className="text-orange-300 flex items-center gap-1">
+                <Flame className="w-3 h-3" /> {rb.statusBurnActive} ({burnTurns})
+              </span>
+            )}
+            {enemyStunned && <span className="text-cyan-300">{rb.statusStunned}</span>}
+          </div>
+        </div>
+      </div>
     </div>
   );
 
   const commandSection = (
     <>
-      {/* Turn Narrative Log */}
+      {/* Narrative Log */}
       <div
         className={`bg-[#12101a] border border-[#2e293d] ${
-          compactHeight || ds.active ? 'px-3 py-1.5 text-[11px] sm:text-xs min-h-[2.2rem]' : 'px-3.5 py-2.5 text-xs sm:text-sm min-h-[2.7rem]'
+          compactHeight || ds.active
+            ? 'px-3 py-1.5 text-[11px] sm:text-xs min-h-[2.1rem]'
+            : 'px-3.5 py-2 text-xs sm:text-sm min-h-[2.5rem]'
         } text-[#f1ece6] flex items-center`}
       >
         {combatLog}
       </div>
 
-      {/* Command Menu: Attack / Defend / Magic OR Special Magic Submenu */}
-      {!magicMenuOpen ? (
-        <div className={`grid ${isLandscapePhone || ds.active ? 'grid-cols-3' : 'grid-cols-1 sm:grid-cols-3'} gap-2`}>
+      {/* Limit Break Highlight Banner when gauge = 100% */}
+      {subMenu === 'root' && limitGauge >= 100 && (
+        <button
+          data-gp-item="true"
+          disabled={!heroReady}
+          onClick={handleLimitBreak}
+          className="w-full min-h-[42px] px-3.5 py-1.5 bg-gradient-to-r from-amber-900/90 via-yellow-800/85 to-rose-900/90 hover:brightness-110 disabled:opacity-45 border border-yellow-400 text-left flex items-center justify-between gap-2 cursor-pointer shadow-[0_0_16px_rgba(250,204,21,0.28)]"
+        >
+          <span className="flex items-center gap-2 text-xs sm:text-sm font-bold text-yellow-100">
+            <Zap className="w-4 h-4 text-yellow-300 shrink-0" />
+            <span>{atbText.limitReadyBtn}</span>
+          </span>
+          <span className="text-[11px] text-amber-200 hidden sm:inline">{atbText.limitSub}</span>
+        </button>
+      )}
+
+      {subMenu === 'root' ? (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button
             data-gp-item="true"
-            disabled={phase !== 'player'}
+            disabled={!heroReady}
             onClick={handleBasicAttack}
-            className="min-h-[44px] sm:min-h-[48px] px-3 py-1.5 bg-cyan-950/85 hover:bg-cyan-900 disabled:opacity-50 border border-cyan-500/75 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[48px] px-3 py-1.5 bg-cyan-950/85 hover:bg-cyan-900 disabled:opacity-45 border border-cyan-500/75 text-left flex items-center gap-2 cursor-pointer transition-colors"
           >
-            <Sword className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-300 shrink-0" />
+            <Sword className="w-4 h-4 text-cyan-300 shrink-0" />
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-semibold text-white truncate">{rb.btnAttack}</div>
               {!isLandscapePhone && !ds.active && (
-                <div className="text-[11px] text-cyan-200/80 truncate">{rb.btnAttackDesc}</div>
+                <div className="text-[10px] text-cyan-200/80 truncate">{rb.btnAttackDesc}</div>
               )}
             </div>
           </button>
 
           <button
             data-gp-item="true"
-            disabled={phase !== 'player'}
-            onClick={handleDefend}
-            className="min-h-[44px] sm:min-h-[48px] px-3 py-1.5 bg-sky-950/85 hover:bg-sky-900 disabled:opacity-50 border border-sky-500/75 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
-          >
-            <Shield className="w-4 h-4 sm:w-5 sm:h-5 text-sky-300 shrink-0" />
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-semibold text-white truncate">{rb.btnDefend}</div>
-              {!isLandscapePhone && !ds.active && (
-                <div className="text-[11px] text-sky-200/80 truncate">{rb.btnDefendDesc}</div>
-              )}
-            </div>
-          </button>
-
-          <button
-            data-gp-item="true"
-            disabled={phase !== 'player'}
+            disabled={!heroReady}
             onClick={() => {
               soundEngine.playUiClick();
-              setMagicMenuOpen(true);
+              setSubMenu('magic');
             }}
-            className="min-h-[44px] sm:min-h-[48px] px-3 py-1.5 bg-purple-950/85 hover:bg-purple-900 disabled:opacity-50 border border-purple-500/75 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[48px] px-3 py-1.5 bg-purple-950/85 hover:bg-purple-900 disabled:opacity-45 border border-purple-500/75 text-left flex items-center gap-2 cursor-pointer transition-colors"
           >
-            <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-purple-300 shrink-0" />
+            <Sparkles className="w-4 h-4 text-purple-300 shrink-0" />
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-semibold text-white truncate">{rb.btnMagic}</div>
               {!isLandscapePhone && !ds.active && (
-                <div className="text-[11px] text-purple-200/80 truncate">{rb.btnMagicDesc}</div>
+                <div className="text-[10px] text-purple-200/80 truncate">{rb.btnMagicDesc}</div>
+              )}
+            </div>
+          </button>
+
+          <button
+            data-gp-item="true"
+            disabled={!heroReady}
+            onClick={() => {
+              soundEngine.playUiClick();
+              setSubMenu('items');
+            }}
+            className="min-h-[44px] sm:min-h-[48px] px-3 py-1.5 bg-emerald-950/85 hover:bg-emerald-900 disabled:opacity-45 border border-emerald-500/75 text-left flex items-center gap-2 cursor-pointer transition-colors"
+          >
+            <Package className="w-4 h-4 text-emerald-300 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-semibold text-white truncate">{atbText.btnItem}</div>
+              {!isLandscapePhone && !ds.active && (
+                <div className="text-[10px] text-emerald-200/80 truncate">{atbText.btnItemDesc}</div>
+              )}
+            </div>
+          </button>
+
+          <button
+            data-gp-item="true"
+            disabled={!heroReady}
+            onClick={handleDefend}
+            className="min-h-[44px] sm:min-h-[48px] px-3 py-1.5 bg-sky-950/85 hover:bg-sky-900 disabled:opacity-45 border border-sky-500/75 text-left flex items-center gap-2 cursor-pointer transition-colors"
+          >
+            <Shield className="w-4 h-4 text-sky-300 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-semibold text-white truncate">{rb.btnDefend}</div>
+              {!isLandscapePhone && !ds.active && (
+                <div className="text-[10px] text-sky-200/80 truncate">{rb.btnDefendDesc}</div>
               )}
             </div>
           </button>
         </div>
-      ) : (
+      ) : subMenu === 'magic' ? (
         <div className="space-y-2">
           <div className={`grid ${isLandscapePhone || ds.active ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'} gap-2`}>
             {(
@@ -804,14 +1281,14 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
               ] as const
             ).map(({ id, cost, cd, Icon, color }) => {
               const spellInfo = rb.spells[id];
-              const unusable = phase !== 'player' || playerMp < cost || cd > 0;
+              const unusable = !heroReady || playerMp < cost || cd > 0;
               return (
                 <button
                   key={id}
                   data-gp-item="true"
                   disabled={unusable}
                   onClick={() => handleCastSpell(id)}
-                  className={`min-h-[44px] px-3 py-1.5 border text-left flex items-start gap-2 cursor-pointer transition-colors disabled:opacity-45 ${color}`}
+                  className={`min-h-[42px] px-3 py-1.5 border text-left flex items-start gap-2 cursor-pointer transition-colors disabled:opacity-45 ${color}`}
                 >
                   <Icon className="w-4 h-4 mt-0.5 shrink-0" />
                   <div className="min-w-0 flex-1">
@@ -831,9 +1308,53 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
             data-gp-item="true"
             onClick={() => {
               soundEngine.playUiClick();
-              setMagicMenuOpen(false);
+              setSubMenu('root');
             }}
-            className="min-h-[40px] w-full px-4 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
+            className="min-h-[38px] w-full px-4 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
+          >
+            {rb.backToCommands}
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'medkit' as BattleItemId, Icon: Heart, color: 'border-emerald-500/75 bg-emerald-950/55 hover:bg-emerald-900/65 text-emerald-200' },
+                { id: 'coffee' as BattleItemId, Icon: Coffee, color: 'border-amber-500/75 bg-amber-950/55 hover:bg-amber-900/65 text-amber-200' },
+                { id: 'charm' as BattleItemId, Icon: Sparkles, color: 'border-yellow-500/75 bg-yellow-950/55 hover:bg-yellow-900/65 text-yellow-200' },
+              ] as const
+            ).map(({ id, Icon, color }) => {
+              const info = atbText.items[id];
+              const count = itemStock[id];
+              const unusable = !heroReady || count <= 0;
+              return (
+                <button
+                  key={id}
+                  data-gp-item="true"
+                  disabled={unusable}
+                  onClick={() => handleUseBattleItem(id)}
+                  className={`min-h-[42px] px-3 py-1.5 border text-left flex items-start gap-2 cursor-pointer transition-colors disabled:opacity-45 ${color}`}
+                >
+                  <Icon className="w-4 h-4 mt-0.5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-white">
+                      <span className="truncate">{info.name}</span>
+                      <span className="font-mono-tabular text-[11px] shrink-0">x{count}</span>
+                    </div>
+                    <p className="text-[11px] text-zinc-300 leading-snug mt-0.5 line-clamp-2">{info.desc}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            data-gp-item="true"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setSubMenu('root');
+            }}
+            className="min-h-[38px] w-full px-4 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
           >
             {rb.backToCommands}
           </button>
@@ -884,9 +1405,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
           }
           className="shrink-0 overflow-y-auto flex flex-col justify-center p-2.5 bg-[#09080f]"
         >
-          <div className="mx-auto w-full max-w-2xl space-y-2">
-            {commandSection}
-          </div>
+          <div className="mx-auto w-full max-w-2xl space-y-2">{commandSection}</div>
         </div>
       </div>
     );

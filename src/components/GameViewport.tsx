@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { renderGameCanvas } from '../game/canvasRenderer';
+import { isTileInCutout } from '../game/pixelEnvironment';
 import {
   computeRoomSteerTarget,
   findDoorPointTowardRoom,
@@ -25,6 +26,7 @@ import {
 import { ROOMS, TILE_SIZE } from '../game/worldData';
 import { CHEAT_TRANSLATIONS } from '../i18n/cheatTranslations';
 import { DLC_TRANSLATIONS } from '../i18n/dlcTranslations';
+import { EXPANSION_UI_TEXT } from '../i18n/expansionTranslations';
 import { EXTRA_TRANSLATIONS } from '../i18n/extraTranslations';
 import { TranslationDict } from '../i18n/translations';
 import {
@@ -59,7 +61,9 @@ import {
   isGamepadButtonActive,
   markGamepadActionConsumed,
   readGamepadMoveVector,
+  useAspectFitBox,
 } from '../utils/gamepad';
+import { keyMatchesCode, normalizeInputBindings } from '../utils/controlsConfig';
 import { DialogueBox } from './DialogueBox';
 import { FountainCodeModal } from './FountainCodeModal';
 import { InventoryModal } from './InventoryModal';
@@ -68,6 +72,7 @@ import { RpgDuelModal } from './RpgDuelModal';
 import { SawFighterModal } from './SawFighterModal';
 import { SawPuzzleModal, SawTrialId } from './SawPuzzleModal';
 import { SmartphoneCheatModal } from './SmartphoneCheatModal';
+import { ThreeRoomViewport } from './ThreeRoomViewport';
 import { TouchControls } from './TouchControls';
 import { WhiteDayPuzzleModal, WhiteDayTrialId } from './WhiteDayPuzzleModal';
 
@@ -197,17 +202,22 @@ const MAIN_PATROL_ROOMS: RoomId[] = [
   'f5_clock_hall',
   'f6_attic',
   'f6_belfry',
+  'cafeteria',
+  'locker_hall',
+  'student_lounge',
 ];
 
 const LAKE_STREET_PATROL_ROOMS: RoomId[] = [
   'ls_entrance',
   'ls_corridor',
+  'ls_cafeteria',
   'ls_classroom',
   'ls_f1_lab',
   'ls_bathroom',
   'ls_infirmary',
   'ls_art_wing',
   'ls_f2_hall',
+  'ls_student_lounge',
   'ls_f2_bathroom',
   'ls_f4_hall',
   'ls_womens_bathroom',
@@ -232,6 +242,8 @@ const LAKE_STREET_PATROL_ROOMS: RoomId[] = [
 const RED_CURSE_PATROL_ROOMS: RoomId[] = [
   'rc_chapel',
   'rc_corridor',
+  'rc_cafeteria',
+  'rc_lounge',
   'rc_library',
   'rc_gym',
   'rc_science_lab',
@@ -251,6 +263,7 @@ const RC_PART_PICKUPS: Record<string, { itemId: ItemId; roomId: RoomId }> = {
 
 const FINAL_GAME_PATROL_ROOMS: RoomId[] = [
   'fg_west_corridor',
+  'fg_cafeteria',
   'fg_trial_class',
   'fg_basement_traps',
   'fg_east_corridor',
@@ -271,9 +284,11 @@ function getFgSavedCount(flags: Set<string>): number {
 
 const WHITE_DAY_PATROL_ROOMS: RoomId[] = [
   'wl_main_wing_1',
+  'wl_locker_wing',
   'wl_art_classroom',
   'wl_sculpture_studio',
   'wl_main_wing_2',
+  'wl_student_lounge',
   'wl_infirmary',
   'wl_fountain_pool',
   'wl_auditorium',
@@ -317,6 +332,7 @@ const EXTRA_PATROL_ROOMS: RoomId[] = [
 
 const EXTRA_2_PATROL_ROOMS: RoomId[] = [
   'es2_atrium',
+  'es2_cafeteria',
   'es2_classroom',
   'es2_library',
   'es2_courtyard_annex',
@@ -331,6 +347,7 @@ const EXTRA_2_PATROL_ROOMS: RoomId[] = [
 
 const EXTRA_4_PATROL_ROOMS: RoomId[] = [
   'es4_atrium',
+  'es4_lounge',
   'es4_classroom',
   'es4_archive',
   'es4_director',
@@ -366,6 +383,32 @@ const TOGGLEABLE_CHEATS: CheatId[] = [
   'auto_regen',
   'god_aura',
 ];
+
+const SUPPLY_ITEMS = new Set<ItemId>([
+  'bandage',
+  'calming_pill',
+  'medkit',
+  'cafeteria_coffee',
+  'vending_soda',
+  'school_bento',
+  'energy_snack',
+]);
+
+function getBackpackLimits(tier: number): { maxSlots: number; maxStack: number } {
+  if (tier >= 2) return { maxSlots: 24, maxStack: 6 };
+  if (tier === 1) return { maxSlots: 16, maxStack: 5 };
+  return { maxSlots: 12, maxStack: 3 };
+}
+
+function getBackpackUsed(items: InventoryItem[]): number {
+  let total = 0;
+  for (const item of items) {
+    if (SUPPLY_ITEMS.has(item.id) && item.quantity > 0) {
+      total += item.quantity;
+    }
+  }
+  return total;
+}
 
 function getInitialItems(diff: Difficulty): InventoryItem[] {
   if (diff === 'easy') {
@@ -556,12 +599,44 @@ const DualScreenRoomMap: React.FC<DualScreenRoomMapProps> = ({
             const ox = (cw - mapW * scale) / 2;
             const oy = (ch - mapH * scale) / 2;
 
-            // Floor & perimeter
+            // Floor, mixed floorZones & cutaway voids
             ctx.fillStyle = '#15121d';
             ctx.fillRect(ox, oy, mapW * scale, mapH * scale);
+            if (room.floorZones) {
+              for (const z of room.floorZones) {
+                const zx = ox + z.x * TILE_SIZE * scale;
+                const zy = oy + z.y * TILE_SIZE * scale;
+                const zw = z.w * TILE_SIZE * scale;
+                const zh = z.h * TILE_SIZE * scale;
+                ctx.fillStyle =
+                  z.style === 'checker'
+                    ? '#252230'
+                    : z.style === 'wood'
+                      ? '#2b1d17'
+                      : z.style === 'carpet_dots'
+                        ? '#1d2228'
+                        : z.style === 'marble'
+                          ? '#1e1b29'
+                          : z.style === 'tile'
+                            ? '#1a202c'
+                            : '#191722';
+                ctx.fillRect(zx, zy, zw, zh);
+              }
+            }
             ctx.strokeStyle = '#52465a';
             ctx.lineWidth = 1.5;
             ctx.strokeRect(ox, oy, mapW * scale, mapH * scale);
+            if (room.cutoutBlocks) {
+              ctx.fillStyle = '#09080f';
+              for (const b of room.cutoutBlocks) {
+                ctx.fillRect(
+                  ox + b.x * TILE_SIZE * scale,
+                  oy + b.y * TILE_SIZE * scale,
+                  b.w * TILE_SIZE * scale,
+                  b.h * TILE_SIZE * scale
+                );
+              }
+            }
 
             // Solid props & hiding spots
             for (const prop of room.props) {
@@ -659,6 +734,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageOuterRef = useRef<HTMLDivElement | null>(null);
+  const stageBox16x9 = useAspectFitBox(stageOuterRef, 16 / 9, 0);
   const ct = CHEAT_TRANSLATIONS[settings.language];
   const dlcSetup = useRef(getDlcInitialSetup(dlcChapter, extraChapter, settings.difficulty)).current;
   const savedInit = useRef(
@@ -852,6 +929,15 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         ? 6 * TILE_SIZE
         : ROOMS[initStalkerRoom].spawnY * TILE_SIZE + TILE_SIZE / 2;
 
+  const initBackpackTier =
+    savedInit && typeof savedInit.backpackTier === 'number' && Number.isFinite(savedInit.backpackTier)
+      ? Math.max(0, Math.min(2, savedInit.backpackTier))
+      : initItems.some((i) => i.id === 'backpack_tier_2' && i.quantity > 0)
+        ? 2
+        : initItems.some((i) => i.id === 'backpack_tier_1' && i.quantity > 0)
+          ? 1
+          : 0;
+
   const [hud, setHud] = useState<HudSnapshot>({
     hp: Math.round(initHp),
     maxHp: 100,
@@ -875,6 +961,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     stalkerStunTimer: savedInit?.stalkerStunTimer ?? 0,
     rcDeathsCount: savedInit?.rcDeathCount ?? 0,
     fgSavedCount: dlcChapter === 'dlc_final_game' ? initSealsCount : 0,
+    backpackUsed: getBackpackUsed(initItems),
+    backpackMax: getBackpackLimits(initBackpackTier).maxSlots,
+    backpackTier: initBackpackTier,
   });
 
   const simRef = useRef({
@@ -882,6 +971,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     playerX: initPlayerX,
     playerY: initPlayerY,
     playerAngle: initPlayerAngle,
+    cameraPitch: 0,
     playerMoving: false,
     hp: initHp,
     sanity: initSanity,
@@ -992,12 +1082,18 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     secretsFound: new Set<string>(Array.isArray(savedInit?.secretsFound) ? savedInit.secretsFound : []),
     // Inputs
     keys: new Set<string>(),
+    keyCodes: new Set<string>(),
     touchMove: { x: 0, y: 0 },
     touchSprint: false,
     mouseAimActive: false,
     mouseScreenX: 0,
     mouseScreenY: 0,
     prevGpButtons: new Set<number>(),
+    backpackTier: initBackpackTier,
+    speedBoostTimer:
+      savedInit && typeof savedInit.speedBoostTimer === 'number' && Number.isFinite(savedInit.speedBoostTimer)
+        ? Math.max(0, savedInit.speedBoostTimer)
+        : 0,
     ended: false,
   });
 
@@ -1096,6 +1192,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   dlcChapterRef.current = dlcChapter;
   const extraChapterRef = useRef(extraChapter);
   extraChapterRef.current = extraChapter;
+  const renderModeRef = useRef(settings.renderMode ?? '2d');
+  renderModeRef.current = settings.renderMode ?? '2d';
+  const inputBindingsRef = useRef(normalizeInputBindings(settings.inputBindings));
+  inputBindingsRef.current = normalizeInputBindings(settings.inputBindings);
 
   const dialogueQueueRef = useRef<DialogueLine[]>(dialogueQueue);
   dialogueQueueRef.current = dialogueQueue;
@@ -1157,6 +1257,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         rcDeathCount: sim.rcDeathCount,
         rcDiaryEntries: sim.rcDiaryEntries.map((e) => ({ ...e })),
         rcPlacedParts: Array.from(sim.rcPlacedParts),
+        backpackTier: sim.backpackTier,
+        speedBoostTimer: sim.speedBoostTimer,
         dialogueQueue: dialogueQueueRef.current.map((d) => ({ ...d })),
       };
     };
@@ -1408,6 +1510,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   }, []);
 
   const addItem = useCallback((id: ItemId, qty = 1, allowDuplicateKey = false) => {
+    if (id === 'backpack_tier_1') {
+      simRef.current.backpackTier = Math.max(simRef.current.backpackTier, 1);
+    } else if (id === 'backpack_tier_2') {
+      simRef.current.backpackTier = Math.max(simRef.current.backpackTier, 2);
+    }
     setInventory((prev) => {
       const idx = prev.findIndex((i) => i.id === id);
       if (idx >= 0) {
@@ -1433,6 +1540,16 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     }, durationSec * 1000);
   }, []);
 
+  const discardItem = useCallback((id: ItemId) => {
+    if (!SUPPLY_ITEMS.has(id)) return;
+    setInventory((prev) =>
+      prev
+        .map((item) => (item.id === id ? { ...item, quantity: item.quantity - 1 } : item))
+        .filter((item) => item.quantity > 0)
+    );
+    soundEngine.playUiClick();
+  }, []);
+
   const consumeItem = useCallback(
     (id: ItemId) => {
       if (id === 'ls_infinite_pistol') {
@@ -1448,6 +1565,19 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       } else if (id === 'medkit') {
         sim.hp = Math.min(100, sim.hp + 70);
         sim.sanity = Math.min(100, sim.sanity + 30);
+      } else if (id === 'cafeteria_coffee') {
+        sim.sanity = Math.min(100, sim.sanity + 32);
+        sim.speedBoostTimer = Math.max(sim.speedBoostTimer, 14);
+        showStatusNotice(tRef.current.story.consumed_coffee.replace('{name}', profileRef.current.name), 3.0);
+      } else if (id === 'vending_soda') {
+        sim.hp = Math.min(100, sim.hp + 22);
+        sim.sanity = Math.min(100, sim.sanity + 18);
+      } else if (id === 'school_bento') {
+        sim.hp = Math.min(100, sim.hp + 50);
+        sim.sanity = Math.min(100, sim.sanity + 25);
+      } else if (id === 'energy_snack') {
+        sim.hp = Math.min(100, sim.hp + 25);
+        sim.sanity = Math.min(100, sim.sanity + 15);
       }
       setInventory((prev) =>
         prev
@@ -1455,7 +1585,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           .filter((item) => item.quantity > 0)
       );
     },
-    [onSetInventoryOpen]
+    [onSetInventoryOpen, showStatusNotice]
   );
 
   const pushDialogue = useCallback((lines: DialogueLine[]) => {
@@ -1611,10 +1741,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'es_secret_1',
             'es_secret_2',
             'es_secret_3',
+            'es_secret_wing_nook',
           ].forEach((f) => sim.unlockedFlags.add(f));
-          ['es_secret_1', 'es_secret_2', 'es_secret_3'].forEach((f) => sim.secretsFound.add(f));
+          ['es_secret_1', 'es_secret_2', 'es_secret_3', 'es_secret_wing_nook'].forEach((f) =>
+            sim.secretsFound.add(f)
+          );
           onRecordProgressRef.current?.({
-            secrets: ['es_secret_1', 'es_secret_2', 'es_secret_3'],
+            secrets: ['es_secret_1', 'es_secret_2', 'es_secret_3', 'es_secret_wing_nook'],
           });
         } else if (extraChapter === 'extra_missing_1985') {
           [
@@ -1625,10 +1758,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'es2_secret_1',
             'es2_secret_2',
             'es2_secret_3',
+            'es2_secret_wing_pantry',
           ].forEach((f) => sim.unlockedFlags.add(f));
-          ['es2_secret_1', 'es2_secret_2', 'es2_secret_3'].forEach((f) => sim.secretsFound.add(f));
+          ['es2_secret_1', 'es2_secret_2', 'es2_secret_3', 'es2_secret_wing_pantry'].forEach((f) =>
+            sim.secretsFound.add(f)
+          );
           onRecordProgressRef.current?.({
-            secrets: ['es2_secret_1', 'es2_secret_2', 'es2_secret_3'],
+            secrets: ['es2_secret_1', 'es2_secret_2', 'es2_secret_3', 'es2_secret_wing_pantry'],
           });
         } else if (extraChapter === 'extra_year_1984') {
           [
@@ -1643,10 +1779,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'es4_secret_1',
             'es4_secret_2',
             'es4_secret_3',
+            'es4_secret_wing_archive',
           ].forEach((f) => sim.unlockedFlags.add(f));
-          ['es4_secret_1', 'es4_secret_2', 'es4_secret_3'].forEach((f) => sim.secretsFound.add(f));
+          ['es4_secret_1', 'es4_secret_2', 'es4_secret_3', 'es4_secret_wing_archive'].forEach((f) =>
+            sim.secretsFound.add(f)
+          );
           onRecordProgressRef.current?.({
-            secrets: ['es4_secret_1', 'es4_secret_2', 'es4_secret_3'],
+            secrets: ['es4_secret_1', 'es4_secret_2', 'es4_secret_3', 'es4_secret_wing_archive'],
           });
         } else if (extraChapter === 'extra_the_move') {
           sim.unlockedFlags.add('es5_secret_1');
@@ -1669,9 +1808,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'ls_sec_3',
             'ls_sec_4',
             'ls_sec_5',
+            'ls_sec_wing_cold',
           ].forEach((f) => sim.unlockedFlags.add(f));
-          ['ls_secret_stall', 'ls_sec_2', 'ls_sec_3', 'ls_sec_4', 'ls_sec_5'].forEach((f) =>
-            sim.secretsFound.add(f)
+          ['ls_secret_stall', 'ls_sec_2', 'ls_sec_3', 'ls_sec_4', 'ls_sec_5', 'ls_sec_wing_cold'].forEach(
+            (f) => sim.secretsFound.add(f)
           );
           if (!sim.unlockedFlags.has('dlc_ls_5_secrets_recorded')) {
             sim.unlockedFlags.add('dlc_ls_5_secrets_recorded');
@@ -1684,8 +1824,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'rc_secret_1',
             'rc_secret_2',
             'rc_secret_3',
+            'rc_secret_wing_pantry',
           ].forEach((f) => sim.unlockedFlags.add(f));
-          ['rc_secret_1', 'rc_secret_2', 'rc_secret_3'].forEach((f) => sim.secretsFound.add(f));
+          ['rc_secret_1', 'rc_secret_2', 'rc_secret_3', 'rc_secret_wing_pantry'].forEach((f) =>
+            sim.secretsFound.add(f)
+          );
           if (!sim.unlockedFlags.has('dlc_rc_3_secrets_recorded')) {
             sim.unlockedFlags.add('dlc_rc_3_secrets_recorded');
             onRecordProgressRef.current?.({ storyMilestones: ['dlc_rc_all_3_secrets'] });
@@ -1701,8 +1844,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'fg_secret_1',
             'fg_secret_2',
             'fg_secret_3',
+            'fg_secret_wing_control',
           ].forEach((f) => sim.unlockedFlags.add(f));
-          ['fg_secret_1', 'fg_secret_2', 'fg_secret_3'].forEach((f) => sim.secretsFound.add(f));
+          ['fg_secret_1', 'fg_secret_2', 'fg_secret_3', 'fg_secret_wing_control'].forEach((f) =>
+            sim.secretsFound.add(f)
+          );
         } else if (dlcChapter === 'dlc_white_labyrinth') {
           [
             'wl_wing1_to_art',
@@ -1713,8 +1859,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'wl_secret_1',
             'wl_secret_2',
             'wl_secret_3',
+            'wl_secret_wing_shrine',
           ].forEach((f) => sim.unlockedFlags.add(f));
-          ['wl_secret_1', 'wl_secret_2', 'wl_secret_3'].forEach((f) => sim.secretsFound.add(f));
+          ['wl_secret_1', 'wl_secret_2', 'wl_secret_3', 'wl_secret_wing_shrine'].forEach((f) =>
+            sim.secretsFound.add(f)
+          );
         } else {
           [
             'atrium_to_infirmary',
@@ -1729,6 +1878,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'f3_fountain_solved',
             'secret_knight_chamber',
             'exit_key_found',
+            'secret_wing_cafeteria',
           ].forEach((f) => sim.unlockedFlags.add(f));
           [
             'secret_1',
@@ -1742,6 +1892,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'secret_9',
             'secret_10',
             'secret_11',
+            'secret_wing_cafeteria',
           ].forEach((f) => {
             sim.unlockedFlags.add(f);
             sim.secretsFound.add(f);
@@ -1759,6 +1910,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               'secret_9',
               'secret_10',
               'secret_11',
+              'secret_wing_cafeteria',
               'f3_fountain_solved',
             ],
             storyMilestones: ['f2_rescued', 'secret_knight_chamber'],
@@ -2301,6 +2453,18 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         return true;
       }
       if (ignoreInterior) return false;
+
+      if (room.cutoutBlocks && room.cutoutBlocks.length > 0) {
+        const txMin = Math.floor((px - radius) / TILE_SIZE);
+        const txMax = Math.floor((px + radius) / TILE_SIZE);
+        const tyMin = Math.floor((py - radius) / TILE_SIZE);
+        const tyMax = Math.floor((py + radius) / TILE_SIZE);
+        for (let ty = tyMin; ty <= tyMax; ty++) {
+          for (let tx = txMin; tx <= txMax; tx++) {
+            if (isTileInCutout(room, tx, ty)) return true;
+          }
+        }
+      }
 
       if (
         roomId === 'ls_f2_bathroom' &&
@@ -5236,11 +5400,97 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           break;
         }
         default:
-          pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
+          if (id.startsWith('wing_secret_trigger_')) {
+            const wingKey = id.replace('wing_secret_trigger_', '');
+            const flagMap: Record<string, string> = {
+              main: 'secret_wing_cafeteria',
+              ls: 'ls_sec_wing_cold',
+              es: 'es_secret_wing_nook',
+              es2: 'es2_secret_wing_pantry',
+              es4: 'es4_secret_wing_archive',
+              rc: 'rc_secret_wing_pantry',
+              fg: 'fg_secret_wing_control',
+              wl: 'wl_secret_wing_shrine',
+            };
+            const flag = flagMap[wingKey];
+            if (flag) {
+              if (!sim.unlockedFlags.has(flag)) {
+                sim.unlockedFlags.add(flag);
+                sim.secretsFound.add(flag);
+                onRecordProgressRef.current?.({ secrets: [flag] });
+                soundEngine.playSecretPassage();
+                sim.shakeTimer = 0.5;
+                sim.shakeIntensity = 5;
+                pushDialogue([
+                  { speaker: 'narrator', text: tr.story.wing_secret_open ?? tr.story.secret_discovered, emotion: 'determined' },
+                ]);
+              } else {
+                const room = ROOMS[sim.roomId];
+                const secDoor = room.doors.find((d) => d.secretFlag === flag);
+                if (secDoor) enterRoom(secDoor);
+              }
+            }
+          } else if (id.startsWith('wing_secret_note_')) {
+            const noteText = tr.story[id] ?? tr.story.secret_discovered;
+            pushDialogue([{ speaker: 'narrator', text: noteText, emotion: 'scared' }]);
+          } else if (id.startsWith('wing_sec_med_')) {
+            grantPickup('medkit', id, true);
+          } else if (id.startsWith('exp_backpack_1_')) {
+            if (sim.collectedIds.has(id)) {
+              pushDialogue([{ speaker: 'narrator', text: tr.story.prop_empty, emotion: 'neutral' }]);
+            } else {
+              sim.collectedIds.add(id);
+              sim.backpackTier = Math.max(sim.backpackTier, 1);
+              addItem('backpack_tier_1', 1);
+              soundEngine.playItemPickup();
+              showStatusNotice(EXPANSION_UI_TEXT[settings.language].backpackUpgraded, 3.0);
+              pushDialogue([{ speaker: 'player', text: tr.story.backpack_found_1, emotion: 'relieved' }]);
+            }
+          } else if (id.startsWith('exp_backpack_2_')) {
+            if (sim.collectedIds.has(id)) {
+              pushDialogue([{ speaker: 'narrator', text: tr.story.prop_empty, emotion: 'neutral' }]);
+            } else {
+              sim.collectedIds.add(id);
+              sim.backpackTier = Math.max(sim.backpackTier, 2);
+              addItem('backpack_tier_2', 1);
+              soundEngine.playItemPickup();
+              showStatusNotice(EXPANSION_UI_TEXT[settings.language].backpackUpgraded, 3.0);
+              pushDialogue([{ speaker: 'player', text: tr.story.backpack_found_2, emotion: 'relieved' }]);
+            }
+          } else if (id.startsWith('exp_coffee_')) {
+            grantPickup('cafeteria_coffee', id, true);
+          } else if (id.startsWith('exp_soda_')) {
+            grantPickup('vending_soda', id, true);
+          } else if (id.startsWith('exp_bento_')) {
+            grantPickup('school_bento', id, true);
+          } else if (id.startsWith('exp_snack_')) {
+            grantPickup('energy_snack', id, true);
+          } else if (id.startsWith('exp_sofa_')) {
+            if (!sim.collectedIds.has(id)) {
+              sim.collectedIds.add(id);
+              sim.sanity = Math.min(100, sim.sanity + 6);
+              soundEngine.playUiClick();
+              pushDialogue([{ speaker: 'player', text: tr.story.inspect_sofa, emotion: 'relieved' }]);
+            } else {
+              pushDialogue([{ speaker: 'narrator', text: tr.story.prop_empty, emotion: 'neutral' }]);
+            }
+          } else if (id.startsWith('exp_tv_')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_tv, emotion: 'neutral' }]);
+          } else if (id.startsWith('exp_fridge_')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_fridge, emotion: 'neutral' }]);
+          } else if (id.startsWith('exp_kitchen_')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_kitchen, emotion: 'neutral' }]);
+          } else if (id.startsWith('exp_poster_')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_posters, emotion: 'neutral' }]);
+          } else if (id.startsWith('exp_blinds_')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_blinds, emotion: 'neutral' }]);
+          } else {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
+          }
           break;
       }
     },
-    [addItem, enterRoom, hasItem, isBlocked, isRoomSafe, pushDialogue, settings.difficulty, showStatusNotice, triggerNightmareIllusion]
+    [addItem, enterRoom, hasItem, isBlocked, isRoomSafe, pushDialogue, settings.difficulty, settings.language, showStatusNotice, triggerNightmareIllusion]
   );
 
   const handleTrapTap = useCallback(() => {
@@ -6089,8 +6339,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
       if (simRef.current.ended) return;
 
+      const binds = inputBindingsRef.current.keyboard;
       const k = e.key.toLowerCase();
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' || keyMatchesCode(e, binds.pause)) {
         if (fountainCodeOpen) {
           setFountainCodeOpen(false);
         } else if (lsCodeModalOpen) {
@@ -6131,7 +6382,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       }
 
       if (
-        k === 'i' &&
+        keyMatchesCode(e, binds.inventory) &&
         !dialogueOpenRef.current &&
         !pausedRef.current &&
         !smartphoneOpen &&
@@ -6196,7 +6447,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
       if (pausedRef.current || dialogueOpenRef.current || modalOpenRef.current) return;
 
-      if (k === 'f') {
+      if (keyMatchesCode(e, binds.shoot)) {
         e.preventDefault();
         fireInfinitePistol();
         return;
@@ -6204,12 +6455,12 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
       if (simRef.current.trappedBySnare) {
         if (
-          k === 'e' ||
+          keyMatchesCode(e, binds.interact) ||
           e.key === ' ' ||
-          k === 'w' ||
-          k === 'a' ||
-          k === 's' ||
-          k === 'd' ||
+          keyMatchesCode(e, binds.up) ||
+          keyMatchesCode(e, binds.down) ||
+          keyMatchesCode(e, binds.left) ||
+          keyMatchesCode(e, binds.right) ||
           k.startsWith('arrow')
         ) {
           e.preventDefault();
@@ -6218,21 +6469,24 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         return;
       }
 
-      if (k === 'e' || e.key === ' ') {
+      if (keyMatchesCode(e, binds.interact) || e.key === ' ') {
         e.preventDefault();
         handleAction();
         return;
       }
 
       simRef.current.keys.add(k);
+      if (e.code) simRef.current.keyCodes.add(e.code);
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       simRef.current.keys.delete(e.key.toLowerCase());
+      if (e.code) simRef.current.keyCodes.delete(e.code);
     };
 
     const onBlur = () => {
       simRef.current.keys.clear();
+      simRef.current.keyCodes.clear();
       simRef.current.touchMove = { x: 0, y: 0 };
       simRef.current.touchSprint = false;
     };
@@ -6261,15 +6515,17 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       const canvas = canvasRef.current;
       const container = containerRef.current;
 
-      if (canvas && container) {
+      if (container && (canvas || renderModeRef.current === '3d')) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = container.clientWidth;
         const h = container.clientHeight;
-        const targetW = Math.max(1, Math.round(w * dpr));
-        const targetH = Math.max(1, Math.round(h * dpr));
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
+        if (canvas) {
+          const targetW = Math.max(1, Math.round(w * dpr));
+          const targetH = Math.max(1, Math.round(h * dpr));
+          if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+          }
         }
 
         const isFrozen =
@@ -6301,13 +6557,22 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             gpDx = moveVec.x;
             gpDy = moveVec.y;
 
+            const gpBinds = inputBindingsRef.current.gamepad;
+            if (isGamepadButtonActive(pad, gpBinds.up, 0.45)) gpDy = Math.max(-1, gpDy - 1);
+            if (isGamepadButtonActive(pad, gpBinds.down, 0.45)) gpDy = Math.min(1, gpDy + 1);
+            if (isGamepadButtonActive(pad, gpBinds.left, 0.45)) gpDx = Math.max(-1, gpDx - 1);
+            if (isGamepadButtonActive(pad, gpBinds.right, 0.45)) gpDx = Math.min(1, gpDx + 1);
+
             if (Math.abs(rx) > 0.25 || Math.abs(ry) > 0.25) {
               gpAimX = rx;
               gpAimY = ry;
             }
 
-            // B (button 1) strictly sprints during active exploration
-            gpSprint = !isFrozen && isGamepadButtonActive(pad, 1, 0.4);
+            // Configurable Sprint button (also keeps B button 1 if rebound elsewhere)
+            gpSprint =
+              !isFrozen &&
+              (isGamepadButtonActive(pad, gpBinds.sprint, 0.4) ||
+                isGamepadButtonActive(pad, 1, 0.4));
 
             const checkBtn = (indices: number[], fn: () => void) => {
               const pressed = indices.some((idx) => isGamepadButtonActive(pad, idx, 0.45));
@@ -6325,8 +6590,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               }
             };
 
-            // A (button 0) = Escape Trap QTE or Interact in world (Dialogue/Modals handle their own A presses)
-            checkBtn([0], () => {
+            // Configurable Interact button = Escape Trap QTE or Interact in world
+            checkBtn([gpBinds.interact], () => {
               if (!dialogueOpenRef.current && !modalOpenRef.current && !pausedRef.current) {
                 markGamepadActionConsumed(150);
                 if (sim.trappedBySnare) {
@@ -6345,16 +6610,16 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               }
             });
 
-            // RB (button 5) = Fire Infinite Pistol
-            checkBtn([5], () => {
+            // Configurable Shoot button = Fire Infinite Pistol
+            checkBtn([gpBinds.shoot], () => {
               if (!dialogueOpenRef.current && !modalOpenRef.current && !pausedRef.current) {
                 markGamepadActionConsumed(180);
                 fireInfinitePistol();
               }
             });
 
-            // Y (button 3) = Escape Trap QTE or Toggle Inventory
-            checkBtn([3], () => {
+            // Configurable Inventory button = Escape Trap QTE or Toggle Inventory
+            checkBtn([gpBinds.inventory], () => {
               if (
                 !sim.ended &&
                 !dialogueOpenRef.current &&
@@ -6373,30 +6638,33 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               }
             });
 
-            // X (button 2) = Escape Trap QTE or Toggle Smartphone (if unlocked)
-            checkBtn([2], () => {
-              if (sim.trappedBySnare && !dialogueOpenRef.current && !modalOpenRef.current && !pausedRef.current) {
-                markGamepadActionConsumed(120);
-                handleTrapTap();
-                return;
-              }
-              if (
-                hasItem('cheat_smartphone') &&
-                !sim.ended &&
-                !dialogueOpenRef.current &&
-                !pausedRef.current &&
-                !redDiaryOpenRef.current &&
-                !otherSubModalOpenRef.current
-              ) {
-                markGamepadActionConsumed(180);
-                soundEngine.playUiClick();
-                onSetInventoryOpen(false);
-                setSmartphoneOpen((o) => !o);
-              }
-            });
+            // X (button 2) = Escape Trap QTE or Toggle Smartphone (if unlocked & not overriding sprint)
+            if (gpBinds.sprint !== 2) {
+              checkBtn([2], () => {
+                if (sim.trappedBySnare && !dialogueOpenRef.current && !modalOpenRef.current && !pausedRef.current) {
+                  markGamepadActionConsumed(120);
+                  handleTrapTap();
+                  return;
+                }
+                if (
+                  hasItem('cheat_smartphone') &&
+                  !sim.ended &&
+                  !dialogueOpenRef.current &&
+                  !pausedRef.current &&
+                  !redDiaryOpenRef.current &&
+                  !otherSubModalOpenRef.current
+                ) {
+                  markGamepadActionConsumed(180);
+                  soundEngine.playUiClick();
+                  onSetInventoryOpen(false);
+                  setSmartphoneOpen((o) => !o);
+                }
+              });
+            }
 
-            // Start (button 9 or Android OTG 7) = Toggle Pause when not in dialogue/modal
-            checkBtn([9, 7], () => {
+            // Configurable Pause button (or Start 9 / Android OTG 7) = Toggle Pause
+            const pauseBtns = Array.from(new Set([gpBinds.pause, 9, 7]));
+            checkBtn(pauseBtns, () => {
               if (
                 !dialogueOpenRef.current &&
                 !modalOpenRef.current &&
@@ -6906,12 +7174,39 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             const hasYumoRibbon = hasItem('yumo_ribbon') || cGodAura;
             const hasTearStone = hasItem('es_tear_stone') || cGodAura;
 
+            const kb = inputBindingsRef.current.keyboard;
+            const codeActive = (code: string) =>
+              sim.keyCodes.has(code) ||
+              (code === 'ShiftLeft' && sim.keyCodes.has('ShiftRight')) ||
+              (code === 'ControlLeft' && sim.keyCodes.has('ControlRight')) ||
+              (code.startsWith('Key') && sim.keys.has(code.slice(3).toLowerCase()));
+
+            const is3dMode = renderModeRef.current === '3d';
             let mx = 0;
             let my = 0;
-            if (sim.keys.has('w') || sim.keys.has('arrowup')) my -= 1;
-            if (sim.keys.has('s') || sim.keys.has('arrowdown')) my += 1;
-            if (sim.keys.has('a') || sim.keys.has('arrowleft')) mx -= 1;
-            if (sim.keys.has('d') || sim.keys.has('arrowright')) mx += 1;
+            if (is3dMode) {
+              if (codeActive(kb.up)) my -= 1;
+              if (codeActive(kb.down)) my += 1;
+              if (codeActive(kb.left)) mx -= 1;
+              if (codeActive(kb.right)) mx += 1;
+
+              // Unbound arrow keys gently rotate 1st-person camera for trackpad/keyboard-only play
+              if (!sim.isHiding) {
+                if (sim.keys.has('arrowleft') && kb.left !== 'ArrowLeft') sim.playerAngle -= 2.25 * dt;
+                if (sim.keys.has('arrowright') && kb.right !== 'ArrowRight') sim.playerAngle += 2.25 * dt;
+                if (sim.keys.has('arrowup') && kb.up !== 'ArrowUp') {
+                  sim.cameraPitch = Math.min(0.58, sim.cameraPitch + 1.55 * dt);
+                }
+                if (sim.keys.has('arrowdown') && kb.down !== 'ArrowDown') {
+                  sim.cameraPitch = Math.max(-0.58, sim.cameraPitch - 1.55 * dt);
+                }
+              }
+            } else {
+              if (codeActive(kb.up) || sim.keys.has('arrowup')) my -= 1;
+              if (codeActive(kb.down) || sim.keys.has('arrowdown')) my += 1;
+              if (codeActive(kb.left) || sim.keys.has('arrowleft')) mx -= 1;
+              if (codeActive(kb.right) || sim.keys.has('arrowright')) mx += 1;
+            }
 
             if (settings.controlMode === 'touch') {
               mx += sim.touchMove.x;
@@ -6922,12 +7217,31 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               my += gpDy;
             }
 
+            if (is3dMode && (gpAimX !== 0 || gpAimY !== 0) && !sim.isHiding) {
+              sim.playerAngle += gpAimX * 2.6 * dt;
+              sim.cameraPitch = Math.max(-0.58, Math.min(0.58, sim.cameraPitch - gpAimY * 1.9 * dt));
+            }
+
+            if (sim.speedBoostTimer > 0) {
+              sim.speedBoostTimer = Math.max(0, sim.speedBoostTimer - dt);
+            }
             const mag = sim.trappedBySnare ? 0 : Math.hypot(mx, my);
-            const isSprinting = sim.keys.has('shift') || sim.touchSprint || gpSprint;
+            const isSprinting =
+              codeActive(kb.sprint) || sim.keys.has('shift') || sim.touchSprint || gpSprint;
             if (mag > 0.05 && !sim.isHiding) {
-              const nx = mx / Math.max(1, mag);
-              const ny = my / Math.max(1, mag);
+              const localStrafe = mx / Math.max(1, mag);
+              const localY = my / Math.max(1, mag);
+              let nx = localStrafe;
+              let ny = localY;
+              if (is3dMode) {
+                const forward = -localY;
+                const cosA = Math.cos(sim.playerAngle);
+                const sinA = Math.sin(sim.playerAngle);
+                nx = forward * cosA - localStrafe * sinA;
+                ny = forward * sinA + localStrafe * cosA;
+              }
               let baseSpeed = hasQuietBoots ? 196 : 168;
+              if (sim.speedBoostTimer > 0) baseSpeed *= 1.22;
               if (cSuperSpeed) baseSpeed *= 1.85;
               const speed = isSprinting ? baseSpeed * 1.42 : baseSpeed;
 
@@ -6952,21 +7266,23 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 soundEngine.playFootstep(isSprinting);
               }
 
-              if (gpAimX !== 0 || gpAimY !== 0) {
-                sim.playerAngle = Math.atan2(gpAimY, gpAimX);
-              } else if (!sim.mouseAimActive || settings.controlMode !== 'keyboard') {
-                sim.playerAngle = Math.atan2(ny, nx);
+              if (!is3dMode) {
+                if (gpAimX !== 0 || gpAimY !== 0) {
+                  sim.playerAngle = Math.atan2(gpAimY, gpAimX);
+                } else if (!sim.mouseAimActive || settings.controlMode !== 'keyboard') {
+                  sim.playerAngle = Math.atan2(ny, nx);
+                }
               }
             } else {
               sim.playerMoving = false;
               sim.stalkerPlayerVx = 0;
               sim.stalkerPlayerVy = 0;
-              if ((gpAimX !== 0 || gpAimY !== 0) && !sim.isHiding) {
+              if (!is3dMode && (gpAimX !== 0 || gpAimY !== 0) && !sim.isHiding) {
                 sim.playerAngle = Math.atan2(gpAimY, gpAimX);
               }
             }
 
-            if (settings.controlMode === 'keyboard' && sim.mouseAimActive && !sim.isHiding) {
+            if (!is3dMode && settings.controlMode === 'keyboard' && sim.mouseAimActive && !sim.isHiding) {
               const zoom = getCameraZoom(w, h);
               const effW = w / zoom;
               const effH = h / zoom;
@@ -7103,6 +7419,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                           if (r === 'wl_art_classroom') return sim.unlockedFlags.has('wl_wing1_to_art');
                           if (
                             r === 'wl_main_wing_2' ||
+                            r === 'wl_student_lounge' ||
                             r === 'wl_infirmary' ||
                             r === 'wl_fountain_pool'
                           ) {
@@ -7830,7 +8147,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           }
         }
 
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas ? canvas.getContext('2d') : null;
         const nearby = findNearbyTarget();
         const shakeAmt =
           !activeCheatsRef.current.has('panic_immunity') && sim.shakeTimer > 0
@@ -7890,7 +8207,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             ? { x: sim.lucyX, y: sim.lucyY }
             : undefined;
 
-        if (ctx) {
+        if (ctx && canvas && renderModeRef.current !== '3d') {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           renderGameCanvas(ctx, w, h, {
             room: ROOMS[sim.roomId],
@@ -8060,6 +8377,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             stalkerStunTimer: Math.ceil(sim.stalkerStunTimer),
             rcDeathsCount: sim.rcDeathCount,
             fgSavedCount: fgSaved,
+            backpackUsed: getBackpackUsed(inventoryRef.current),
+            backpackMax: getBackpackLimits(sim.backpackTier).maxSlots,
+            backpackTier: sim.backpackTier,
           });
         }
       }
@@ -8139,7 +8459,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/3</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : extraChapter === 'extra_missing_1985' ? (
@@ -8164,7 +8484,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/3</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : extraChapter === 'extra_yumo_request' ? (
@@ -8175,7 +8495,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/5</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_final_game' ? (
@@ -8185,7 +8505,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/3</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_white_labyrinth' ? (
@@ -8212,7 +8532,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/3</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_red_curse' ? (
@@ -8226,7 +8546,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/3</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_lake_street' ? (
@@ -8236,7 +8556,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/5</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/6</strong>
         </span>
       </>
     ) : (
@@ -8246,7 +8566,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/11</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/12</strong>
         </span>
       </>
     );
@@ -8379,6 +8699,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           items={inventory}
           language={settings.language}
           t={t}
+          backpackUsed={hud.backpackUsed}
+          backpackMax={hud.backpackMax}
+          backpackTier={hud.backpackTier}
+          onDiscardItem={discardItem}
           onUseItem={consumeItem}
           onOpenSmartphone={() => setSmartphoneOpen(true)}
           onOpenRedDiary={dlcChapter === 'dlc_red_curse' ? () => setRedDiaryOpen(true) : undefined}
@@ -8413,6 +8737,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   const bandageCount = inventory.find((i) => i.id === 'bandage')?.quantity ?? 0;
   const pillCount = inventory.find((i) => i.id === 'calming_pill')?.quantity ?? 0;
   const medkitCount = inventory.find((i) => i.id === 'medkit')?.quantity ?? 0;
+  const coffeeCount = inventory.find((i) => i.id === 'cafeteria_coffee')?.quantity ?? 0;
+  const sodaCount = inventory.find((i) => i.id === 'vending_soda')?.quantity ?? 0;
+  const bentoCount = inventory.find((i) => i.id === 'school_bento')?.quantity ?? 0;
+  const snackCount = inventory.find((i) => i.id === 'energy_snack')?.quantity ?? 0;
 
   // Publish live Story + HUD + Dialogue state to Display 1 Companion Window
   useEffect(() => {
@@ -8540,15 +8868,16 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
   return (
     <div
+      ref={stageOuterRef}
       className={
         ds.active && !ds.externalDisplayActive
           ? `relative w-full h-[100dvh] bg-[#050507] overflow-hidden flex ${
               ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'
             }`
-          : 'relative w-full h-[100dvh] bg-[#050507] overflow-hidden flex items-center justify-center'
+          : 'relative w-full h-[100dvh] bg-[#030305] overflow-hidden flex items-center justify-center'
       }
     >
-      {/* Top Screen (or Fullscreen Stage when Single-Screen or Display 1 Linked) */}
+      {/* Top Screen (or Centered 16:9 Responsive Stage when Single-Screen) */}
       <div
         ref={containerRef}
         style={
@@ -8558,21 +8887,24 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               : ds.orientation === 'horizontal'
                 ? { width: ds.topPanePx, height: '100%' }
                 : { height: ds.topPanePx, width: '100%' }
-            : undefined
+            : stageBox16x9.width && stageBox16x9.height
+              ? { width: stageBox16x9.width, height: stageBox16x9.height }
+              : { width: '100%', height: '100%' }
         }
         className={
           ds.active
             ? 'relative shrink-0 overflow-hidden flex items-center justify-center bg-[#050507]'
-            : 'relative w-full h-full flex items-center justify-center'
+            : 'relative shrink-0 overflow-hidden flex items-center justify-center bg-[#050507] border border-[#1d1822]'
         }
         onMouseMove={(e) => {
-          if (settings.controlMode !== 'keyboard') return;
+          if (settings.controlMode !== 'keyboard' || settings.renderMode === '3d') return;
           const rect = e.currentTarget.getBoundingClientRect();
           simRef.current.mouseAimActive = true;
           simRef.current.mouseScreenX = e.clientX - rect.left;
           simRef.current.mouseScreenY = e.clientY - rect.top;
         }}
         onClick={(e) => {
+          if (settings.renderMode === '3d') return;
           const sim = simRef.current;
           if (dialogueOpenRef.current || modalOpenRef.current || isPaused || sim.ended) return;
           if (extraChapter === 'extra_the_move' && sim.roomId === 'es5_home_downstairs') {
@@ -8613,7 +8945,48 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           }
         }}
       >
-        <canvas ref={canvasRef} className="block mx-auto w-full h-full" />
+        {settings.renderMode === '3d' ? (
+          <ThreeRoomViewport
+            simRef={simRef}
+            t={t}
+            gender={profile.gender}
+            controlMode={settings.controlMode}
+            uiBlocked={Boolean(
+              isPaused ||
+                dialogueQueue.length > 0 ||
+                inventoryOpen ||
+                smartphoneOpen ||
+                redDiaryOpen ||
+                fountainCodeOpen ||
+                lsCodeModalOpen ||
+                esCodeModalOpen ||
+                es4CodeModalOpen ||
+                es5RpgBattleOpen ||
+                sawPuzzleTrial !== null ||
+                sawFighterOpen ||
+                whiteDayPuzzleTrial !== null ||
+                hud.hp <= 0
+            )}
+            nearbyPrompt={hud.nearbyPrompt}
+            onAction={handleAction}
+            stalkerVariant={
+              dlcChapter === 'dlc_red_curse'
+                ? 'red_girl'
+                : dlcChapter === 'dlc_lake_street'
+                  ? 'blonde_ghost'
+                  : dlcChapter === 'dlc_white_labyrinth'
+                    ? 'wl_janitor'
+                    : 'default'
+            }
+            activeCheats={activeCheats}
+          />
+        ) : (
+          <canvas
+            ref={canvasRef}
+            style={{ imageRendering: 'pixelated' }}
+            className="block mx-auto w-full h-full"
+          />
+        )}
 
         {/* Dual-Screen Top-Screen Compact Alert Badges (clean uncluttered viewport) */}
         {ds.active && (
@@ -8648,72 +9021,74 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           <div
             className={`absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 pointer-events-none ${
               layout === 'pc'
-                ? 'p-4'
+                ? 'p-2.5'
                 : layout === 'tablet'
-                  ? 'p-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))]'
+                  ? 'p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]'
                   : isLandscapePhone
-                    ? 'py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]'
-                    : 'p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))]'
+                    ? 'py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]'
+                    : 'p-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] pl-[max(0.375rem,env(safe-area-inset-left))] pr-[max(0.375rem,env(safe-area-inset-right))]'
             }`}
           >
-            {/* Left: Vitality & Sanity */}
+            {/* Left: Ultra-Compact Vitality & Sanity Strip */}
             <div
-              className={`bg-[#0b0a0e]/85 border ${
+              className={`${
+                settings.renderMode === '3d'
+                  ? 'bg-[#0b0a0e]/88'
+                  : 'bg-[#0b0a0e]/75 backdrop-blur-[2px]'
+              } border shrink-0 ${
                 hud.isIllusion
-                  ? 'border-purple-500 animate-purple-illusion-blink shadow-[0_0_16px_rgba(168,85,247,0.55)]'
-                  : 'border-[#342c33]'
+                  ? 'border-purple-500 animate-purple-illusion-blink shadow-[0_0_12px_rgba(168,85,247,0.45)]'
+                  : 'border-[#342c33]/90'
               } ${
-                layout === 'pc'
-                  ? 'px-4 py-3 space-y-2 min-w-[215px]'
-                  : layout === 'tablet'
-                    ? 'px-3.5 py-2.5 space-y-1.5 min-w-[185px]'
-                    : isLandscapePhone
-                      ? 'px-2.5 py-1.5 space-y-1 min-w-[126px]'
-                      : 'px-2.5 py-2 space-y-1.5 min-w-[116px] sm:min-w-[144px] shrink-0'
+                layout === 'pc' || layout === 'tablet'
+                  ? 'px-2 py-1 space-y-1 w-[132px]'
+                  : 'px-1.5 py-1 space-y-0.5 w-[106px]'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs">
+              <div className="flex items-center gap-1.5 text-[10px] leading-none" title={t.hudHp}>
+                <Heart
+                  className={`w-2.5 h-2.5 shrink-0 ${
+                    hud.isIllusion ? 'text-purple-400' : 'text-red-400'
+                  }`}
+                />
+                <div className="flex-1 h-1 bg-zinc-900/90 overflow-hidden">
+                  <div
+                    className={`h-full transition-transform duration-150 origin-left ${
+                      hud.isIllusion ? 'bg-purple-500' : 'bg-red-600'
+                    }`}
+                    style={{ transform: `scaleX(${hud.hp / 100})` }}
+                  />
+                </div>
                 <span
-                  className={`flex items-center gap-1 font-medium ${
-                    hud.isIllusion ? 'text-purple-300' : 'text-red-400'
+                  className={`font-mono-tabular w-6 text-right ${
+                    hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'
                   }`}
                 >
-                  <Heart className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                  {t.hudHp}
+                  {hud.hp}
                 </span>
-                <span className={`font-mono-tabular ${hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'}`}>
-                  {hud.hp}/100
-                </span>
-              </div>
-              <div className="h-1.5 w-full bg-zinc-900 overflow-hidden">
-                <div
-                  className={`h-full transition-transform duration-150 origin-left ${
-                    hud.isIllusion ? 'bg-purple-500' : 'bg-red-600'
-                  }`}
-                  style={{ transform: `scaleX(${hud.hp / 100})` }}
-                />
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs pt-0.5">
-                <span
-                  className={`flex items-center gap-1 font-medium ${
+              <div className="flex items-center gap-1.5 text-[10px] leading-none" title={t.hudSanity}>
+                <Sparkles
+                  className={`w-2.5 h-2.5 shrink-0 ${
                     hud.isIllusion ? 'text-purple-300' : 'text-sky-300'
                   }`}
-                >
-                  <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                  {t.hudSanity}
-                </span>
-                <span className={`font-mono-tabular ${hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'}`}>
-                  {hud.sanity}/100
-                </span>
-              </div>
-              <div className="h-1.5 w-full bg-zinc-900 overflow-hidden">
-                <div
-                  className={`h-full transition-transform duration-150 origin-left ${
-                    hud.isIllusion ? 'bg-purple-500' : hud.sanity < 35 ? 'bg-red-500' : 'bg-sky-400'
-                  }`}
-                  style={{ transform: `scaleX(${hud.sanity / 100})` }}
                 />
+                <div className="flex-1 h-1 bg-zinc-900/90 overflow-hidden">
+                  <div
+                    className={`h-full transition-transform duration-150 origin-left ${
+                      hud.isIllusion ? 'bg-purple-500' : hud.sanity < 35 ? 'bg-red-500' : 'bg-sky-400'
+                    }`}
+                    style={{ transform: `scaleX(${hud.sanity / 100})` }}
+                  />
+                </div>
+                <span
+                  className={`font-mono-tabular w-6 text-right ${
+                    hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'
+                  }`}
+                >
+                  {hud.sanity}
+                </span>
               </div>
             </div>
 
@@ -8765,6 +9140,22 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               >
                 {renderObjectiveSummary()}
               </div>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (simRef.current.ended || dialogueOpenRef.current) return;
+                  soundEngine.playUiClick();
+                  onSetInventoryOpen((o) => !o);
+                }}
+                className="min-h-[36px] h-9 sm:h-10 px-2 sm:px-2.5 bg-[#0b0a0e]/90 hover:bg-[#1b171f] border border-[#3a3238] text-[11px] sm:text-xs text-[#f3eee8] flex items-center gap-1.5 cursor-pointer"
+                aria-label={t.inventoryTitle}
+              >
+                <Backpack className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="font-mono-tabular">
+                  {hud.backpackUsed ?? 0}
+                </span>
+              </button>
 
               {hud.hasInfinitePistol && settings.controlMode !== 'touch' && (
                 <button
@@ -9016,7 +9407,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             playerSanity={hud.sanity}
             isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
             controlMode={settings.controlMode}
-            voiceEnabled={settings.voiceEnabled !== false}
+            voiceEnabled={false}
             t={t}
             onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
             onChoice={handleChoice}
@@ -9123,10 +9514,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <div className="flex items-center gap-1.5 min-w-[78px]">
-                  <Heart className={`w-3.5 h-3.5 shrink-0 ${hud.isIllusion ? 'text-purple-400' : 'text-red-400'}`} />
-                  <div className="w-12 h-1.5 bg-zinc-900 overflow-hidden">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 min-w-[66px]" title={t.hudHp}>
+                  <Heart className={`w-3 h-3 shrink-0 ${hud.isIllusion ? 'text-purple-400' : 'text-red-400'}`} />
+                  <div className="w-10 h-1 bg-zinc-900 overflow-hidden">
                     <div
                       className={`h-full origin-left ${hud.isIllusion ? 'bg-purple-500' : 'bg-red-600'}`}
                       style={{ transform: `scaleX(${hud.hp / 100})` }}
@@ -9134,9 +9525,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   </div>
                   <span className="font-mono-tabular text-[10px] text-zinc-200">{hud.hp}</span>
                 </div>
-                <div className="flex items-center gap-1.5 min-w-[78px]">
-                  <Sparkles className={`w-3.5 h-3.5 shrink-0 ${hud.isIllusion ? 'text-purple-300' : 'text-sky-300'}`} />
-                  <div className="w-12 h-1.5 bg-zinc-900 overflow-hidden">
+                <div className="flex items-center gap-1 min-w-[66px]" title={t.hudSanity}>
+                  <Sparkles className={`w-3 h-3 shrink-0 ${hud.isIllusion ? 'text-purple-300' : 'text-sky-300'}`} />
+                  <div className="w-10 h-1 bg-zinc-900 overflow-hidden">
                     <div
                       className={`h-full origin-left ${hud.isIllusion ? 'bg-purple-500' : hud.sanity < 35 ? 'bg-red-500' : 'bg-sky-400'}`}
                       style={{ transform: `scaleX(${hud.sanity / 100})` }}
@@ -9153,7 +9544,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   aria-label={t.inventoryTitle}
                 >
                   <Backpack className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="hidden sm:inline">{t.inventoryTitle}</span>
+                  <span className="font-mono-tabular text-amber-200">
+                    {hud.backpackUsed ?? 0}
+                  </span>
                 </button>
                 {dlcChapter === 'dlc_red_curse' && (
                   <button
@@ -9261,7 +9654,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   playerSanity={hud.sanity}
                   isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
                   controlMode={settings.controlMode}
-                  voiceEnabled={settings.voiceEnabled !== false}
+                  voiceEnabled={false}
                   t={t}
                   onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
                   onChoice={handleChoice}
@@ -9305,6 +9698,46 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                         MED ({medkitCount})
                       </button>
                     </div>
+                    {(coffeeCount > 0 || sodaCount > 0 || bentoCount > 0 || snackCount > 0) && (
+                      <div className="shrink-0 grid grid-cols-4 gap-1">
+                        {coffeeCount > 0 && (
+                          <button
+                            onClick={() => consumeItem('cafeteria_coffee')}
+                            className="min-h-[30px] px-1 bg-[#1b1412] hover:bg-[#2a1e18] border border-amber-700/60 text-[10px] text-amber-200 font-mono-tabular truncate cursor-pointer"
+                            title={t.items.cafeteria_coffee.name}
+                          >
+                            CAF ({coffeeCount})
+                          </button>
+                        )}
+                        {sodaCount > 0 && (
+                          <button
+                            onClick={() => consumeItem('vending_soda')}
+                            className="min-h-[30px] px-1 bg-[#111924] hover:bg-[#182636] border border-cyan-700/60 text-[10px] text-cyan-200 font-mono-tabular truncate cursor-pointer"
+                            title={t.items.vending_soda.name}
+                          >
+                            SOD ({sodaCount})
+                          </button>
+                        )}
+                        {bentoCount > 0 && (
+                          <button
+                            onClick={() => consumeItem('school_bento')}
+                            className="min-h-[30px] px-1 bg-[#18141c] hover:bg-[#241d2b] border border-rose-700/60 text-[10px] text-rose-200 font-mono-tabular truncate cursor-pointer"
+                            title={t.items.school_bento.name}
+                          >
+                            BEN ({bentoCount})
+                          </button>
+                        )}
+                        {snackCount > 0 && (
+                          <button
+                            onClick={() => consumeItem('energy_snack')}
+                            className="min-h-[30px] px-1 bg-[#161912] hover:bg-[#21261a] border border-lime-700/60 text-[10px] text-lime-200 font-mono-tabular truncate cursor-pointer"
+                            title={t.items.energy_snack.name}
+                          >
+                            SNK ({snackCount})
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Right Companion Column: Bottom-Screen Touch Deck OR Physical Gamepad/Keyboard Deck */}
@@ -9360,10 +9793,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         <div className="fixed inset-0 z-[80] bg-black pointer-events-auto" />
       )}
 
-      {/* Capítulo 4 — Turn-Based RPG Boss Duel (supports full dual-screen Top Arena / Bottom Commands) */}
+      {/* Capítulo 4 — Final Fantasy ATB Boss Duel (supports full dual-screen Top Arena / Bottom Commands) */}
       {es5RpgBattleOpen && (
         <RpgDuelModal
           t={t}
+          language={settings.language}
           playerName={profile.name}
           gender={profile.gender}
           difficulty={settings.difficulty}
