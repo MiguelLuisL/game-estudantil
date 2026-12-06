@@ -735,6 +735,7 @@ function MainGameApp() {
       screen !== 'PLAYING' &&
       screen !== 'PAUSED' &&
       screen !== 'MINIGAME_PLAY' &&
+      screen !== 'THREE_D_MOD' &&
       !resetModalOpen &&
       !loadModalOpen &&
       !controlsModalOpen &&
@@ -895,7 +896,7 @@ function MainGameApp() {
     setInventoryOpen(false);
     setProgress((p) => ({ ...p, gamesPlayed: p.gamesPlayed + 1 }));
     setRunId((id) => id + 1);
-    setScreen('PLAYING');
+    setScreen(settings.threeDModEnabled ? 'THREE_D_MOD' : 'PLAYING');
   };
 
   const handleContinueMainGame = () => {
@@ -1754,27 +1755,13 @@ function MainGameApp() {
           data-gp-item="true"
           onClick={() => {
             soundEngine.playUiClick();
-            setScreen('CHARACTER_SELECT');
+            setScreen(settings.threeDModEnabled ? 'THREE_D_MOD' : 'CHARACTER_SELECT');
           }}
           className="min-h-[46px] w-full px-5 sm:px-6 py-3 sm:py-4 bg-red-950/70 hover:bg-red-900/80 border border-red-700/60 text-left text-sm sm:text-base font-semibold text-white transition-colors cursor-pointer flex items-center justify-between whitespace-nowrap"
         >
-          <span>{t.menuNewGame}</span>
+          <span>{settings.threeDModEnabled ? THREE_D_MOD_TRANSLATIONS[settings.language].button : t.menuNewGame}</span>
           <span className="text-red-300">→</span>
         </button>
-
-        {settings.threeDModEnabled && (
-          <button
-            data-gp-item="true"
-            onClick={() => {
-              soundEngine.playUiClick();
-              setScreen('THREE_D_MOD');
-            }}
-            className="min-h-[48px] w-full px-5 sm:px-6 py-3 bg-[#182017] hover:bg-[#222d1e] border border-emerald-700/70 text-left text-sm sm:text-base font-semibold text-emerald-100 transition-colors cursor-pointer flex items-center justify-between"
-          >
-            <span className="flex items-center gap-2"><Box className="w-4 h-4 text-emerald-300" />{THREE_D_MOD_TRANSLATIONS[settings.language].button}</span>
-            <span className="text-emerald-300">→</span>
-          </button>
-        )}
 
         <button
           data-gp-item="true"
@@ -2571,7 +2558,7 @@ function MainGameApp() {
               }}
               className="min-h-[44px] px-6 sm:px-7 py-2.5 sm:py-3 bg-red-900 hover:bg-red-800 text-white text-sm font-semibold border border-red-600/80 cursor-pointer transition-colors whitespace-nowrap"
             >
-              {t.beginEscape}
+              {settings.threeDModEnabled ? THREE_D_MOD_TRANSLATIONS[settings.language].button : t.beginEscape}
             </button>
           </div>
           </div>
