@@ -16,6 +16,21 @@ interface ThreeDModGameProps {
 const SCALE = 1.35;
 const WALL_HEIGHT = 4.4;
 const PLAYER_HEIGHT = 1.68;
+const START_LOCATIONS: RoomId[] = ['atrium', 'ls_entrance', 'es_f3_lounge', 'es2_atrium', 'es4_atrium', 'es5_f2_hall', 'es5_home_upstairs', 'rc_chapel', 'fg_foyer', 'wl_main_foyer'];
+const STORY_PICKUP_ITEMS: Readonly<Record<string, string>> = {
+  classroom_teacher_desk: 'music_key', infirmary_piano: 'lab_key',
+  library_bronze_seal: 'bronze_seal', lab_silver_seal: 'silver_seal',
+  director_gold_seal: 'gold_seal', director_floor2_key: 'floor2_key',
+      f2_easel_3: 'art_pigment', f3_dorm_sigil: 'council_sigil', es2_director_desk: 'es2_f2_key',
+  f5_arch_gear1: 'clock_gear_1', f5_arch_yumo_file: 'attic_key',
+  secret_1_diary: 'diary_1', secret_2_diary: 'diary_2',
+  secret_4_relic: 'foundation_relic', secret_4_diary: 'diary_3',
+  ls_cls_nurse_key: 'ls_nurse_key', ls_inf_wing_key: 'ls_wing_key', ls_art_f2_key: 'ls_f2_key',
+  es_lib2_key_pickup: 'es_lib_key_1', es2_f3_key_pickup: 'es2_f3_key',
+  rc_pool_key_spot: 'rc_pool_key', rc_rooftop_key_spot: 'rc_rooftop_key',
+  wl_auditorium_boiler_key: 'wl_auditorium_key',
+  secret_11_ribbon: 'yumo_ribbon',
+};
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const roomPoint = (x: number, y: number, w: number, h: number, room: RoomDefinition) => ({
   x: (x + w / 2 - room.width / 2) * SCALE,
@@ -653,12 +668,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
   const [roomId, setRoomId] = useState<RoomId>('atrium');
+  const [selectedStart, setSelectedStart] = useState<RoomId>('atrium');
   const [torchOn, setTorchOn] = useState(true);
   const [status, setStatus] = useState('');
   const [sanity, setSanity] = useState(100);
   const [endingChoice, setEndingChoice] = useState(false);
   const [safeCodeOpen, setSafeCodeOpen] = useState(false);
   const [safeCode, setSafeCode] = useState('');
+  const [codeChallenge, setCodeChallenge] = useState<'council' | 'fountain' | 'metronome' | 'observatory' | 'bell' | 'es2_board' | 'es2_typewriter' | 'es4_board' | 'es4_ritual' | 'es4_masks' | 'es4_fountain' | 'es_lib_riddle' | 'es_lib_book' | 'wl_sketch'>('council');
   const [storyLines, setStoryLines] = useState<string[]>([]);
   const [storyLineIndex, setStoryLineIndex] = useState(-1);
   const [endingText, setEndingText] = useState('');
@@ -725,6 +742,34 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     if (controlMode !== 'touch') mountRef.current?.querySelector('canvas')?.requestPointerLock?.();
   }, [controlMode]);
 
+  const codeChallengePrompt = codeChallenge === 'council' ? TRANSLATIONS[language].story.f3_council_safe_prompt
+    : codeChallenge === 'fountain' ? TRANSLATIONS[language].fountainCodeDesc
+    : codeChallenge === 'metronome' ? TRANSLATIONS[language].story.f2_metronome_prompt
+    : codeChallenge === 'observatory' ? TRANSLATIONS[language].story.f4_obs_puzzle_prompt
+    : codeChallenge === 'bell' ? TRANSLATIONS[language].story.f6_bell_prompt
+    : codeChallenge === 'es2_board' ? TRANSLATIONS[language].story.es2_cls_board_prompt
+    : codeChallenge === 'es2_typewriter' ? TRANSLATIONS[language].story.es2_tw_prompt
+    : codeChallenge === 'es4_board' ? TRANSLATIONS[language].story.es4_board_prompt
+    : codeChallenge === 'es4_ritual' ? TRANSLATIONS[language].story.es4_basement_ritual_prompt
+    : codeChallenge === 'es4_masks' ? TRANSLATIONS[language].story.es4_f2_masks_prompt
+    : codeChallenge === 'es4_fountain' ? TRANSLATIONS[language].es4FountainDesc
+    : codeChallenge === 'es_lib_riddle' ? TRANSLATIONS[language].story.es_lib5_riddle_prompt
+    : codeChallenge === 'es_lib_book' ? TRANSLATIONS[language].story.es_lib8_quiz_prompt
+    : TRANSLATIONS[language].story.wl_sketch_clue_text;
+  const codeChallengeRoom = codeChallenge === 'council' ? 'f3_council_room'
+    : codeChallenge === 'fountain' ? 'f3_fountain_hall'
+    : codeChallenge === 'metronome' ? 'f2_music_archive'
+    : codeChallenge === 'observatory' ? 'f4_observatory'
+    : codeChallenge === 'bell' ? 'f6_belfry'
+    : codeChallenge.startsWith('es2_') ? (codeChallenge === 'es2_board' ? 'es2_classroom' : 'es2_archive_west')
+    : codeChallenge === 'es4_board' ? 'es4_classroom'
+    : codeChallenge === 'es4_ritual' ? 'es4_basement'
+    : codeChallenge === 'es4_masks' ? 'es4_art_storage'
+    : codeChallenge === 'es4_fountain' ? 'es4_f3_hall'
+    : codeChallenge === 'es_lib_riddle' ? 'es_lib_5'
+    : codeChallenge === 'es_lib_book' ? 'es_lib_8' : 'wl_main_wing_1';
+  const codeChallengeIsText = ['observatory', 'es2_board', 'es4_ritual', 'es_lib_book'].includes(codeChallenge);
+
   const finishEnding = useCallback((ending: 'selfish' | 'sacrifice' | 'truth') => {
     const endingId = ending === 'selfish' ? 'good' : ending === 'sacrifice' ? 'sacrifice' : 'secret';
     const originalEnding = TRANSLATIONS[language].endings[endingId];
@@ -779,7 +824,12 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       const d = Math.hypot(playerX - p.x, playerZ - p.z);
       if (d < 2.65 && (!closestDoor || d < closestDoor.dist)) closestDoor = { door, ...p, dist: d };
     }
-    if (closestDoor) {
+    const camera = cameraState.current;
+    if (!camera || !rayState.current) return;
+    rayState.current.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hit = rayState.current.intersectObjects(roomGroupState.current?.children ?? [], true).find((h) => h.distance < 3.4 && h.object.userData.prop);
+    // Aim at a visible prop first; only use the nearby doorway when no prop is targeted.
+    if (!hit && closestDoor) {
       const { door } = closestDoor;
       if (door.lockedBy && !game.items.has(door.lockedBy)) {
         const lockKeys: Record<string, string> = { lab_key: 'locked_lab', music_key: 'locked_infirmary', floor2_key: 'locked_floor2', council_sigil: 'locked_council', floor4_key: 'locked_floor4', floor5_key: 'locked_floor5', attic_key: 'locked_attic' };
@@ -806,30 +856,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       }
       return;
     }
-    const camera = cameraState.current;
-    if (!camera || !rayState.current) return;
-    rayState.current.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const hit = rayState.current.intersectObjects(roomGroupState.current?.children ?? [], true).find((h) => h.distance < 3.4 && h.object.userData.prop);
-    const prop = hit?.object.userData.prop as WorldProp | undefined;
+    if (!hit) { showStatus(t.noTarget); return; }
+    const prop = hit.object.userData.prop as WorldProp | undefined;
     if (!prop) { showStatus(t.noTarget); return; }
     if (prop.type === 'main_gate') { openGate(); return; }
     const key = `${game.roomId}:${prop.id}`;
     const action = prop.interactId ?? '';
-    const storyItems: Record<string, string> = {
-      classroom_teacher_desk: 'music_key',
-      infirmary_piano: 'lab_key',
-      library_bronze_seal: 'bronze_seal',
-      lab_silver_seal: 'silver_seal',
-      director_gold_seal: 'gold_seal',
-      director_floor2_key: 'floor2_key',
-      f3_dorm_sigil: 'council_sigil',
-      f5_arch_gear1: 'clock_gear_1',
-      f5_arch_yumo_file: 'attic_key',
-      f6_belfry_bell: 'clock_gear_2',
-      secret_11_ribbon: 'yumo_ribbon',
-    };
-    if (storyItems[action]) {
-      const item = storyItems[action];
+    if (STORY_PICKUP_ITEMS[action]) {
+      const item = STORY_PICKUP_ITEMS[action];
       if (!game.items.has(item)) {
         game.items.add(item);
         const seals = ['bronze_seal', 'silver_seal', 'gold_seal'].filter((id) => game.items.has(id)).length;
@@ -849,19 +883,132 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       }
       return;
     }
+    if (action === 'infirmary_hidden_code') {
+      if (!game.items.has('fountain_code_note')) { game.items.add('fountain_code_note'); showStatus(TRANSLATIONS[language].story.infirmary_code_found); soundEngine.playItemPickup(); }
+      else showStatus(TRANSLATIONS[language].story.infirmary_code_already);
+      return;
+    }
+    if (action === 'f2_metronome_puzzle') {
+      if (game.items.has('tuning_fork')) showStatus(TRANSLATIONS[language].story.f2_metronome_solved);
+      else { setCodeChallenge('metronome'); setSafeCode(''); setSafeCodeOpen(true); game.paused = true; setPaused(true); if (document.pointerLockElement) document.exitPointerLock(); }
+      return;
+    }
+    if (action === 'f3_special_fountain') {
+      if (game.items.has('f3_fountain_solved')) showStatus(TRANSLATIONS[language].story.fountain_code_solved.replace('{name}', playerName || ''));
+      else { setCodeChallenge('fountain'); setSafeCode(''); setSafeCodeOpen(true); game.paused = true; setPaused(true); if (document.pointerLockElement) document.exitPointerLock(); }
+      return;
+    }
+    if (action === 'f2_end_door_interact') {
+      if (!game.items.has('art_pigment') || !game.items.has('tuning_fork')) {
+        showStatus(TRANSLATIONS[language].story.f2_need_explore);
+        return;
+      }
+      game.items.add('f2_rescued');
+      game.hunterActive = true; game.hunterRoom = 'atrium'; game.noiseTimer = 0;
+      showStatus(`${TRANSLATIONS[language].story.f2_yumo_rescue_1} ${TRANSLATIONS[language].story.f2_yumo_rescue_2}`);
+      soundEngine.playDoorCreak();
+      return;
+    }
+    if (action === 'f4_knight_interact') {
+      if (!game.items.has('knight_sword')) showStatus(TRANSLATIONS[language].story.knight_need_sword);
+      else {
+        game.items.delete('knight_sword');
+        game.items.add('secret_knight_chamber');
+        soundEngine.playSecretPassage();
+        showStatus(TRANSLATIONS[language].story.knight_door_opened);
+      }
+      return;
+    }
+    if (action === 'past_mirror_enter') {
+      game.roomId = 'past_1984'; game.visited.add('past_1984'); setRoomId('past_1984'); game.items.add('past_visited');
+      const past = ROOMS.past_1984;
+      const target = roomPoint(past.spawnX, past.spawnY, 0, 0, past);
+      camera.position.set(target.x, PLAYER_HEIGHT, target.z);
+      startStoryLines([TRANSLATIONS[language].story.past_enter_intro]);
+      soundEngine.playMirrorTransport();
+      return;
+    }
+    if (action === 'ls_past_mirror_enter') {
+      game.roomId = 'ls_past_memory'; game.visited.add('ls_past_memory'); setRoomId('ls_past_memory'); game.items.add('ls_past_visited');
+      const past = ROOMS.ls_past_memory;
+      const target = roomPoint(past.spawnX, past.spawnY, 0, 0, past);
+      camera.position.set(target.x, PLAYER_HEIGHT, target.z);
+      startStoryLines([TRANSLATIONS[language].story.ls_past_enter]);
+      soundEngine.playMirrorTransport();
+      return;
+    }
+    if (/^ls_past_[1-4]$/.test(action)) {
+      const act = Number(action.slice('ls_past_'.length));
+      const ready = act <= 1 || game.items.has(`ls_past_${act - 1}_done`);
+      if (!ready) showStatus(TRANSLATIONS[language].story.ls_past_order);
+      else {
+        game.items.add(`ls_past_${act}_done`);
+        if (act === 4) game.items.add('ls_past_ready_return');
+        const line = TRANSLATIONS[language].story[action as keyof typeof TRANSLATIONS[typeof language]['story']];
+        if (typeof line === 'string') startStoryLines([line]);
+        soundEngine.playItemPickup();
+      }
+      return;
+    }
+    if (action === 'ls_past_mirror_return') {
+      if (!game.items.has('ls_past_ready_return')) showStatus(TRANSLATIONS[language].story.ls_past_need_4);
+      else {
+        game.roomId = 'ls_library'; game.visited.add('ls_library'); setRoomId('ls_library');
+        const target = roomPoint(11, 3.8, 0, 0, ROOMS.ls_library); camera.position.set(target.x, PLAYER_HEIGHT, target.z);
+        game.items.add('ls_lucy_ribbon'); soundEngine.playMirrorTransport();
+      }
+      return;
+    }
+    if (action.startsWith('past_act_')) {
+      const act = Number(action.slice('past_act_'.length));
+      const previousDone = act <= 1 || game.items.has(`past_act_${act - 1}_done`);
+      if (!previousDone) showStatus(TRANSLATIONS[language].story.past_act_order);
+      else {
+        game.items.add(`past_act_${act}_done`);
+        if (act === 5) game.items.add('past_5acts_done');
+        showStatus(TRANSLATIONS[language].story[`past_act_${act}_text` as keyof typeof TRANSLATIONS[typeof language]['story']] as string);
+        soundEngine.playItemPickup();
+      }
+      return;
+    }
+    if (action === 'past_mirror_return') {
+      if (!game.items.has('past_5acts_done')) showStatus(TRANSLATIONS[language].story.past_need_5_acts);
+      else {
+        game.roomId = 'secret_f4_knight'; game.visited.add('secret_f4_knight'); setRoomId('secret_f4_knight');
+        const target = roomPoint(6, 4, 0, 0, ROOMS.secret_f4_knight); camera.position.set(target.x, PLAYER_HEIGHT, target.z);
+      }
+      return;
+    }
+    if (action === 'purification_clue_interact') {
+      if (!game.items.has('past_5acts_done')) showStatus(TRANSLATIONS[language].story.purification_locked);
+      else { game.items.add('purification_clue'); showStatus(TRANSLATIONS[language].story.purification_revealed_1); }
+      return;
+    }
+    if (action === 'sanctuary_altar') {
+      if (game.items.has('altar_purified')) showStatus(TRANSLATIONS[language].story.altar_purified);
+      else {
+        const diaryPages = ['diary_1', 'diary_2', 'diary_3'].filter((id) => game.items.has(id)).length;
+        if (!game.items.has('foundation_relic') || diaryPages < 3) showStatus(TRANSLATIONS[language].story.altar_incomplete.replace('{pages}', String(diaryPages)));
+        else { game.items.add('altar_purified'); showStatus(TRANSLATIONS[language].story.altar_purified); soundEngine.playSecretPassage(); }
+      }
+      return;
+    }
     if (action === 'f4_obs_puzzle') {
-      game.items.add('stage_fuse');
-      showStatus(TRANSLATIONS[language].story.f4_obs_puzzle_solved);
+      if (game.items.has('stage_fuse')) showStatus(TRANSLATIONS[language].story.f4_obs_puzzle_solved);
+      else { setCodeChallenge('observatory'); setSafeCode(''); setSafeCodeOpen(true); game.paused = true; setPaused(true); if (document.pointerLockElement) document.exitPointerLock(); }
       return;
     }
     if (action === 'f4_theater_fuse') {
+      if (game.items.has('f4_power_on')) { showStatus(TRANSLATIONS[language].story.f4_fuse_installed); return; }
       if (!game.items.has('stage_fuse')) { showStatus(TRANSLATIONS[language].story.f4_fuse_no_item); return; }
+      game.items.delete('stage_fuse');
       game.items.add('f4_power_on');
       showStatus(TRANSLATIONS[language].story.f4_fuse_installed);
       soundEngine.playItemPickup();
       return;
     }
     if (action === 'f4_theater_key') {
+      if (game.items.has('floor5_key')) { showStatus(TRANSLATIONS[language].items.floor5_key.name); return; }
       if (!game.items.has('f4_power_on')) { showStatus(TRANSLATIONS[language].story.f4_theater_no_power); return; }
       game.items.add('floor5_key');
       showStatus(TRANSLATIONS[language].story.f4_theater_key_ambush);
@@ -871,30 +1018,74 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       soundEngine.playChaseSting();
       return;
     }
+    if (action === 'f6_belfry_bell') {
+      if (game.items.has('clock_gear_2')) showStatus(TRANSLATIONS[language].story.f6_bell_solved);
+      else { setCodeChallenge('bell'); setSafeCode(''); setSafeCodeOpen(true); game.paused = true; setPaused(true); if (document.pointerLockElement) document.exitPointerLock(); }
+      return;
+    }
     if (action === 'f5_clock_vault_interact') {
       if (!game.items.has('clock_gear_1') || !game.items.has('clock_gear_2')) {
         showStatus(TRANSLATIONS[language].story.f5_clock_vault_need_gears);
         return;
       }
       game.items.add('exit_key');
+      game.items.add('exit_key_found');
       roomGroupState.current?.getObjectByName(prop.id) && (roomGroupState.current.getObjectByName(prop.id)!.visible = false);
       showStatus(TRANSLATIONS[language].story.f5_clock_vault_solved);
       soundEngine.playSecretPassage();
       soundEngine.playBellToll();
       return;
     }
+    if (action === 'es4_director_portrait') {
+      game.items.add('es4_portrait_seen'); game.items.add('es4_secret_2');
+      const flag = room.doors.find((door) => door.secretFlag === 'es4_secret_2')?.secretFlag;
+      if (flag) game.items.add(flag);
+      showStatus(TRANSLATIONS[language].story.es4_portrait_witness_1);
+      soundEngine.playSecretPassage();
+      return;
+    }
+    if (action === 'es4_director_desk') {
+      if (!game.items.has('es4_portrait_seen')) showStatus(TRANSLATIONS[language].story.es4_dir_desk_locked);
+      else { game.items.add('es4_basement_key'); showStatus(TRANSLATIONS[language].story.es4_dir_desk_found); soundEngine.playItemPickup(); }
+      return;
+    }
+    const challengeByAction: Partial<Record<string, typeof codeChallenge>> = {
+      es2_cls_board_puzzle: 'es2_board', es2_typewriter_puzzle: 'es2_typewriter',
+      es4_board_puzzle: 'es4_board', es4_basement_ritual: 'es4_ritual',
+      es4_f2_masks_puzzle: 'es4_masks', es4_f3_fountain: 'es4_fountain',
+      es_lib5_riddle: 'es_lib_riddle', es_lib8_quiz: 'es_lib_book',
+      wl_art_padlock_puzzle: 'wl_sketch',
+    };
+    if (challengeByAction[action]) {
+      const challenge = challengeByAction[action]!;
+      const repeatRewards: Partial<Record<typeof codeChallenge, string>> = {
+        es2_board: 'es2_wing_key', es2_typewriter: 'es2_director_key',
+        es4_board: 'es4_dir_key', es4_ritual: 'es4_f2_key',
+        es4_masks: 'es4_f3_key', es4_fountain: 'es4_knight_sword',
+        es_lib_riddle: 'es_lib_key_2', es_lib_book: 'es_lib_key_3', wl_sketch: 'wl_art_key',
+      };
+      if (repeatRewards[challenge] && game.items.has(repeatRewards[challenge]!)) showStatus(TRANSLATIONS[language].story.desk_empty);
+      else { setCodeChallenge(challenge); setSafeCode(''); setSafeCodeOpen(true); game.paused = true; setPaused(true); if (document.pointerLockElement) document.exitPointerLock(); }
+      return;
+    }
     if (action === 'f3_council_safe_puzzle') {
+      if (game.items.has('floor4_key')) { showStatus(TRANSLATIONS[language].story.f3_council_safe_solved); return; }
       game.paused = true;
       setPaused(true);
+      setCodeChallenge('council');
       setSafeCode('');
       setSafeCodeOpen(true);
       if (document.pointerLockElement) document.exitPointerLock();
       showStatus(TRANSLATIONS[language].story.f3_council_safe_prompt);
       return;
     }
-    if (action.startsWith('trigger_secret_')) {
-      const flag = action.replace('trigger_', '');
-      game.items.add(flag);
+    if (action.startsWith('trigger_') || action.includes('_trigger_secret_')) {
+      const flags = room.doors.map((door) => door.secretFlag).filter((flag): flag is string => Boolean(flag));
+      const numberedSecret = action.match(/^(.*?)(?:trigger_secret_)(\d+)$/);
+      const derived = numberedSecret ? `${numberedSecret[1]}secret_${numberedSecret[2]}` : null;
+      const matchingFlags = flags.filter((flag) => action.includes(flag) || action.includes(flag.replace(/^secret_/, '')));
+      const unlocked = derived ? [derived] : matchingFlags.length ? matchingFlags : flags.length === 1 ? flags : [action.replace('trigger_', '')];
+      unlocked.forEach((flag) => game.items.add(flag));
       soundEngine.playSecretPassage();
       return;
     }
@@ -915,15 +1106,27 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const rayState = useRef<THREE.Raycaster | null>(null);
   const roomGroupState = useRef<THREE.Group | null>(null);
   const startGame = useCallback(() => {
-    stateRef.current.active = true;
-    stateRef.current.paused = true;
-    stateRef.current.hunterActive = true;
-    stateRef.current.hunterRoom = 'atrium';
-    setActive(true);
+    const game = stateRef.current;
+    const startRoom = ROOMS[selectedStart];
+    game.active = true;
+    game.paused = selectedStart === 'atrium';
+    game.roomId = selectedStart;
+    game.visited.clear(); game.visited.add(selectedStart);
+    game.items.clear(); game.records.clear();
+    game.hunterActive = true;
+    game.hunterRoom = selectedStart;
+    game.sanity = 100; game.stamina = 100; game.hidden = false; game.caught = false; game.escaped = false;
+    setRoomId(selectedStart); setSanity(100); setHidden(false); setCaught(false); setEscaped(false);
+    setActive(true); setPaused(game.paused);
+    const spawn = roomPoint(startRoom.spawnX, startRoom.spawnY, 0, 0, startRoom);
+    cameraState.current?.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
+    if (cameraState.current) { cameraState.current.rotation.set(0, 0, 0); game.yaw = Math.PI; game.pitch = 0; }
     soundEngine.startAmbientDrone(false);
-    const story = TRANSLATIONS[language].story;
-    startStoryLines([story.intro_1, story.intro_2.replace('{name}', playerName || ''), story.intro_3]);
-  }, [language, playerName, startStoryLines]);
+    if (selectedStart === 'atrium') {
+      const story = TRANSLATIONS[language].story;
+      startStoryLines([story.intro_1, story.intro_2.replace('{name}', playerName || ''), story.intro_3]);
+    }
+  }, [language, playerName, selectedStart, startStoryLines]);
   const resumeGame = useCallback(() => {
     stateRef.current.paused = false;
     setPaused(false);
@@ -937,18 +1140,62 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const submitCouncilCode = useCallback((event: React.FormEvent) => {
     event.preventDefault();
     const game = stateRef.current;
-    if (safeCode === '1984') {
-      game.items.add('floor4_key');
-      game.records.add(`${game.roomId}:f3_council_safe_puzzle`);
-      showStatus(TRANSLATIONS[language].story.f3_council_safe_solved);
-      soundEngine.playThunderFlash();
+    const expected: Record<typeof codeChallenge, string> = {
+      council: '1984', fountain: '806', metronome: '317', observatory: 'star-eclipse-moon-star', bell: '317',
+      es2_board: 'oct26', es2_typewriter: '1984', es4_board: '1984', es4_ritual: 'csm',
+      es4_masks: '317', es4_fountain: '806', es_lib_riddle: '9', es_lib_book: 'curse', wl_sketch: '0314',
+    };
+    const normalizeAnswer = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const correct = normalizeAnswer(safeCode) === normalizeAnswer(expected[codeChallenge]);
+    if (correct) {
+      if (codeChallenge === 'council') {
+        game.items.add('floor4_key');
+        game.records.add(`${game.roomId}:f3_council_safe_puzzle`);
+        showStatus(TRANSLATIONS[language].story.f3_council_safe_solved);
+        soundEngine.playThunderFlash();
+      } else if (codeChallenge === 'fountain') {
+        game.items.add('f3_fountain_solved');
+        showStatus(TRANSLATIONS[language].story.fountain_code_solved.replace('{name}', playerName || ''));
+        soundEngine.playSecretPassage();
+      } else if (codeChallenge === 'metronome') {
+        game.items.add('tuning_fork');
+        showStatus(TRANSLATIONS[language].story.f2_metronome_solved);
+      } else if (codeChallenge === 'observatory') {
+        game.items.add('stage_fuse');
+        showStatus(TRANSLATIONS[language].story.f4_obs_puzzle_solved);
+      } else if (codeChallenge === 'bell') {
+        game.items.add('clock_gear_2');
+        game.hunterActive = true; game.hunterRoom = game.roomId; game.noiseTimer = 8;
+        showStatus(TRANSLATIONS[language].story.f6_bell_solved);
+        soundEngine.playBellToll(); soundEngine.playChaseSting();
+      } else if (codeChallenge === 'es2_board') {
+        game.items.add('es2_wing_key'); showStatus(TRANSLATIONS[language].story.es2_cls_board_solved);
+      } else if (codeChallenge === 'es2_typewriter') {
+        game.items.add('es2_director_key'); showStatus(TRANSLATIONS[language].story.es2_tw_solved);
+      } else if (codeChallenge === 'es4_board') {
+        game.items.add('es4_dir_key'); showStatus(TRANSLATIONS[language].story.es4_board_solved);
+      } else if (codeChallenge === 'es4_ritual') {
+        game.items.add('es4_watcher_awakened'); game.items.add('es4_f2_key'); game.hunterActive = true; game.hunterRoom = game.roomId;
+        showStatus(TRANSLATIONS[language].story.es4_watcher_birth_1); soundEngine.playChaseSting();
+      } else if (codeChallenge === 'es4_masks') {
+        game.items.add('es4_f3_key'); showStatus(TRANSLATIONS[language].story.es4_f2_masks_solved);
+      } else if (codeChallenge === 'es4_fountain') {
+        game.items.add('es4_knight_sword'); game.items.add('es4_f3_fountain_done'); showStatus(TRANSLATIONS[language].story.es4_f3_fountain_done); soundEngine.playSecretPassage();
+      } else if (codeChallenge === 'es_lib_riddle') {
+        game.items.add('es_lib_key_2'); showStatus(TRANSLATIONS[language].story.es_lib5_riddle_solved.replace('{name}', playerName || ''));
+      } else if (codeChallenge === 'es_lib_book') {
+        game.items.add('es_lib_key_3'); showStatus(TRANSLATIONS[language].story.es_lib8_quiz_solved.replace('{name}', playerName || ''));
+      } else {
+        game.items.add('wl_art_key'); showStatus(TRANSLATIONS[language].story.found_item.replace('{item}', TRANSLATIONS[language].items.wl_art_key.name));
+      }
       soundEngine.playItemPickup();
     } else {
       game.sanity = Math.max(0, game.sanity - 10);
       game.noiseTimer = 5;
       if (cameraState.current) { game.noiseX = cameraState.current.position.x; game.noiseZ = cameraState.current.position.z; }
       setSanity(game.sanity);
-      showStatus(TRANSLATIONS[language].story.f3_council_safe_wrong);
+      const story = TRANSLATIONS[language].story;
+      showStatus(codeChallenge === 'council' ? story.f3_council_safe_wrong : codeChallenge === 'fountain' ? TRANSLATIONS[language].fountainCodeWrong : codeChallenge === 'metronome' ? story.f2_metronome_wrong : codeChallenge === 'observatory' ? story.f4_obs_puzzle_wrong : codeChallenge === 'bell' ? story.f6_bell_wrong : codeChallenge === 'es2_board' ? story.es2_cls_board_wrong : codeChallenge === 'es2_typewriter' ? story.es2_tw_wrong : codeChallenge === 'es4_board' ? story.es4_board_wrong : codeChallenge === 'es4_ritual' ? story.es4_basement_ritual_wrong : codeChallenge === 'es4_masks' ? story.es4_f2_masks_wrong : codeChallenge === 'es4_fountain' ? TRANSLATIONS[language].es4FountainWrong : codeChallenge === 'es_lib_riddle' ? story.es_lib5_riddle_wrong : codeChallenge === 'es_lib_book' ? story.es_lib8_quiz_wrong : TRANSLATIONS[language].story.wl_need_art_key);
       soundEngine.playHitDamage();
     }
     game.paused = false;
@@ -956,7 +1203,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     setSafeCodeOpen(false);
     setSafeCode('');
     if (controlMode !== 'touch') mountRef.current?.querySelector('canvas')?.requestPointerLock?.();
-  }, [controlMode, language, safeCode, showStatus]);
+  }, [codeChallenge, controlMode, language, playerName, safeCode, showStatus]);
 
   const restartRun = useCallback(() => {
     soundEngine.stopAmbientDrone();
@@ -1038,6 +1285,13 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       }
       const built = buildRoom(scene, id, stateRef.current.visited);
       group = built.group;
+      ROOMS[id].props.forEach((prop) => {
+        const item = prop.interactId ? STORY_PICKUP_ITEMS[prop.interactId] : undefined;
+        if (item && stateRef.current.items.has(item)) {
+          const object = group?.getObjectByName(prop.id);
+          if (object) object.visible = false;
+        }
+      });
       const hunter = group.getObjectByName('3d-hunter');
       const room = ROOMS[id];
       if (hunter) {
@@ -1403,13 +1657,17 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           <p className="text-[9px] tracking-[.32em] text-red-300">MALDIÇÃO ESTUDANTIL</p>
           <h1 className="mt-3 font-display text-2xl font-bold tracking-wide text-[#eee8e0]">{t.title}</h1>
           <p className="mt-2 text-xs text-zinc-400">{t.subtitle}</p>
-          <p className="mt-4 text-xs leading-relaxed text-zinc-300">{t.objective}</p>
-          <button onClick={startGame} className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 border border-red-500/65 bg-red-950 px-5 text-sm font-semibold text-red-50 transition hover:bg-red-900"><Play className="h-4 w-4" />{t.start}</button>
+          <p className="mt-4 text-xs leading-relaxed text-zinc-300">{selectedStart === 'atrium' ? t.objective : language === 'en' ? 'Explore this original school chapter: search rooms, solve puzzles, find keys and use hiding places.' : language === 'pt-BR' ? 'Explore este capítulo original: procure salas, resolva enigmas, encontre chaves e use esconderijos.' : language === 'es' ? 'Explora este capítulo original: busca salas, resuelve puzles, encuentra llaves y usa escondites.' : language === 'fr' ? 'Explorez ce chapitre original : fouillez les salles, résolvez des énigmes, trouvez des clés et cachettes.' : language === 'it' ? 'Esplora questo capitolo originale: cerca nelle stanze, risolvi enigmi, trova chiavi e nascondigli.' : language === 'zh-CN' ? '探索原有章节：搜寻房间、解开谜题、寻找钥匙并利用藏身处。' : 'Explora este capítulo original: procura salas, resolve enigmas, encontra chaves e usa esconderijos.'}</p>
+          <p className="mt-4 text-left text-[9px] font-semibold tracking-[.2em] text-red-200">{language === 'en' ? 'CHOOSE A SCHOOL / CHAPTER' : language === 'es' ? 'ELIGE ESCUELA / CAPÍTULO' : language === 'fr' ? 'CHOISIR ÉCOLE / CHAPITRE' : language === 'it' ? 'SCEGLI SCUOLA / CAPITOLO' : language === 'zh-CN' ? '选择学校 / 章节' : 'ESCOLHE ESCOLA / CAPÍTULO'}</p>
+          <div className="mt-2 grid max-h-[32vh] grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+            {START_LOCATIONS.map((start) => <button key={start} type="button" onClick={() => setSelectedStart(start)} className={`min-h-9 border px-2 py-1 text-[10px] leading-tight transition ${selectedStart === start ? 'border-red-400/70 bg-red-950/65 text-white' : 'border-zinc-700 bg-black/35 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200'}`}>{TRANSLATIONS[language].rooms[start] ?? start.replaceAll('_', ' ')}</button>)}
+          </div>
+          <button onClick={startGame} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 border border-red-500/65 bg-red-950 px-5 text-sm font-semibold text-red-50 transition hover:bg-red-900"><Play className="h-4 w-4" />{t.start}</button>
           <button onClick={onBack} className="mt-2 min-h-9 px-4 text-xs text-zinc-400 hover:text-white">{t.back}</button>
         </div>
       </div>}
 
-      {safeCodeOpen && <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"><form onSubmit={submitCouncilCode} className="w-full max-w-[17rem] border border-red-900/60 bg-[#100d10] p-4 text-center shadow-xl"><p className="text-[9px] tracking-[.24em] text-red-300">{TRANSLATIONS[language].rooms.f3_council_room}</p><p className="mt-2 text-xs leading-relaxed text-zinc-200">{TRANSLATIONS[language].story.f3_council_safe_prompt}</p><input autoFocus autoComplete="off" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={safeCode} onChange={(event) => setSafeCode(event.target.value.replace(/\D/g, '').slice(0, 4))} className="mt-3 w-full border border-zinc-700 bg-black px-3 py-2 text-center font-mono text-2xl tracking-[.4em] text-amber-100 outline-none focus:border-red-500" aria-label="1984"/><div className="mt-3 flex gap-2"><button type="submit" className="min-h-9 flex-1 bg-red-900 text-xs font-semibold">{language === 'en' ? 'Try' : 'Tentar'}</button><button type="button" onClick={() => { setSafeCodeOpen(false); stateRef.current.paused = false; setPaused(false); }} className="min-h-9 border border-zinc-700 px-3 text-xs text-zinc-400">{t.back}</button></div></form></div>}
+      {safeCodeOpen && <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"><form onSubmit={submitCouncilCode} className="w-full max-w-[20rem] border border-red-900/60 bg-[#100d10] p-4 text-center shadow-xl"><p className="text-[9px] tracking-[.24em] text-red-300">{TRANSLATIONS[language].rooms[codeChallengeRoom as RoomId] ?? codeChallengeRoom}</p><p className="mt-2 text-xs leading-relaxed text-zinc-200">{codeChallengePrompt}</p><input autoFocus autoComplete="off" inputMode={codeChallengeIsText ? 'text' : 'numeric'} pattern={codeChallengeIsText ? undefined : '[0-9]*'} maxLength={40} value={safeCode} onChange={(event) => setSafeCode(codeChallengeIsText ? event.target.value.replace(/[^a-z0-9-]/gi, '').slice(0, 40) : event.target.value.replace(/\D/g, '').slice(0, 4))} className="mt-3 w-full border border-zinc-700 bg-black px-3 py-2 text-center font-mono text-xl tracking-[.16em] text-amber-100 outline-none focus:border-red-500" aria-label="Puzzle answer"/><div className="mt-3 flex gap-2"><button type="submit" className="min-h-9 flex-1 bg-red-900 text-xs font-semibold">{language === 'en' ? 'Try' : 'Tentar'}</button><button type="button" onClick={() => { setSafeCodeOpen(false); stateRef.current.paused = false; setPaused(false); }} className="min-h-9 border border-zinc-700 px-3 text-xs text-zinc-400">{t.back}</button></div></form></div>}
 
       {storyLineIndex >= 0 && <button type="button" onClick={advanceStoryLine} className="absolute bottom-5 left-1/2 z-40 w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 border-l-2 border-red-500/80 bg-black/80 px-5 py-4 text-left shadow-2xl backdrop-blur-sm sm:bottom-8 sm:px-7 sm:py-5">
         <span className="mb-1 block text-[9px] tracking-[.25em] text-red-300">{TRANSLATIONS[language].rooms[stateRef.current.roomId] ?? stateRef.current.roomId}</span>
@@ -1419,7 +1677,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
             {damageFlash && <div className="pointer-events-none absolute inset-0 z-20 bg-red-800/30 transition-opacity" />}
 
-      {endingChoice && <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><div className="w-full max-w-sm border border-red-900/60 bg-[#100d10] p-5 text-center shadow-2xl"><h2 className="text-sm font-semibold text-zinc-100">{TRANSLATIONS[language].story.final_decision_prompt.replace('{name}', playerName || '')}</h2><div className="mt-4 grid gap-2"><button onClick={() => finishEnding('selfish')} className="min-h-10 border border-zinc-700 bg-black/40 px-3 text-xs text-zinc-100">{TRANSLATIONS[language].choices.open_main_gate_selfish}</button><button onClick={() => finishEnding('sacrifice')} className="min-h-10 border border-red-900/60 bg-red-950/35 px-3 text-xs text-zinc-100">{TRANSLATIONS[language].choices.open_main_gate_sacrifice}</button>{(stateRef.current.items.has('yumo_ribbon') || stateRef.current.items.has('altar_purified')) && <button onClick={() => finishEnding('truth')} className="min-h-10 border border-amber-800/50 bg-amber-950/25 px-3 text-xs text-amber-100">{TRANSLATIONS[language].choices.open_main_gate_truth}</button>}<button onClick={() => { setEndingChoice(false); stateRef.current.paused = false; setPaused(false); if (controlMode !== 'touch') mountRef.current?.querySelector('canvas')?.requestPointerLock?.(); }} className="min-h-9 px-3 text-xs text-zinc-500">{TRANSLATIONS[language].choices.stay_explore}</button></div></div></div>}
+      {endingChoice && <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><div className="w-full max-w-sm border border-red-900/60 bg-[#100d10] p-5 text-center shadow-2xl"><h2 className="text-sm font-semibold text-zinc-100">{TRANSLATIONS[language].story.final_decision_prompt.replace('{name}', playerName || '')}</h2><div className="mt-4 grid gap-2"><button onClick={() => finishEnding('selfish')} className="min-h-10 border border-zinc-700 bg-black/40 px-3 text-xs text-zinc-100">{TRANSLATIONS[language].choices.open_main_gate_selfish}</button><button onClick={() => finishEnding('sacrifice')} className="min-h-10 border border-red-900/60 bg-red-950/35 px-3 text-xs text-zinc-100">{TRANSLATIONS[language].choices.open_main_gate_sacrifice}</button>{stateRef.current.items.has('altar_purified') && <button onClick={() => finishEnding('truth')} className="min-h-10 border border-amber-800/50 bg-amber-950/25 px-3 text-xs text-amber-100">{TRANSLATIONS[language].choices.open_main_gate_truth}</button>}<button onClick={() => { setEndingChoice(false); stateRef.current.paused = false; setPaused(false); if (controlMode !== 'touch') mountRef.current?.querySelector('canvas')?.requestPointerLock?.(); }} className="min-h-9 px-3 text-xs text-zinc-500">{TRANSLATIONS[language].choices.stay_explore}</button></div></div></div>}
 
       {paused && active && storyLineIndex < 0 && !safeCodeOpen && !endingChoice && !caught && !escaped && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"><div className="w-full max-w-xs border border-zinc-700/80 bg-[#101014] p-5 text-center"><h2 className="font-display text-xl text-white">{t.menu}</h2><button onClick={resumeGame} className="mt-4 flex min-h-10 w-full items-center justify-center gap-2 bg-red-900 px-4 text-sm font-semibold"><Play className="h-4 w-4" />{t.resume}</button><button onClick={() => { stateRef.current.active = false; setActive(false); setPaused(false); onBack(); }} className="mt-1 min-h-10 w-full text-xs text-zinc-400 hover:text-white">{t.back}</button></div></div>}
 
