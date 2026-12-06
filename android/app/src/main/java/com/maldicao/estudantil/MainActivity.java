@@ -3,8 +3,11 @@ package com.maldicao.estudantil;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -21,11 +24,21 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 public class MainActivity extends AppCompatActivity {
     private static final String ASSET_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + ASSET_HOST + "/index.html";
+    private static final String[] GAME_LANGUAGES = {
+            "pt-PT", "pt-BR", "es-ES", "fr-FR", "en-US", "it-IT", "zh-CN"
+    };
 
     private WebView webView;
+    private TextToSpeech textToSpeech;
+    private volatile boolean speechReady = false;
+    private final Set<String> speechLanguageRoots = ConcurrentHashMap.newKeySet();
     private boolean isFullscreen = true;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -35,6 +48,7 @@ public class MainActivity extends AppCompatActivity {
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         applyImmersiveMode(true);
+        initializeTextToSpeech();
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#070709"));
@@ -132,6 +146,102 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void initializeTextToSpeech() {
+        textToSpeech = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS || textToSpeech == null) {
+                speechReady = false;
+                return;
+            }
+            textToSpeech.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
+            for (String tag : GAME_LANGUAGES) {
+                Locale locale = Locale.forLanguageTag(tag);
+                int availability = textToSpeech.isLanguageAvailable(locale);
+                if (availability < TextToSpeech.LANG_AVAILABLE) {
+                    availability = textToSpeech.isLanguageAvailable(
+                            new Locale(locale.getLanguage())
+                    );
+                }
+                if (availability >= TextToSpeech.LANG_AVAILABLE) {
+                    speechLanguageRoots.add(locale.getLanguage().toLowerCase(Locale.ROOT));
+                }
+            }
+            textToSpeech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override
+                public void onStart(String utteranceId) {
+                    postTtsEvent("android-native-tts-start", utteranceId);
+                }
+
+                @Override
+                public void onDone(String utteranceId) {
+                    postTtsEvent("android-native-tts-end", utteranceId);
+                }
+
+                @Override
+                public void onError(String utteranceId) {
+                    postTtsEvent("android-native-tts-error", utteranceId);
+                }
+
+                @Override
+                public void onStop(String utteranceId, boolean interrupted) {
+                    postTtsEvent("android-native-tts-end", utteranceId);
+                }
+            });
+            speechReady = true;
+            postTtsEvent("android-native-tts-ready", "ready");
+        });
+    }
+
+    private void postTtsEvent(String eventName, String utteranceId) {
+        WebView view = webView;
+        if (view == null) return;
+        String safeId = utteranceId == null ? "" : utteranceId.replaceAll("[^A-Za-z0-9_-]", "");
+        String script = "window.dispatchEvent(new CustomEvent('" + eventName
+                + "',{detail:{id:'" + safeId + "'}}));";
+        view.post(() -> {
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
+    private boolean speakWithAndroidTts(
+            String text,
+            String languageTag,
+            float rate,
+            float pitch,
+            float volume,
+            String utteranceId
+    ) {
+        if (!speechReady || textToSpeech == null || text == null || text.trim().isEmpty()) {
+            return false;
+        }
+
+        Locale locale = Locale.forLanguageTag(languageTag == null ? "en" : languageTag);
+        String languageRoot = locale.getLanguage().toLowerCase(Locale.ROOT);
+        if (!speechLanguageRoots.contains(languageRoot)) return false;
+
+        int languageResult = textToSpeech.setLanguage(locale);
+        if (languageResult < TextToSpeech.LANG_AVAILABLE) {
+            languageResult = textToSpeech.setLanguage(new Locale(locale.getLanguage()));
+        }
+        if (languageResult < TextToSpeech.LANG_AVAILABLE) return false;
+
+        textToSpeech.setSpeechRate(Math.max(0.65f, Math.min(1.5f, rate)));
+        textToSpeech.setPitch(Math.max(0.5f, Math.min(1.8f, pitch)));
+        Bundle parameters = new Bundle();
+        parameters.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, volume)));
+        String id = utteranceId == null ? "voice" : utteranceId.replaceAll("[^A-Za-z0-9_-]", "");
+        int result = textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, parameters, id);
+        return result == TextToSpeech.SUCCESS;
+    }
+
+    private void stopAndroidTts() {
+        if (textToSpeech != null && speechReady) {
+            textToSpeech.stop();
+        }
+    }
+
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
@@ -151,6 +261,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        stopAndroidTts();
         if (webView != null) {
             webView.onPause();
         }
@@ -159,6 +270,12 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        stopAndroidTts();
+        if (textToSpeech != null) {
+            textToSpeech.shutdown();
+            textToSpeech = null;
+        }
+        speechReady = false;
         if (webView != null) {
             webView.destroy();
             webView = null;
@@ -187,6 +304,25 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public boolean isAndroidApk() {
             return true;
+        }
+
+        @JavascriptInterface
+        public boolean speakText(String text, String languageTag, float rate, float pitch, float volume, String utteranceId) {
+            if (!speechReady || text == null || text.trim().isEmpty()) return false;
+            Locale locale = Locale.forLanguageTag(languageTag == null ? "en" : languageTag);
+            if (!speechLanguageRoots.contains(locale.getLanguage().toLowerCase(Locale.ROOT))) return false;
+            runOnUiThread(() -> speakWithAndroidTts(text, languageTag, rate, pitch, volume, utteranceId));
+            return true;
+        }
+
+        @JavascriptInterface
+        public void stopSpeaking() {
+            runOnUiThread(MainActivity.this::stopAndroidTts);
+        }
+
+        @JavascriptInterface
+        public boolean isSpeechReady() {
+            return speechReady;
         }
 
         @JavascriptInterface
