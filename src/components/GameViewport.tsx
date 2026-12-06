@@ -9256,26 +9256,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           className="block mx-auto w-full h-full"
         />
 
-        {!firstPerson3D && !isPaused && dialogueQueue.length === 0 && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              simRef.current.keys.clear();
-              simRef.current.keyCodes.clear();
-              simRef.current.touchMove = { x: 0, y: 0 };
-              simRef.current.touchSprint = false;
-              simRef.current.mouseAimActive = false;
-              soundEngine.playUiClick();
-              setFirstPerson3D(true);
-            }}
-            className="absolute left-3 top-3 z-30 min-h-10 px-3 bg-[#100c12]/95 hover:bg-[#21151b] border border-rose-900/80 text-rose-100 text-xs font-bold tracking-wide shadow-lg"
-            aria-label="Ativar modo 3D em primeira pessoa"
-          >
-            3D · 1.ª PESSOA
-          </button>
-        )}
-
         {firstPerson3D && (
           <FirstPerson3DView
             key={hud.roomId}
@@ -9286,7 +9266,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             hp={hud.hp}
             sanity={hud.sanity}
             stalkerDistance={hud.stalkerDistance}
+            stalkerVisible={hud.stalkerDistance < 999}
             onClose={() => setFirstPerson3D(false)}
+            onPause={() => { setFirstPerson3D(false); onPause(); }}
             onAction={handleAction}
             isBlocked={isBlocked}
           />
@@ -9317,6 +9299,25 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 {t.hudDanger}
               </div>
             ) : null}
+            {!firstPerson3D && !isPaused && dialogueQueue.length === 0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  simRef.current.keys.clear();
+                  simRef.current.keyCodes.clear();
+                  simRef.current.touchMove = { x: 0, y: 0 };
+                  simRef.current.touchSprint = false;
+                  simRef.current.mouseAimActive = false;
+                  soundEngine.playUiClick();
+                  setFirstPerson3D(true);
+                }}
+                className="pointer-events-auto min-h-9 border border-rose-800 bg-[#100c12]/95 px-2 text-[10px] font-bold text-rose-100"
+                aria-label="Ativar modo 3D em primeira pessoa"
+              >
+                3D
+              </button>
+            )}
           </div>
         )}
 
@@ -9439,6 +9440,26 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
             {/* Top-Right: Clean Backpack & Contextual Actions */}
             <div className="flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto min-w-0">
+              {!firstPerson3D && !isPaused && dialogueQueue.length === 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    simRef.current.keys.clear();
+                    simRef.current.keyCodes.clear();
+                    simRef.current.touchMove = { x: 0, y: 0 };
+                    simRef.current.touchSprint = false;
+                    simRef.current.mouseAimActive = false;
+                    soundEngine.playUiClick();
+                    setFirstPerson3D(true);
+                  }}
+                  className="min-w-[44px] min-h-[44px] px-2 bg-[#100c12]/95 hover:bg-[#21151b] border border-rose-900/80 text-rose-100 text-[10px] sm:text-xs font-bold tracking-wide shadow-lg"
+                  aria-label="Ativar modo 3D em primeira pessoa"
+                  title="Ativar modo 3D em primeira pessoa"
+                >
+                  3D
+                </button>
+              )}
               <button
                 onClick={(e) => {
                   e.stopPropagation();
