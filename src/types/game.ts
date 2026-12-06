@@ -172,6 +172,7 @@ export type RoomId =
   | 'es2_janitor_quarters'
   | 'es2_director'
   | 'es2_secret_counselor'
+  | 'es2_secret_attendance'
   | 'es2_secret_west_vault'
   | 'es2_secret_ritual_cellar'
   | 'es2_f2_corridor'

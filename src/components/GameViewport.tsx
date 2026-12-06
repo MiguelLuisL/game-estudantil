@@ -4643,6 +4643,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           grantPickup('calming_pill', id, true);
           break;
         case 'es2_sec1_medkit':
+        case 'es2_attendance_medkit':
         case 'es2_inf_medkit':
         case 'es2_sec3_medkit':
         case 'es2_study_medkit':
@@ -4653,6 +4654,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           break;
         case 'es2_sec1_note':
           pushDialogue([{ speaker: 'narrator', text: tr.story.es2_sec1_note, emotion: 'scared' }]);
+          break;
+        case 'es2_attendance_records':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.es2_attendance_records, emotion: 'scared' }]);
           break;
         case 'es2_valve_wheel_pickup':
           grantPickup('es2_valve_wheel', id);
@@ -4747,7 +4751,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         }
         case 'es2_trigger_secret_1':
         case 'es2_trigger_secret_2':
-        case 'es2_trigger_secret_3': {
+        case 'es2_trigger_secret_3':
+        case 'es2_trigger_secret_4': {
           const secNum = id.replace('es2_trigger_secret_', '');
           const flag = `es2_secret_${secNum}`;
           if (!sim.unlockedFlags.has(flag)) {
