@@ -289,7 +289,7 @@ function getFormantsForWord(word: string): [number, number, number] {
 class VoiceEngine {
   private muted = false;
   private volume = 0.75;
-  private enabled = false;
+  private enabled = true;
   private language: Language = 'pt-PT';
   private voices: SpeechSynthesisVoice[] = [];
   private listenersAttached = false;
@@ -641,16 +641,43 @@ class VoiceEngine {
   }
 
   replayLast() {
-    return;
+    if (!this.lastRequest || this.muted || !this.enabled) return;
+    const { text, speaker, emotion, playerGender } = this.lastRequest;
+    this.speak(text, speaker, emotion, playerGender);
   }
 
   speak(
-    _rawText: string,
-    _speaker: SpeakerType,
-    _emotion: DialogueEmotion = 'neutral',
-    _playerGender: Gender = 'male'
+    rawText: string,
+    speaker: SpeakerType,
+    emotion: DialogueEmotion = 'neutral',
+    playerGender: Gender = 'male'
   ) {
-    return;
+    const cleanText = rawText
+      .replace(/\{name\}/g, '')
+      .replace(/[*_`~#<>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleanText || this.muted || !this.enabled || typeof window === 'undefined') {
+      this.stop();
+      return;
+    }
+
+    const request: SpeakRequest = { text: cleanText, speaker, emotion, playerGender };
+    this.lastRequest = request;
+    this.pendingOnUnlock = null;
+    const token = ++this.speakToken;
+    this.clearActivePlayback(true);
+
+    if (!this.userHasInteracted) {
+      this.pendingOnUnlock = request;
+      return;
+    }
+
+    void this.dispatchDubbing(token, cleanText, speaker, emotion, playerGender).catch(() => {
+      if (token === this.speakToken) {
+        this.emitState({ speaking: false, speaker: null, mode: 'idle' });
+      }
+    });
   }
 
   private async dispatchDubbing(
@@ -681,7 +708,6 @@ class VoiceEngine {
     if (
       synth &&
       typeof SpeechSynthesisUtterance !== 'undefined' &&
-      this.voices.length > 0 &&
       Date.now() >= this.browserSpeechBrokenUntil
     ) {
       this.playBrowserSpeechWithFallback(token, cleanText, speaker, emotion, playerGender);
@@ -843,10 +869,6 @@ class VoiceEngine {
     }
 
     const { voice, langTag } = this.pickVoice(speaker, playerGender);
-    if (!voice) {
-      this.playProceduralVoice(token, cleanText, speaker, emotion, playerGender);
-      return;
-    }
 
     const base = getBaseProfile(speaker, playerGender);
     const prosody = LANG_PROSODY[this.language] ?? LANG_PROSODY.en;
@@ -909,7 +931,7 @@ class VoiceEngine {
         const chunkText = chunks[chunkIdx++];
         const utt = new SpeechSynthesisUtterance(chunkText);
         utt.lang = langTag;
-        utt.voice = voice;
+        if (voice) utt.voice = voice;
         utt.pitch = tuned.pitch;
         utt.rate = tuned.rate;
         utt.volume = Math.max(0.08, Math.min(1, this.volume));

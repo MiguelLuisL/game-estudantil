@@ -724,6 +724,7 @@ export interface GameSettings {
   muted: boolean;
   volume: number;
   voiceEnabled?: boolean;
+  voiceDubbingSetup?: boolean;
 }
 
 export interface MinigameRecords {
