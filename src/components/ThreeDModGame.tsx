@@ -16,6 +16,7 @@ interface ThreeDModGameProps {
 const SCALE = 1.35;
 const WALL_HEIGHT = 4.4;
 const PLAYER_HEIGHT = 1.68;
+const doorStateId = (roomId: RoomId, doorId: string) => `${roomId}:${doorId}`;
 const START_LOCATIONS: RoomId[] = ['atrium', 'ls_entrance', 'es_f3_lounge', 'es2_atrium', 'es4_atrium', 'es5_f2_hall', 'es5_home_upstairs', 'rc_chapel', 'fg_foyer', 'wl_main_foyer'];
 const STORY_PICKUP_ITEMS: Readonly<Record<string, string>> = {
   classroom_teacher_desk: 'music_key', infirmary_piano: 'lab_key',
@@ -36,6 +37,30 @@ const roomPoint = (x: number, y: number, w: number, h: number, room: RoomDefinit
   x: (x + w / 2 - room.width / 2) * SCALE,
   z: (y + h / 2 - room.height / 2) * SCALE,
 });
+type DoorSide = 'west' | 'east' | 'north' | 'south' | 'inner';
+function doorSide(door: RoomDefinition['doors'][number], room: RoomDefinition): DoorSide {
+  const west = door.x;
+  const east = room.width - door.x - door.w;
+  const north = door.y;
+  const south = room.height - door.y - door.h;
+  const horizontal = Math.min(west, east);
+  const vertical = Math.min(north, south);
+  if (Math.min(horizontal, vertical) > 3.2) return 'inner';
+  if (Math.abs(horizontal - vertical) < 0.001) {
+    if (door.w > door.h) return north <= south ? 'north' : 'south';
+    return west <= east ? 'west' : 'east';
+  }
+  return horizontal < vertical ? (west < east ? 'west' : 'east') : (north < south ? 'north' : 'south');
+}
+function doorPoint(door: RoomDefinition['doors'][number], room: RoomDefinition) {
+  const point = roomPoint(door.x, door.y, door.w, door.h, room);
+  const side = doorSide(door, room);
+  if (side === 'west') point.x = -room.width * SCALE / 2;
+  else if (side === 'east') point.x = room.width * SCALE / 2;
+  else if (side === 'north') point.z = -room.height * SCALE / 2;
+  else if (side === 'south') point.z = room.height * SCALE / 2;
+  return point;
+}
 
 const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; inspect: string; hide: string; run: string; crouch: string; noTarget: string; locked: string; objective: string; escaped: string; caught: string; resume: string; sanity: string; menu: string; hint: string }> = {
   'pt-PT': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Procura a chave ou resolve o enigma.', objective: 'Encontra os três Selos e a Chave de Saída escondida no 5.º Piso. Mantém a sanidade.', escaped: 'A decisão foi tomada.', caught: 'A tua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', run: 'Correr', crouch: 'Agachar', hint: 'WASD · olhar com rato · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
@@ -348,6 +373,24 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
         addCylinder(0.075, 0.075, 0.035, -width * 0.3 + i * width * 0.25, topHeight + 0.31, 0, darkMetal);
       }
     }
+  } else if (/stairs|staircase|steps/.test(type)) {
+    const stairWood = new THREE.MeshStandardMaterial({ color: 0x544235, roughness: 0.94 });
+    const riser = new THREE.MeshStandardMaterial({ color: 0x302720, roughness: 0.98 });
+    const count = 8;
+    const stairWidth = Math.max(1.1, width * 0.92);
+    const stairDepth = Math.max(1.8, depth * 0.92);
+    const tread = stairDepth / count;
+    const rise = /down/.test(type) ? -0.18 : 0.18;
+    for (let i = 0; i < count; i++) {
+      const stepY = (i + 0.5) * rise;
+      const stepZ = -stairDepth / 2 + (i + 0.5) * tread;
+      addBox(stairWidth, 0.13, tread + 0.035, 0, stepY, stepZ, stairWood);
+      addBox(stairWidth * 0.97, Math.abs(rise) * 0.76, 0.055, 0, stepY - rise * 0.58, stepZ - tread / 2, riser);
+    }
+    for (const side of [-1, 1]) {
+      const rail = addBox(0.07, 0.09, stairDepth, side * stairWidth * 0.48, rise * count + 0.82, 0, darkMetal);
+      rail.rotation.x = -Math.atan2(rise * count, stairDepth);
+    }
   } else if (/bed|bunk_bed/.test(type)) {
     const frame = new THREE.MeshStandardMaterial({ color: 0x34383a, metalness: 0.38, roughness: 0.68 });
     const mattress = new THREE.MeshStandardMaterial({ color: /bunk/.test(type) ? 0x5b4b4a : 0x77716a, roughness: 0.98 });
@@ -550,7 +593,7 @@ function buildYumo(): THREE.Group {
   return npc;
 }
 
-function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { group: THREE.Group; solids: WorldProp[] } {
+function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, openDoors: ReadonlySet<string>): { group: THREE.Group; solids: WorldProp[] } {
   const room = ROOMS[roomId];
   const group = new THREE.Group();
   group.name = `3d-room-${roomId}`;
@@ -573,11 +616,11 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { 
     group.add(mesh);
   };
   const portals = room.doors.map((door) => {
-    const side = door.x <= 0.25 ? 'west' : door.x + door.w >= room.width - 0.25 ? 'east' : door.y <= 0.25 ? 'north' : door.y + door.h >= room.height - 0.25 ? 'south' : 'inner';
-    const center = roomPoint(door.x, door.y, door.w, door.h, room);
-    const vertical = side === 'west' || side === 'east';
+    const side = doorSide(door, room);
+    const center = doorPoint(door, room);
+    const vertical = side === 'west' || side === 'east' || (side === 'inner' && door.h > door.w);
     return { door, side, center, vertical, span: Math.max(1.35, (vertical ? door.h : door.w) * SCALE) };
-  }).filter((p) => p.side !== 'inner');
+  });
   // Four continuous walls are built as segments, leaving real passable doorways.
   for (const side of ['north', 'south', 'east', 'west'] as const) {
     const vertical = side === 'east' || side === 'west';
@@ -621,13 +664,47 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { 
       pushPlate.position.set(vertical ? 0.075 : 0, 1.02, vertical ? 0 : 0.075); doorLeaf.add(pushPlate);
       const doorOffset = p.span * 0.29;
       doorLeaf.position.set(vertical ? wallPos + (side === 'west' ? 0.2 : -0.2) : p.center.x - doorOffset, 0, vertical ? p.center.z - doorOffset : wallPos + (side === 'north' ? 0.2 : -0.2));
-      doorLeaf.rotation.y = side === 'north' || side === 'west' ? -0.28 : 0.28;
+      const closedAngle = side === 'north' || side === 'west' ? -0.28 : 0.28;
+      const openAngle = closedAngle + (side === 'north' || side === 'west' ? -1 : 1) * 1.42;
+      doorLeaf.name = `door-leaf:${p.door.id}`;
+      doorLeaf.userData.closedAngle = closedAngle;
+      doorLeaf.userData.openAngle = openAngle;
+      doorLeaf.rotation.y = openDoors.has(doorStateId(roomId, p.door.id)) ? openAngle : closedAngle;
       group.add(doorLeaf);
       const glow = new THREE.PointLight(0x7b2528, visited.has(p.door.targetRoom) ? 0.2 : 0.65, 4.8);
       glow.position.set(p.center.x, 2.15, p.center.z);
       group.add(glow);
     });
   }
+  portals.filter((portal) => portal.side === 'inner').forEach((portal) => {
+    const { door, center, vertical, span } = portal;
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x674c3b, roughness: 0.82 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x394449, roughness: 0.75, metalness: 0.12 });
+    const postSize = 0.16;
+    for (const offset of [-span / 2 + postSize / 2, span / 2 - postSize / 2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.5 : postSize, 2.8, vertical ? postSize : 0.5), frameMat);
+      post.position.set(vertical ? center.x : center.x + offset, 1.4, vertical ? center.z + offset : center.z);
+      group.add(post);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.5 : span, 0.28, vertical ? span : 0.5), frameMat);
+    lintel.position.set(center.x, 2.72, center.z); group.add(lintel);
+    const leafGroup = new THREE.Group();
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.12 : span * 0.62, 2.52, vertical ? span * 0.62 : 0.12), leafMat);
+    leaf.castShadow = true; leaf.receiveShadow = true; leafGroup.add(leaf);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.045 : span * 0.34, 0.58, vertical ? span * 0.34 : 0.045), new THREE.MeshStandardMaterial({ color: 0x52646a, emissive: 0x0b1215, roughness: 0.26, metalness: 0.16, transparent: true, opacity: 0.72 }));
+    pane.position.y = 0.72; leafGroup.add(pane);
+    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshStandardMaterial({ color: 0x9a8256, metalness: 0.55, roughness: 0.42 }));
+    handle.position.set(vertical ? 0.11 : span * 0.22, 1.02, vertical ? span * 0.22 : 0.11); leafGroup.add(handle);
+    leafGroup.position.set(center.x, 0, center.z);
+    const closedAngle = -0.04;
+    const openAngle = closedAngle + (door.x >= room.width / 2 ? 1 : -1) * 1.42;
+    leafGroup.name = `door-leaf:${door.id}`;
+    leafGroup.userData.closedAngle = closedAngle; leafGroup.userData.openAngle = openAngle;
+    leafGroup.rotation.y = openDoors.has(doorStateId(roomId, door.id)) ? openAngle : closedAngle;
+    group.add(leafGroup);
+    const glow = new THREE.PointLight(0x7b2528, visited.has(door.targetRoom) ? 0.16 : 0.48, 3.4);
+    glow.position.set(center.x, 2.05, center.z); group.add(glow);
+  });
   // Low, broken-looking ceiling lamps and cool moonlit pools retain enough visibility to navigate.
   room.lights.forEach((light, i) => {
     const p = roomPoint(light.x, light.y, 0.3, 0.3, room);
@@ -638,6 +715,9 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { 
     diffuser.position.set(p.x, WALL_HEIGHT - 0.08, p.z); group.add(diffuser);
     const lamp = new THREE.PointLight(i % 2 ? 0xd18a53 : 0x89a9ca, 1.8, 9.2, 2.0);
     lamp.position.set(p.x, WALL_HEIGHT - 0.4, p.z);
+    lamp.userData.baseIntensity = 1.8;
+    lamp.userData.flicker = Boolean(light.flicker);
+    lamp.userData.phase = i * 1.71 + roomId.length * 0.11;
     group.add(lamp);
   });
   room.props.forEach((prop) => buildProp(prop, room, group));
@@ -650,7 +730,10 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { 
     group.add(beam);
   }
   scene.add(group);
-  return { group, solids: room.props.filter((prop) => prop.solid) };
+  const solids = room.props.filter((prop) => prop.solid && !room.doors.some((door) =>
+    prop.x < door.x + door.w && prop.x + prop.w > door.x && prop.y < door.y + door.h && prop.y + prop.h > door.y,
+  ));
+  return { group, solids };
 }
 
 export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlMode, onBack, playerName }) => {
@@ -664,7 +747,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const joyOriginRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const storyLineIndexRef = useRef(-1);
   const storyLinesRef = useRef<string[]>([]);
-  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), hunterActive: false, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
+  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), hunterActive: false, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
   const [roomId, setRoomId] = useState<RoomId>('atrium');
@@ -820,7 +903,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const playerZ = cameraState.current?.position.z ?? 0;
     let closestDoor: { door: RoomDefinition['doors'][number]; x: number; z: number; dist: number } | null = null;
     for (const door of room.doors) {
-      const p = roomPoint(door.x, door.y, door.w, door.h, room);
+      const p = doorPoint(door, room);
       const d = Math.hypot(playerX - p.x, playerZ - p.z);
       if (d < 2.65 && (!closestDoor || d < closestDoor.dist)) closestDoor = { door, ...p, dist: d };
     }
@@ -838,22 +921,16 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         return;
       }
       if (door.secretFlag && !game.items.has(door.secretFlag)) { showStatus(t.locked); return; }
-      const targetRoom = ROOMS[door.targetRoom];
-      const target = roomPoint(door.targetX, door.targetY, 0, 0, targetRoom);
-      game.roomId = door.targetRoom;
-      game.visited.add(door.targetRoom);
-      if (game.hunterActive) game.hunterRoom = door.targetRoom;
-      game.noiseTimer = 3.5;
-      game.noiseX = target.x;
-      game.noiseZ = target.z;
-      setRoomId(door.targetRoom);
-      const camera = cameraState.current;
-      if (camera) { camera.position.set(target.x, PLAYER_HEIGHT, target.z); }
-      showStatus(TRANSLATIONS[language].rooms[door.targetRoom] ?? door.targetRoom);
-      if (door.targetRoom === 'f3_lounge' && !game.items.has('yumo_intro_done')) {
-        game.items.add('yumo_intro_done');
-        startStoryLines([TRANSLATIONS[language].story.yumo_intro_1, TRANSLATIONS[language].story.yumo_intro_2, TRANSLATIONS[language].story.yumo_intro_3, TRANSLATIONS[language].story.yumo_intro_4]);
-      }
+      const key = doorStateId(game.roomId, door.id);
+      const isOpen = game.openDoors.has(key);
+      if (isOpen) game.openDoors.delete(key);
+      else game.openDoors.add(key);
+      const leaf = roomGroupState.current?.getObjectByName(`door-leaf:${door.id}`);
+      if (leaf) leaf.rotation.y = isOpen ? leaf.userData.closedAngle : leaf.userData.openAngle;
+      game.noiseTimer = isOpen ? 0.5 : 1.6;
+      game.noiseX = playerX; game.noiseZ = playerZ;
+      soundEngine.playDoorCreak();
+      showStatus(language === 'en' ? (isOpen ? 'Door closed.' : 'Door open — walk through.') : (isOpen ? 'Fechaste a porta.' : 'A porta abriu. Atravessa-a.'));
       return;
     }
     if (!hit) { showStatus(t.noTarget); return; }
@@ -1112,7 +1189,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     game.paused = selectedStart === 'atrium';
     game.roomId = selectedStart;
     game.visited.clear(); game.visited.add(selectedStart);
-    game.items.clear(); game.records.clear();
+    game.items.clear(); game.records.clear(); game.openDoors.clear();
     game.hunterActive = true;
     game.hunterRoom = selectedStart;
     game.sanity = 100; game.stamina = 100; game.hidden = false; game.caught = false; game.escaped = false;
@@ -1207,7 +1284,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
   const restartRun = useCallback(() => {
     soundEngine.stopAmbientDrone();
-    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), hunterActive: false, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
+    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), hunterActive: false, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
     keyRef.current.clear();
     setActive(false); setPaused(false); setRoomId('atrium'); setTorchOn(true); setStatus(''); setSanity(100); setHidden(false); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); storyLineIndexRef.current = -1; setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
   }, []);
@@ -1283,7 +1360,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((m) => m.dispose()); else object.material.dispose(); }
         });
       }
-      const built = buildRoom(scene, id, stateRef.current.visited);
+      const built = buildRoom(scene, id, stateRef.current.visited, stateRef.current.openDoors);
       group = built.group;
       ROOMS[id].props.forEach((prop) => {
         const item = prop.interactId ? STORY_PICKUP_ITEMS[prop.interactId] : undefined;
@@ -1337,6 +1414,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const centerRay = new THREE.Raycaster();
     let lastSightCheck = 0;
     let hunterHasSight = false;
+    let nextAmbientCue = performance.now() + 8500;
     let animationId = 0;
     const animate = (now: number) => {
       if (!running) return;
@@ -1350,6 +1428,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       if (!state.active && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; startGame(); }
       if (state.active && state.paused && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; if (storyLineIndexRef.current >= 0) advanceStoryLine(); else resumeGame(); }
       if (!startPressed) gamepadInteractDown = false;
+      group?.children.forEach((object) => {
+        if (!(object instanceof THREE.PointLight) || !object.userData.flicker) return;
+        const phase = Number(object.userData.phase) || 0;
+        const baseIntensity = Number(object.userData.baseIntensity) || 1.8;
+        const flutter = 0.88 + Math.sin(now * 0.012 + phase) * 0.08 + Math.sin(now * 0.037 + phase * 1.7) * 0.035;
+        const briefDrop = Math.sin(now * 0.005 + phase * 3) > 0.992 ? 0.18 : 1;
+        object.intensity = baseIntensity * flutter * briefDrop;
+      });
       flashlight.intensity = state.torchOn ? 32 + Math.sin(now / 210) * 0.65 - (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 18 : 0) : 0;
       fill.intensity = state.torchOn ? (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 0.15 : 1.15) : 0.08;
       if (state.active && !state.paused) {
@@ -1409,24 +1495,34 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         let allowX = Math.abs(nextX) < halfW - 0.55;
         let allowZ = Math.abs(nextZ) < halfD - 0.55;
         room.doors.forEach((door) => {
-          const portal = roomPoint(door.x, door.y, door.w, door.h, room);
-          const isSide = door.x <= 0.25 || door.x + door.w >= room.width - 0.25 || door.y <= 0.25 || door.y + door.h >= room.height - 0.25;
-          if (!isSide) return;
-          const gap = Math.max(1.35, (door.x <= 0.25 || door.x + door.w >= room.width - 0.25 ? door.h : door.w) * SCALE / 2);
-          const nearPortal = Math.abs((door.x <= 0.25 || door.x + door.w >= room.width - 0.25 ? nextZ : nextX) - (door.x <= 0.25 || door.x + door.w >= room.width - 0.25 ? portal.z : portal.x)) < gap - 0.18;
-          if (nearPortal) {
-            const blockedByKey = Boolean(door.lockedBy && !state.items.has(door.lockedBy));
-            const blockedSecret = Boolean(door.secretFlag && !state.items.has(door.secretFlag));
-            if (blockedByKey || blockedSecret) {
-              if (door.x <= 0.25 || door.x + door.w >= room.width - 0.25) allowX = false;
-              if (door.y <= 0.25 || door.y + door.h >= room.height - 0.25) allowZ = false;
-              return;
-            }
-            if (door.x <= 0.25) allowX = nextX > -halfW - 0.2;
-            if (door.x + door.w >= room.width - 0.25) allowX = nextX < halfW + 0.2;
-            if (door.y <= 0.25) allowZ = nextZ > -halfD - 0.2;
-            if (door.y + door.h >= room.height - 0.25) allowZ = nextZ < halfD + 0.2;
+          const side = doorSide(door, room);
+          const portal = doorPoint(door, room);
+          const vertical = side === 'west' || side === 'east' || (side === 'inner' && door.h > door.w);
+          const span = Math.max(1.35, (vertical ? door.h : door.w) * SCALE);
+          const along = vertical ? nextZ : nextX;
+          const portalAlong = vertical ? portal.z : portal.x;
+          const aligned = Math.abs(along - portalAlong) < span / 2 - 0.18;
+          if (!aligned) return;
+          const blockedByKey = Boolean(door.lockedBy && !state.items.has(door.lockedBy));
+          const blockedSecret = Boolean(door.secretFlag && !state.items.has(door.secretFlag));
+          const canPass = state.openDoors.has(doorStateId(roomIdNow, door.id)) && !blockedByKey && !blockedSecret;
+          if (side === 'inner') {
+            const currentAxis = vertical ? previousPosition.x : previousPosition.z;
+            const nextAxis = vertical ? nextX : nextZ;
+            const plane = vertical ? portal.x : portal.z;
+            const crossedPlane = (currentAxis - plane) * (nextAxis - plane) <= 0;
+            if (crossedPlane && !canPass) { if (vertical) allowX = false; else allowZ = false; }
+            return;
           }
+          const nearWall = side === 'west' ? nextX < -halfW + 0.75
+            : side === 'east' ? nextX > halfW - 0.75
+              : side === 'north' ? nextZ < -halfD + 0.75 : nextZ > halfD - 0.75;
+          if (!nearWall) return;
+          if (!canPass) { if (vertical) allowX = false; else allowZ = false; return; }
+          if (side === 'west') allowX = nextX > -halfW - 0.22;
+          else if (side === 'east') allowX = nextX < halfW + 0.22;
+          else if (side === 'north') allowZ = nextZ > -halfD - 0.22;
+          else if (side === 'south') allowZ = nextZ < halfD + 0.22;
         });
         if (allowX) camera.position.x = nextX;
         if (allowZ) camera.position.z = nextZ;
@@ -1442,12 +1538,52 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             else camera.position.z = previousPosition.z;
           }
         });
+        const exitDoor = room.doors.find((door) => {
+          const side = doorSide(door, room);
+          const portal = doorPoint(door, room);
+          const vertical = side === 'west' || side === 'east' || (side === 'inner' && door.h > door.w);
+          const span = Math.max(1.35, (vertical ? door.h : door.w) * SCALE);
+          if (Math.abs((vertical ? camera.position.z : camera.position.x) - (vertical ? portal.z : portal.x)) > span / 2 - 0.18) return false;
+          if (!state.openDoors.has(doorStateId(roomIdNow, door.id))) return false;
+          if (door.lockedBy && !state.items.has(door.lockedBy)) return false;
+          if (door.secretFlag && !state.items.has(door.secretFlag)) return false;
+          if (side === 'inner') {
+            const before = vertical ? previousPosition.x - portal.x : previousPosition.z - portal.z;
+            const after = vertical ? camera.position.x - portal.x : camera.position.z - portal.z;
+            return before * after <= 0 && Math.abs(after) > 0.3;
+          }
+          return side === 'west' ? camera.position.x < -halfW + 0.08
+            : side === 'east' ? camera.position.x > halfW - 0.08
+              : side === 'north' ? camera.position.z < -halfD + 0.08 : camera.position.z > halfD - 0.08;
+        });
+        if (exitDoor) {
+          const targetRoom = ROOMS[exitDoor.targetRoom];
+          const target = roomPoint(exitDoor.targetX, exitDoor.targetY, 0, 0, targetRoom);
+          state.roomId = exitDoor.targetRoom;
+          state.visited.add(exitDoor.targetRoom);
+          if (state.hunterActive) state.hunterRoom = exitDoor.targetRoom;
+          state.noiseTimer = 2.2; state.noiseX = target.x; state.noiseZ = target.z;
+          camera.position.set(target.x, PLAYER_HEIGHT, target.z);
+          setRoomId(exitDoor.targetRoom);
+          soundEngine.playDoorCreak();
+          if (exitDoor.targetRoom === 'f3_lounge' && !state.items.has('yumo_intro_done')) {
+            state.items.add('yumo_intro_done');
+            startStoryLines([TRANSLATIONS[language].story.yumo_intro_1, TRANSLATIONS[language].story.yumo_intro_2, TRANSLATIONS[language].story.yumo_intro_3, TRANSLATIONS[language].story.yumo_intro_4]);
+          }
+        }
         camera.position.y = PLAYER_HEIGHT;
         camera.rotation.order = 'YXZ';
         camera.rotation.set(state.pitch, state.yaw, state.sanity < 45 ? Math.sin(now / 95) * (45 - state.sanity) * 0.00055 : 0);
         if (state.roomId !== roomIdNow) loadRoom(state.roomId);
         state.noiseTimer = Math.max(0, state.noiseTimer - dt);
         state.attackCooldown = Math.max(0, state.attackCooldown - dt);
+        if (now >= nextAmbientCue && !ROOMS[roomIdNow].isSafeRoom && state.hunterMood !== 'chasing') {
+          const cue = Math.random();
+          if (cue < 0.44) soundEngine.playDeskCreak();
+          else if (cue < 0.76) soundEngine.playGhostWhisper();
+          else soundEngine.playLightTubeBuzz();
+          nextAmbientCue = now + 11500 + Math.random() * 14000;
+        }
         state.damageFlash = Math.max(0, state.damageFlash - dt);
         const hunter = group?.getObjectByName('3d-hunter');
         const hunterPresent = Boolean(hunter && state.hunterActive && state.hunterRoom === roomIdNow);
@@ -1487,7 +1623,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             if (route.length && now >= nextPatrolAt) {
               patrolDoorIndex = (patrolDoorIndex + 1) % route.length;
               const patrolDoor = route[patrolDoorIndex];
-              const patrolPoint = roomPoint(patrolDoor.x, patrolDoor.y, patrolDoor.w, patrolDoor.h, ROOMS[roomIdNow]);
+              const patrolPoint = doorPoint(patrolDoor, ROOMS[roomIdNow]);
               hunterTarget.set(patrolPoint.x, 0, patrolPoint.z);
               nextPatrolAt = now + 4200;
             }
@@ -1540,7 +1676,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         }
         // Proximity hint for doors / props that can be examined.
         let nearDoor = false;
-        room.doors.forEach((door) => { const p = roomPoint(door.x, door.y, door.w, door.h, room); if (Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 2.4) nearDoor = true; });
+        room.doors.forEach((door) => { const p = doorPoint(door, room); if (Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 2.4) nearDoor = true; });
         centerRay.setFromCamera(new THREE.Vector2(0, 0), camera);
         const nearProp = centerRay.intersectObjects(group?.children ?? [], true).some((hit) => hit.distance < 2.8 && hit.object.userData.prop);
         if (nearDoor || nearProp) mount.dataset.canInteract = 'true'; else delete mount.dataset.canInteract;
