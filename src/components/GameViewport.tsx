@@ -3655,6 +3655,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         case 'inspect_portrait':
           pushDialogue([{ speaker: 'narrator', text: tr.story.portrait_normal, emotion: 'scared' }]);
           break;
+        case 'inspect_school_photos':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.atrium_photos, emotion: 'menacing' }]);
+          break;
         case 'inspect_bulletin':
           pushDialogue([{ speaker: 'narrator', text: tr.story.bulletin, emotion: 'scared' }]);
           break;

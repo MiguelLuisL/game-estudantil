@@ -17,6 +17,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { x: 11, y: 8, radius: 195, color: 'rgba(255, 214, 165, 0.28)', flicker: true },
       { x: 4, y: 3, radius: 115, color: 'rgba(147, 197, 253, 0.16)' },
       { x: 17, y: 3, radius: 115, color: 'rgba(147, 197, 253, 0.16)' },
+      { x: 4, y: 6, radius: 120, color: 'rgba(147, 197, 253, 0.13)', flicker: true },
+      { x: 18, y: 6, radius: 120, color: 'rgba(147, 197, 253, 0.13)', flicker: true },
     ],
     doors: [
       { id: 'atrium_to_classroom', x: 4, y: 1, w: 2, h: 1, targetRoom: 'classroom', targetX: 5, targetY: 13, labelKey: 'classroom' },
@@ -44,6 +46,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'atr_exit_sign', type: 'flickering_exit_sign', x: 10, y: 13, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
       { id: 'atr_papers', type: 'scattered_papers', x: 5, y: 12, w: 2, h: 1.5, solid: false, interactId: 'inspect_scattered_papers' },
       { id: 'atr_handprints', type: 'blood_handprints_wall', x: 20, y: 5, w: 1, h: 1.8, solid: false, interactId: 'inspect_blood_handprints' },
+      { id: 'atr_class_photos_left', type: 'school_photo_wall', x: 2, y: 5, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'atr_class_photos_right', type: 'school_photo_wall', x: 16, y: 5, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
       { id: 'main_gate', type: 'main_gate', x: 10, y: 14, w: 2, h: 1, solid: true, interactId: 'main_gate_interact' },
       { id: 'crimson_door', type: 'crimson_door', x: 20, y: 7, w: 1, h: 2, solid: true, interactId: 'crimson_door_interact' },
     ],
@@ -469,6 +473,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { x: 4, y: 5, radius: 135, color: 'rgba(147, 197, 253, 0.16)', flicker: true },
       { x: 15, y: 5, radius: 130, color: 'rgba(220, 38, 38, 0.18)', flicker: true },
       { x: 26, y: 5, radius: 120, color: 'rgba(251, 191, 36, 0.16)', flicker: true },
+      { x: 5, y: 2, radius: 110, color: 'rgba(147, 197, 253, 0.11)', flicker: true },
+      { x: 25, y: 2, radius: 110, color: 'rgba(147, 197, 253, 0.11)', flicker: true },
     ],
     doors: [
       { id: 'f2_to_atrium', x: 1, y: 4, w: 1, h: 2, targetRoom: 'atrium', targetX: 19, targetY: 3, labelKey: 'atrium' },
@@ -488,6 +494,12 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'f2_locker_hide', type: 'locker_hide', x: 15, y: 8, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'f2_candle', type: 'candle_table', x: 5, y: 8, w: 1, h: 1, solid: true, interactId: 'f2_corridor_pill' },
       { id: 'f2_end_door', type: 'stairs_up', x: 28, y: 4, w: 1, h: 2, solid: true, interactId: 'f2_end_door_interact' },
+      { id: 'f2_photo_gallery_left', type: 'school_photo_wall', x: 2, y: 1, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'f2_photo_gallery_right', type: 'school_photo_wall', x: 23, y: 1, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'f2_notice_board', type: 'bulletin_board', x: 7, y: 1, w: 2, h: 1, solid: true, interactId: 'inspect_bulletin' },
+      { id: 'f2_lockers_left', type: 'locker', x: 8, y: 7, w: 3, h: 2, solid: true },
+      { id: 'f2_lockers_right', type: 'locker', x: 19, y: 7, w: 3, h: 2, solid: true },
+      { id: 'f2_water_fountain', type: 'water_fountain', x: 6, y: 7, w: 1, h: 1, solid: true },
     ],
   },
 
@@ -2560,6 +2572,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     lights: [
       { x: 11, y: 8, radius: 195, color: 'rgba(226, 232, 240, 0.22)', flicker: true },
       { x: 11, y: 4, radius: 130, color: 'rgba(203, 213, 225, 0.16)' },
+      { x: 4, y: 8, radius: 110, color: 'rgba(147, 197, 253, 0.12)', flicker: true },
+      { x: 17, y: 8, radius: 110, color: 'rgba(147, 197, 253, 0.12)', flicker: true },
     ],
     doors: [
       { id: 'es2_atrium_to_cls', x: 20, y: 5, w: 1, h: 2, targetRoom: 'es2_classroom', targetX: 3, targetY: 5, labelKey: 'es2_classroom', plaque: '1985' },
@@ -2579,6 +2593,11 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'es2a_plant1', type: 'plant_dead', x: 3, y: 2, w: 1, h: 1, solid: true },
       { id: 'es2a_plant2', type: 'plant_dead', x: 18, y: 13, w: 1, h: 1, solid: true },
       { id: 'es2a_locker', type: 'locker_hide', x: 2, y: 12, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'es2a_photos_left', type: 'school_photo_wall', x: 2, y: 8, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'es2a_photos_right', type: 'school_photo_wall', x: 15, y: 7, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'es2a_fountain', type: 'water_fountain', x: 6, y: 2, w: 1, h: 1, solid: true },
+      { id: 'es2a_fire_cabinet', type: 'fire_cabinet', x: 2, y: 4, w: 1, h: 1, solid: true },
+      { id: 'es2a_bench', type: 'chair', x: 6, y: 10, w: 1, h: 1, solid: true },
     ],
   },
 
@@ -2642,6 +2661,13 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'es2l_candle', type: 'candle_table', x: 10, y: 6, w: 1, h: 1, solid: true, interactId: 'es2_lib_pill' },
       { id: 'es2l_locker', type: 'locker_hide', x: 17, y: 12, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'es2l_blood', type: 'bloodstain', x: 10, y: 11, w: 2, h: 1, solid: false, hasJumpscare: true },
+      { id: 'es2l_notice', type: 'bulletin_board', x: 2, y: 2, w: 3, h: 1, solid: true, interactId: 'inspect_bulletin' },
+      { id: 'es2l_clock', type: 'wall_clock', x: 10, y: 0, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
+      { id: 'es2l_reading_table', type: 'desk', x: 9, y: 4, w: 3, h: 1, solid: true, interactId: 'inspect_desk' },
+      { id: 'es2l_chair1', type: 'chair', x: 9, y: 5, w: 1, h: 1, solid: true },
+      { id: 'es2l_chair2', type: 'chair', x: 11, y: 5, w: 1, h: 1, solid: true },
+      { id: 'es2l_photos', type: 'school_photo_wall', x: 2, y: 12, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'es2l_bag', type: 'fallen_backpack', x: 7, y: 12, w: 1, h: 1, solid: false, interactId: 'inspect_fallen_backpack' },
     ],
   },
 
@@ -2909,6 +2935,11 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'es2f2_clock', type: 'wall_clock', x: 12, y: 1, w: 1, h: 1, solid: true },
       { id: 'es2f2_locker', type: 'locker_hide', x: 5, y: 11, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'es2f2_blood', type: 'bloodstain', x: 13, y: 7, w: 2, h: 1, solid: false, hasJumpscare: true },
+      { id: 'es2f2_lockers_left', type: 'locker', x: 3, y: 3, w: 3, h: 2, solid: true },
+      { id: 'es2f2_lockers_right', type: 'locker', x: 14, y: 9, w: 3, h: 2, solid: true },
+      { id: 'es2f2_fountain', type: 'water_fountain', x: 7, y: 9, w: 1, h: 1, solid: true },
+      { id: 'es2f2_photos', type: 'school_photo_wall', x: 9, y: 1, w: 3, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'es2f2_fire', type: 'fire_cabinet', x: 19, y: 10, w: 1, h: 1, solid: true },
     ],
   },
 
@@ -2952,6 +2983,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     lights: [
       { x: 11, y: 8, radius: 190, color: 'rgba(186, 204, 226, 0.22)', flicker: true },
       { x: 11, y: 14, radius: 120, color: 'rgba(148, 163, 184, 0.16)' },
+      { x: 4, y: 8, radius: 115, color: 'rgba(147, 197, 253, 0.12)', flicker: true },
+      { x: 17, y: 8, radius: 115, color: 'rgba(147, 197, 253, 0.12)', flicker: true }
     ],
     doors: [
       { id: 'es4_atrium_to_cls', x: 20, y: 5, w: 1, h: 2, targetRoom: 'es4_classroom', targetX: 3, targetY: 5, labelKey: 'es4_classroom', plaque: 'AULA' },
@@ -2969,6 +3002,11 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'es4a_board', type: 'bulletin_board', x: 5, y: 1, w: 3, h: 1, solid: true },
       { id: 'es4a_locker', type: 'locker_hide', x: 2, y: 12, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'es4a_plant', type: 'plant_dead', x: 15, y: 13, w: 1, h: 1, solid: true },
+      { id: 'es4a_photos_left', type: 'school_photo_wall', x: 2, y: 8, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'es4a_photos_right', type: 'school_photo_wall', x: 15, y: 7, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'es4a_water_fountain', type: 'water_fountain', x: 6, y: 2, w: 1, h: 1, solid: true },
+      { id: 'es4a_fire_cabinet', type: 'fire_cabinet', x: 2, y: 4, w: 1, h: 1, solid: true },
+      { id: 'es4a_trophy_case', type: 'trophy_case', x: 3, y: 10, w: 3, h: 1, solid: true, interactId: 'inspect_trophy' },
     ],
   },
 
@@ -3025,6 +3063,13 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'es4ar_shelf3', type: 'bookshelf', x: 13, y: 9, w: 4, h: 1, solid: true },
       { id: 'es4ar_candle', type: 'candle_table', x: 10, y: 6, w: 1, h: 1, solid: true, interactId: 'es4_arch_pill' },
       { id: 'es4ar_locker', type: 'locker_hide', x: 17, y: 11, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'es4ar_notice', type: 'bulletin_board', x: 2, y: 2, w: 3, h: 1, solid: true, interactId: 'inspect_bulletin' },
+      { id: 'es4ar_clock', type: 'wall_clock', x: 10, y: 0, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
+      { id: 'es4ar_reading_desk', type: 'desk', x: 9, y: 4, w: 3, h: 1, solid: true, interactId: 'inspect_desk' },
+      { id: 'es4ar_chair1', type: 'chair', x: 9, y: 5, w: 1, h: 1, solid: true },
+      { id: 'es4ar_chair2', type: 'chair', x: 11, y: 5, w: 1, h: 1, solid: true },
+      { id: 'es4ar_photo', type: 'school_photo_wall', x: 2, y: 6, w: 4, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'es4ar_shelf4', type: 'bookshelf', x: 2, y: 9, w: 3, h: 1, solid: true },
     ],
   },
 
@@ -3141,6 +3186,11 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'es4f2_locker', type: 'locker_hide', x: 5, y: 10, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'es4f2_locker2', type: 'locker_hide', x: 15, y: 10, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'es4f2_blood', type: 'bloodstain', x: 12, y: 6, w: 2, h: 1, solid: false, hasJumpscare: true },
+      { id: 'es4f2_lockers', type: 'locker', x: 3, y: 3, w: 3, h: 2, solid: true },
+      { id: 'es4f2_fountain', type: 'water_fountain', x: 7, y: 4, w: 1, h: 1, solid: true },
+      { id: 'es4f2_photos', type: 'school_photo_wall', x: 9, y: 1, w: 3, h: 2, solid: false, interactId: 'inspect_school_photos' },
+      { id: 'es4f2_window', type: 'window_moon', x: 13, y: 0, w: 2, h: 1, solid: true },
+      { id: 'es4f2_fire', type: 'fire_cabinet', x: 16, y: 4, w: 1, h: 1, solid: true },
     ],
   },
 

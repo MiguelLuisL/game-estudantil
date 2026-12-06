@@ -1493,6 +1493,52 @@ export function drawRealisticProp(
       pxRect(ctx, x + w / 2 - 3, y + h / 2 - 9, 6, 7, '#a89f91');
       break;
     }
+    case 'school_photo_wall': {
+      // Three faded class photos: the same missing pupil appears in each one.
+      outlinedBox(ctx, x + 2, y + 2, w - 4, h - 4, '#2a211d', WOOD_INK, '#70543b');
+      const margin = 9;
+      const gap = 6;
+      const photoY = y + 10;
+      const photoH = h - 20;
+      const photoW = (w - margin * 2 - gap * 2) / 3;
+      const backgrounds = ['#77766f', '#59636a', '#6e6663'];
+      const uniforms = ['#3b4544', '#5b4340', '#34424a', '#574d3b', '#424042'];
+      for (let frame = 0; frame < 3; frame++) {
+        const fx = x + margin + frame * (photoW + gap);
+        outlinedBox(ctx, fx, photoY, photoW, photoH, '#3c3027', WOOD_INK, '#96734b');
+        pxRect(ctx, fx + 4, photoY + 4, photoW - 8, photoH - 8, backgrounds[frame]);
+        pxRect(ctx, fx + 5, photoY + 7, photoW - 10, 3, 'rgba(231, 221, 199, 0.16)');
+        const students = photoW < 45 ? 3 : 4;
+        const step = (photoW - 22) / (students - 1);
+        for (let student = 0; student < students; student++) {
+          const sx = fx + 9 + student * step;
+          const headY = photoY + 17 + ((student + frame) % 2) * 3;
+          const missingStudent = frame === 2 && student === 2;
+          pxRect(ctx, sx, headY, 5, 6, missingStudent ? '#151316' : '#b4a58b');
+          pxRect(ctx, sx - 2, headY + 7, 9, photoH - (headY - photoY) - 17, missingStudent ? '#171316' : uniforms[(student + frame) % uniforms.length]);
+          pxRect(ctx, sx - 3, headY + 7, 2, 9, missingStudent ? '#171316' : '#72634f');
+          pxRect(ctx, sx + 7, headY + 7, 2, 9, missingStudent ? '#171316' : '#72634f');
+          if (missingStudent && Math.sin(state.timeSec * 2.2) > 0.15) {
+            pxRect(ctx, sx + 1, headY + 2, 1, 1, '#b91c1c');
+            pxRect(ctx, sx + 4, headY + 2, 1, 1, '#b91c1c');
+          }
+        }
+        if (frame === 2) {
+          // Scratches cross the glass, not the image, so the vandalism catches light.
+          ctx.strokeStyle = 'rgba(18, 12, 13, 0.86)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(fx + photoW * 0.28, photoY + 10);
+          ctx.lineTo(fx + photoW * 0.53, photoY + photoH * 0.52);
+          ctx.lineTo(fx + photoW * 0.39, photoY + photoH - 8);
+          ctx.moveTo(fx + photoW * 0.69, photoY + 14);
+          ctx.lineTo(fx + photoW * 0.57, photoY + photoH * 0.42);
+          ctx.stroke();
+        }
+        pxRect(ctx, fx + photoW / 2 - 8, photoY + photoH - 7, 16, 2, '#a8875c');
+      }
+      break;
+    }
     case 'grandfather_clock': {
       floorDropShadow(ctx, x + 8, y + 4, w - 16, h - 6);
       outlinedBox(ctx, x + 8, y + 4, w - 16, h - 8, '#381e0d', WOOD_INK, '#5c3318');

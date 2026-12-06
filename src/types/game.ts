@@ -485,6 +485,7 @@ export type PropType =
   | 'mirror'
   | 'director_desk'
   | 'portrait'
+  | 'school_photo_wall'
   | 'portrait_secret'
   | 'grandfather_clock'
   | 'trophy_case'
