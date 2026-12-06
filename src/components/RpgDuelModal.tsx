@@ -900,11 +900,14 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
   const arenaSection = (
     <div
-      className={`relative bg-gradient-to-b from-[#0f1324] via-[#0b0d17] to-[#170f16] border border-[#2b2738] ${
+      className={`relative border border-[#2b2738] ${
         compactHeight || ds.active ? 'p-2 sm:p-3' : 'p-3 sm:p-4'
       } overflow-hidden`}
+      style={{ backgroundImage: 'radial-gradient(ellipse at 22% 40%, rgba(56,189,248,.14), transparent 34%), radial-gradient(ellipse at 78% 38%, rgba(168,85,247,.15), transparent 36%), linear-gradient(180deg,#131725 0%,#0a0d16 58%,#171118 100%)' }}
     >
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 items-center">
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 opacity-70 pointer-events-none" style={{ backgroundImage: 'linear-gradient(180deg,transparent,rgba(12,10,14,.88)), repeating-linear-gradient(90deg,transparent 0 13%,rgba(164,137,102,.08) 13.1% 13.25%,transparent 13.4% 26%)' }} />
+      <div aria-hidden="true" className="absolute left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-amber-100/20 to-transparent pointer-events-none" />
+      <div className="relative z-10 grid grid-cols-2 gap-3 sm:gap-4 items-center">
         {/* Hero (Player + Purifying Sword + ATB + Limit) */}
         <div className={`flex flex-col items-center ${compactHeight ? 'space-y-1' : 'space-y-1.5'} relative min-w-0`}>
           <div className="w-full space-y-1">
@@ -979,7 +982,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
           <div
             className={`relative flex items-center justify-center w-full ${
-              compactHeight ? 'h-16 sm:h-20' : 'h-20 sm:h-24 md:h-28'
+              compactHeight ? 'h-20 sm:h-24' : 'h-24 sm:h-28 md:h-32'
             }`}
           >
             {popups
@@ -999,15 +1002,31 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
                 </div>
               ))}
             <svg
-              viewBox="0 0 120 120"
-              className={`h-full w-auto transition-transform duration-150 ${
+              viewBox="0 0 120 140"
+              role="img"
+              aria-label={playerName || rb.playerLabel}
+              className={`h-full w-auto overflow-visible transition-transform duration-150 drop-shadow-[0_10px_12px_rgba(0,0,0,.72)] ${
                 vfxType === 'enemy_hit' ? '-translate-x-2' : ''
               }`}
             >
-              <ellipse cx="60" cy="108" rx="28" ry="7" fill="rgba(0,0,0,0.5)" />
-              <rect x="44" y="54" width="32" height="40" rx="5" fill="#1e293b" stroke="#64748b" strokeWidth="1.5" />
+              <defs>
+                <linearGradient id="heroArmor" x1="0" x2="1" y1="0" y2="1"><stop stopColor={gender === 'female' ? '#6366f1' : '#3b82f6'} /><stop offset=".6" stopColor="#172554" /><stop offset="1" stopColor="#080d1a" /></linearGradient>
+                <linearGradient id="heroFace" x1="0" x2="1"><stop stopColor="#f5d6bb" /><stop offset=".58" stopColor="#d5a587" /><stop offset="1" stopColor="#97685b" /></linearGradient>
+                <linearGradient id="heroSteel" x1="0" x2="1"><stop stopColor="#64748b" /><stop offset=".44" stopColor="#f8fafc" /><stop offset=".7" stopColor="#bae6fd" /><stop offset="1" stopColor="#475569" /></linearGradient>
+              </defs>
+              <ellipse cx="60" cy="131" rx="31" ry="7" fill="rgba(0,0,0,0.68)" />
+              <path d="M48 88 L45 119 L52 123 L61 118 L62 92Z M65 91 L69 118 L78 123 L85 118 L77 88Z" fill="#111827" stroke="#64748b" strokeWidth="2" />
+              <path d="M45 118 L62 118 L64 124 L43 126Z M69 118 L85 118 L91 125 L70 126Z" fill="#2b2d32" stroke="#a78b5a" strokeWidth="1.5" />
+              <path d="M37 62 Q39 53 48 51 L74 51 Q83 54 84 62 L88 96 L73 103 L61 96 L47 103 L33 96Z" fill="url(#heroArmor)" stroke="#93c5fd" strokeOpacity=".58" strokeWidth="1.7" />
+              <path d="M49 53 L60 68 L73 53 L78 94 L61 89 L44 95Z" fill="#26344e" stroke="#64748b" strokeOpacity=".54" />
+              <path d="M56 55 L61 68 L67 55 L63 88 L58 87Z" fill="#e2e8f0" />
+              <path d="M52 60 L60 73 L55 85 L47 71Z" fill="#991b1b" />
+              <path d="M44 59 L35 75 L40 87 M78 59 L88 72 L84 84" fill="none" stroke="url(#heroFace)" strokeWidth="7" strokeLinecap="round" />
+              <path d="M46 54 Q60 49 74 54 L78 91 Q60 101 42 91Z" fill="url(#heroArmor)" stroke="#93c5fd" strokeOpacity=".65" strokeWidth="1.6" />
+              <path d="M47 59 L53 91 M73 59 L67 91" stroke="rgba(226,232,240,.2)" strokeWidth="1.3" />
+              <path d="M53 55 L60 72 L68 55 L64 93 L57 93Z" fill="#dbeafe" />
               <polygon points="52,54 68,54 60,72" fill="#e2e8f0" />
-              <circle cx="60" cy="36" r="15" fill="#f2cfb3" />
+              <circle cx="60" cy="36" r="15" fill="url(#heroFace)" stroke="#7c5147" strokeWidth="1" />
               <path
                 d={
                   gender === 'female'
@@ -1016,10 +1035,12 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
                 }
                 fill="#1c1917"
               />
-              <circle cx="55" cy="37" r="2" fill="#0f172a" />
-              <circle cx="66" cy="37" r="2" fill="#0f172a" />
-              <line x1="78" y1="74" x2="105" y2="22" stroke="#67e8f9" strokeWidth="5" strokeLinecap="round" />
-              <line x1="78" y1="74" x2="105" y2="22" stroke="#f8fafc" strokeWidth="2" strokeLinecap="round" />
+              <path d="M51 34 Q55 31 58 34 M63 34 Q67 31 70 34" stroke="#44313a" strokeWidth="1.5" fill="none" />
+              <circle cx="55" cy="37" r="1.7" fill="#111827" />
+              <circle cx="66" cy="37" r="1.7" fill="#111827" />
+              <path d="M60 37 L58 43 L62 44 M56 48 Q61 51 66 47" stroke="#825b50" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+              <path d="M78 74 L105 22 L110 24 L83 77Z" fill="url(#heroSteel)" stroke="#e0f2fe" strokeWidth="1" />
+              <line x1="78" y1="74" x2="105" y2="22" stroke="#f8fafc" strokeWidth="1.5" strokeLinecap="round" />
               <line x1="72" y1="68" x2="86" y2="78" stroke="#f59e0b" strokeWidth="4" strokeLinecap="round" />
               {guarding && (
                 <circle cx="64" cy="64" r="42" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" strokeWidth="2.5" />
@@ -1078,7 +1099,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
           <div
             className={`relative flex items-center justify-center w-full ${
-              compactHeight ? 'h-16 sm:h-20' : 'h-20 sm:h-24 md:h-28'
+              compactHeight ? 'h-20 sm:h-24' : 'h-24 sm:h-28 md:h-32'
             }`}
           >
             {popups
@@ -1098,29 +1119,40 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
                 </div>
               ))}
             <svg
-              viewBox="0 0 120 120"
-              className={`h-full w-auto transition-transform duration-150 ${
-                outcome === 'won'
-                  ? 'opacity-20 scale-90'
-                  : vfxType && vfxType !== 'enemy_hit' && vfxType !== 'heal'
-                    ? 'translate-x-2'
-                    : ''
+              viewBox="0 0 120 140"
+              role="img"
+              aria-label={rb.bossName}
+              className={`h-full w-auto overflow-visible transition-transform duration-150 drop-shadow-[0_10px_14px_rgba(0,0,0,.8)] ${
+                outcome === 'won' ? 'opacity-20 scale-90' : vfxType && vfxType !== 'enemy_hit' && vfxType !== 'heal' ? 'translate-x-2' : ''
               }`}
             >
-              <ellipse cx="60" cy="108" rx="32" ry="8" fill="rgba(0,0,0,0.65)" />
+              <defs>
+                <linearGradient id="janitorCoat" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#64748b" stopOpacity=".92" /><stop offset=".5" stopColor="#263244" /><stop offset="1" stopColor="#080d17" /></linearGradient>
+                <linearGradient id="janitorFace" x1="0" x2="1"><stop stopColor="#e2e8f0" /><stop offset=".55" stopColor="#94a3b8" /><stop offset="1" stopColor="#475569" /></linearGradient>
+                <radialGradient id="lanternAura"><stop stopColor="#fff7c2" stopOpacity=".9" /><stop offset=".35" stopColor="#f59e0b" stopOpacity=".5" /><stop offset="1" stopColor="#f97316" stopOpacity="0" /></radialGradient>
+              </defs>
+              <ellipse cx="60" cy="131" rx="34" ry="7" fill="rgba(0,0,0,0.78)" />
+              <ellipse cx="60" cy="72" rx="48" ry="57" fill="rgba(129,140,248,.11)" />
+              <path d="M40 57 L30 77 L35 96 M80 56 L91 75 L86 94" fill="none" stroke="#475569" strokeWidth="10" strokeLinecap="round" />
+              <path d="M35 94 L32 106 M86 92 L91 104" fill="none" stroke="#cbd5e1" strokeOpacity=".6" strokeWidth="7" strokeLinecap="round" />
+              <path d="M44 92 L42 119 L50 123 L59 118 L60 96Z M63 95 L68 118 L77 123 L85 118 L79 91Z" fill="#111827" stroke="#475569" strokeWidth="1.7" />
+              <path d="M41 118 L60 118 L63 124 L39 126Z M68 118 L85 118 L91 125 L69 126Z" fill="#292c31" stroke="#a78b5a" strokeWidth="1.2" />
               {/* Tattered 1984 Janitor Coveralls */}
               <path
                 d="M34 103 L42 48 C46 40 74 40 78 48 L86 103 L72 95 L60 105 L48 95 Z"
-                fill="#1e293b"
-                stroke="#475569"
+                fill="url(#janitorCoat)"
+                stroke="#94a3b8"
+                strokeOpacity=".55"
                 strokeWidth="1.6"
               />
+              <path d="M47 59 L55 98 M74 59 L66 99 M51 73 L71 73" stroke="rgba(226,232,240,.2)" strokeWidth="1.5" />
+              <path d="M54 52 L60 68 L68 51 L72 96 L60 91 L48 97Z" fill="#334155" opacity=".58" />
               {/* Brass pocket name badge & phantom keyring */}
               <rect x="62" y="57" width="11" height="5" fill="#eab308" />
               <circle cx="42" cy="78" r="4" fill="none" stroke="#facc15" strokeWidth="1.6" />
               {/* Spectral male head & mustache */}
-              <ellipse cx="60" cy="34" rx="13" ry="15" fill="#cbd5e1" />
-              <path d="M51 39 Q60 35 69 39" stroke="#334155" strokeWidth="3" fill="none" strokeLinecap="round" />
+              <path d="M49 30 Q50 17 60 18 Q73 17 73 31 L70 45 Q64 52 57 47 L51 42Z" fill="url(#janitorFace)" stroke="#cbd5e1" strokeOpacity=".65" strokeWidth="1.2" />
+              <path d="M51 38 Q60 34 69 38" stroke="#334155" strokeWidth="3" fill="none" strokeLinecap="round" />
               {/* Hollow red eyes */}
               <circle cx="55" cy="32" r="2.3" fill="#ef4444" />
               <circle cx="65" cy="32" r="2.3" fill="#ef4444" />
@@ -1129,7 +1161,9 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
               <rect x="42" y="24" width="36" height="4" fill="#1e293b" />
               <circle cx="60" cy="21" r="2.3" fill="#eab308" />
               {/* Storm lantern + shadow claws */}
-              <rect x="19" y="66" width="10" height="14" rx="2" fill="#f59e0b" stroke="#78350f" strokeWidth="1.5" />
+              <circle cx="24" cy="74" r="24" fill="url(#lanternAura)" />
+              <path d="M19 66 Q24 61 29 66 L30 81 L18 81Z" fill="#3f2b19" stroke="#d6aa51" strokeWidth="1.5" />
+              <rect x="21" y="69" width="7" height="9" rx="2" fill="#ffdc78" stroke="#fff7c2" strokeWidth=".8" />
               <path d="M84 62 L102 76 M82 68 L98 84" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
               {veilTurns > 0 && (
                 <circle cx="60" cy="60" r="44" fill="rgba(88,28,135,0.28)" stroke="#a855f7" strokeWidth="2.5" strokeDasharray="6 4" />

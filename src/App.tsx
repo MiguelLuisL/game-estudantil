@@ -4,7 +4,6 @@ import {
   Award,
   Backpack,
   BookOpen,
-  Box,
   Crown,
   Download,
   FolderOpen,
@@ -42,7 +41,7 @@ import { ACHIEVEMENT_TRANSLATIONS } from './i18n/achievementTranslations';
 import { DLC_CHAPTERS, DLC_TRANSLATIONS } from './i18n/dlcTranslations';
 import { EXTRA_CHAPTERS, EXTRA_TRANSLATIONS } from './i18n/extraTranslations';
 import { MINIGAME_TRANSLATIONS } from './i18n/minigameTranslations';
-import { THREE_D_MOD_TRANSLATIONS } from './i18n/threeDModTranslations';
+import { LILY_3D_TRANSLATIONS } from './i18n/threeDModTranslations';
 import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 import {
   AchievementId,
@@ -90,7 +89,7 @@ import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from '.
 import { useGamepadNav } from './utils/useGamepadNav';
 
 const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
-const ThreeDModGame = deferComponent(() => import('./components/ThreeDModGame'), 'ThreeDModGame');
+const Lily3DStoryGame = deferComponent(() => import('./components/ThreeDModGame'), 'Lily3DStoryGame');
 const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
 const LakeStreetRoadTripScene = deferComponent(() => import('./components/LakeStreetRoadTripScene'), 'LakeStreetRoadTripScene');
 const AngryHauntGame = deferComponent(() => import('./components/minigames/AngryHauntGame'), 'AngryHauntGame');
@@ -121,7 +120,6 @@ const DEFAULT_SETTINGS: GameSettings = {
   muted: false,
   volume: 0.75,
   voiceEnabled: false,
-  threeDModEnabled: false,
 };
 
 const DEFAULT_PROGRESS: SavedProgress = {
@@ -191,7 +189,6 @@ function loadSettings(): GameSettings {
           muted: Boolean(parsed.muted),
           volume: safeVolume,
           voiceEnabled: false,
-          threeDModEnabled: Boolean(parsed.threeDModEnabled),
           inputBindings: normalizeInputBindings(parsed.inputBindings),
           dualScreenMode: 'single',
           controlModeAuto: auto,
@@ -735,7 +732,7 @@ function MainGameApp() {
       screen !== 'PLAYING' &&
       screen !== 'PAUSED' &&
       screen !== 'MINIGAME_PLAY' &&
-      screen !== 'THREE_D_MOD' &&
+      screen !== 'THREE_D_EXTRA' &&
       !resetModalOpen &&
       !loadModalOpen &&
       !controlsModalOpen &&
@@ -896,7 +893,7 @@ function MainGameApp() {
     setInventoryOpen(false);
     setProgress((p) => ({ ...p, gamesPlayed: p.gamesPlayed + 1 }));
     setRunId((id) => id + 1);
-    setScreen(settings.threeDModEnabled ? 'THREE_D_MOD' : 'PLAYING');
+    setScreen('PLAYING');
   };
 
   const handleContinueMainGame = () => {
@@ -1686,22 +1683,20 @@ function MainGameApp() {
             <div className="min-w-0">
               <div className="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
                 <Play className="w-4 h-4 text-sky-300 shrink-0" />
-                <span>{settings.threeDModEnabled ? `${t.menuContinue} · 2D` : t.menuContinue}</span>
+                <span>{t.menuContinue}</span>
               </div>
               <div className="text-[11px] text-sky-200/90 truncate mt-0.5">
-                {settings.threeDModEnabled
-                  ? THREE_D_MOD_TRANSLATIONS[settings.language].classicSaveHint
-                  : <>{primarySave.slotKey.startsWith('slot_')
-                      ? `${t.saveSlotLabel} ${primarySave.slotKey.replace('slot_', '')} · `
-                      : ''}
-                    {primarySave.extraChapter
-                      ? et.chapters[primarySave.extraChapter].title
-                      : primarySave.dlcChapter
-                        ? dt.chapters[primarySave.dlcChapter].title
-                        : primarySave.profile.name}{' '}
-                    · {t.rooms[primarySave.roomId] ?? primarySave.roomId} ·{' '}
-                    {t.difficulties[primarySave.difficulty].name} ·{' '}
-                    {formatTime(Math.floor(primarySave.elapsedSeconds))}</>}
+                {primarySave.slotKey.startsWith('slot_')
+                  ? `${t.saveSlotLabel} ${primarySave.slotKey.replace('slot_', '')} · `
+                  : ''}
+                {primarySave.extraChapter
+                  ? et.chapters[primarySave.extraChapter].title
+                  : primarySave.dlcChapter
+                    ? dt.chapters[primarySave.dlcChapter].title
+                    : primarySave.profile.name}{' '}
+                · {t.rooms[primarySave.roomId] ?? primarySave.roomId} ·{' '}
+                {t.difficulties[primarySave.difficulty].name} ·{' '}
+                {formatTime(Math.floor(primarySave.elapsedSeconds))}
               </div>
             </div>
             <span className="text-sky-300 shrink-0">→</span>
@@ -1757,11 +1752,11 @@ function MainGameApp() {
           data-gp-item="true"
           onClick={() => {
             soundEngine.playUiClick();
-            setScreen(settings.threeDModEnabled ? 'THREE_D_MOD' : 'CHARACTER_SELECT');
+            setScreen('CHARACTER_SELECT');
           }}
           className="min-h-[46px] w-full px-5 sm:px-6 py-3 sm:py-4 bg-red-950/70 hover:bg-red-900/80 border border-red-700/60 text-left text-sm sm:text-base font-semibold text-white transition-colors cursor-pointer flex items-center justify-between whitespace-nowrap"
         >
-          <span>{settings.threeDModEnabled ? THREE_D_MOD_TRANSLATIONS[settings.language].button : t.menuNewGame}</span>
+          <span>{t.menuNewGame}</span>
           <span className="text-red-300">→</span>
         </button>
 
@@ -1829,6 +1824,21 @@ function MainGameApp() {
             <Joystick className="w-4 h-4 text-purple-300" />
             {mt.menuMinigames}
           </span>
+        </button>
+
+        <button
+          data-gp-item="true"
+          onClick={() => {
+            soundEngine.playUiClick();
+            setScreen('THREE_D_EXTRA');
+          }}
+          className="min-h-[46px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#15101c] hover:bg-[#21172b] border border-fuchsia-700/50 text-left text-sm font-semibold text-fuchsia-100 transition-colors cursor-pointer flex items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <BookOpen className="w-4 h-4 text-fuchsia-300 shrink-0" />
+            <span className="truncate">{LILY_3D_TRANSLATIONS[settings.language].menuButton}</span>
+          </span>
+          <span className="text-[10px] font-mono tracking-wider text-fuchsia-300">3D</span>
         </button>
 
         <button
@@ -2337,29 +2347,6 @@ function MainGameApp() {
               </div>
             </section>
 
-            {/* Optional first-person total-conversion mod */}
-            <section className="border border-emerald-900/60 bg-[#10150f] p-4 sm:p-5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-emerald-100 flex items-center gap-2"><Box className="w-4 h-4 text-emerald-300" />{THREE_D_MOD_TRANSLATIONS[settings.language].name}</h2>
-                  <p className="text-xs text-zinc-400 mt-1">{THREE_D_MOD_TRANSLATIONS[settings.language].description}</p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(settings.threeDModEnabled)}
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setSettings((s) => ({ ...s, threeDModEnabled: !s.threeDModEnabled }));
-                  }}
-                  className={`min-h-[42px] px-4 border text-sm font-semibold transition-colors cursor-pointer ${settings.threeDModEnabled ? 'bg-emerald-900/70 border-emerald-500 text-emerald-100' : 'bg-[#17171a] border-zinc-700 text-zinc-300'}`}
-                >
-                  {settings.threeDModEnabled ? THREE_D_MOD_TRANSLATIONS[settings.language].enabled : THREE_D_MOD_TRANSLATIONS[settings.language].disabled}
-                </button>
-              </div>
-              <p className="text-[11px] text-zinc-500 leading-relaxed">{THREE_D_MOD_TRANSLATIONS[settings.language].instructions}</p>
-            </section>
-
             {/* Audio & Language */}
             <section
               className={`grid gap-4 sm:gap-6 pt-1 ${
@@ -2560,7 +2547,7 @@ function MainGameApp() {
               }}
               className="min-h-[44px] px-6 sm:px-7 py-2.5 sm:py-3 bg-red-900 hover:bg-red-800 text-white text-sm font-semibold border border-red-600/80 cursor-pointer transition-colors whitespace-nowrap"
             >
-              {settings.threeDModEnabled ? THREE_D_MOD_TRANSLATIONS[settings.language].button : t.beginEscape}
+              {t.beginEscape}
             </button>
           </div>
           </div>
@@ -3666,9 +3653,9 @@ function MainGameApp() {
     );
   }
 
-  if (screen === 'THREE_D_MOD') {
+  if (screen === 'THREE_D_EXTRA') {
     return (
-      <ThreeDModGame
+      <Lily3DStoryGame
         language={settings.language}
         controlMode={settings.controlMode}
         playerName={profile.name}

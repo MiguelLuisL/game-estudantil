@@ -1,61 +1,101 @@
 import { Language } from '../types/game';
 
-export const THREE_D_MOD_TRANSLATIONS: Record<Language, {
-  name: string;
-  button: string;
-  description: string;
-  enabled: string;
-  disabled: string;
-  instructions: string;
-  classicSaveHint: string;
-}> = {
+export interface Lily3DStoryCopy {
+  menuButton: string;
+  title: string;
+  subtitle: string;
+  start: string;
+  quit: string;
+  restart: string;
+  objective: string;
+  introLines: string[];
+  gameOverTitle: string;
+  gameOverMessage: string;
+  escapedTitle: string;
+  escapedMessage: string;
+  bookProgress: string;
+  caughtStatus: string;
+  bookFound: string;
+  controls: string;
+}
+
+export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
   'pt-PT': {
-    name: '3D Mod', button: '3D Mod · Primeira pessoa',
-    description: 'Explora a escola em primeira pessoa. Modo separado; o jogo original não é alterado.',
-    enabled: 'ATIVADO', disabled: 'DESATIVADO',
-    instructions: 'Ativa esta opção e escolhe “3D Mod” no menu principal para jogar em primeira pessoa. As gravações antigas continuam na versão original. Controlos: WASD + rato, toque ou gamepad.',
-    classicSaveHint: 'Esta gravação pertence ao jogo original. Desativa o 3D Mod para a continuar.'
+    menuButton: 'Jogo extra 3D · A Fuga de Lily',
+    title: 'A FUGA DE LILY',
+    subtitle: 'Dois anos depois · A escola voltou a abrir as portas',
+    start: 'Começar a fuga', quit: 'Desistir', restart: 'Tentar novamente',
+    objective: 'Encontra os 14 livros espalhados pela escola para quebrar a nova maldição.',
+    introLines: [
+      'Dois anos depois dos acontecimentos na Academia São Silvestre, a escola voltou a mergulhar no silêncio.',
+      'Um aluno encontrou uma forma de libertar o Zelador. Agora, ele percorre novamente os corredores à procura de uma vítima.',
+      'Lily ficou presa lá dentro. Para escapar e acabar com a maldição, terá de recuperar 14 livros antigos. O Zelador já a está a seguir…',
+    ],
+    gameOverTitle: 'GAME OVER · LILY FOI APANHADA',
+    gameOverMessage: 'O Zelador voltou a fechar a escola. A fuga falhou desta vez.',
+    escapedTitle: 'A MALDIÇÃO ACABOU',
+    escapedMessage: 'Com os 14 livros reunidos, Lily selou a maldição, deteve o Zelador novamente e conseguiu escapar da escola.',
+    bookProgress: 'LIVROS', caughtStatus: 'O Zelador apanhou Lily!', bookFound: 'Livro recuperado',
+    controls: 'WASD mover · rato olhar · E abrir portas / apanhar livros · F lanterna · Shift correr · H esconder · Esc pausa',
   },
   'pt-BR': {
-    name: '3D Mod', button: '3D Mod · Primeira pessoa',
-    description: 'Explore a escola em primeira pessoa. Modo separado; o jogo original não é alterado.',
-    enabled: 'ATIVADO', disabled: 'DESATIVADO',
-    instructions: 'Ative esta opção e escolha “3D Mod” no menu principal. O modo abre em primeira pessoa; os saves antigos permanecem no jogo original. Controles: WASD + mouse, toque ou gamepad.',
-    classicSaveHint: 'Este save pertence ao jogo original. Desative o 3D Mod para continuar.'
+    menuButton: 'Jogo extra 3D · A Fuga de Lily', title: 'A FUGA DE LILY',
+    subtitle: 'Dois anos depois · A escola voltou a abrir as portas', start: 'Começar a fuga', quit: 'Desistir', restart: 'Tentar novamente',
+    objective: 'Encontre os 14 livros espalhados pela escola para quebrar a nova maldição.',
+    introLines: ['Dois anos depois dos acontecimentos na Academia São Silvestre, a escola voltou ao silêncio.', 'Um aluno encontrou uma forma de libertar o Zelador. Agora, ele percorre novamente os corredores à procura de uma vítima.', 'Lily ficou presa lá dentro. Para escapar e acabar com a maldição, terá de recuperar 14 livros antigos. O Zelador já a está seguindo…'],
+    gameOverTitle: 'GAME OVER · LILY FOI CAPTURADA', gameOverMessage: 'O Zelador voltou a fechar a escola. A fuga falhou desta vez.',
+    escapedTitle: 'A MALDIÇÃO ACABOU', escapedMessage: 'Com os 14 livros reunidos, Lily selou a maldição, deteve o Zelador novamente e conseguiu escapar da escola.',
+    bookProgress: 'LIVROS', caughtStatus: 'O Zelador pegou Lily!', bookFound: 'Livro recuperado',
+    controls: 'WASD mover · mouse olhar · E abrir portas / pegar livros · F lanterna · Shift correr · H esconder · Esc pausa',
   },
   es: {
-    name: '3D Mod', button: '3D Mod · Primera persona',
-    description: 'Explora la escuela en primera persona. Modo separado; el juego original no cambia.',
-    enabled: 'ACTIVADO', disabled: 'DESACTIVADO',
-    instructions: 'Activa esta opción y elige “3D Mod” para revivir la historia en primera persona. Las partidas guardadas siguen en el juego original. Controles: WASD + ratón, pantalla táctil o mando.',
-    classicSaveHint: 'Esta partida guardada pertenece al juego original. Desactiva el mod 3D para continuar.'
+    menuButton: 'Extra 3D · La huida de Lily', title: 'LA HUIDA DE LILY',
+    subtitle: 'Dos años después · La escuela vuelve a abrir sus puertas', start: 'Comenzar la huida', quit: 'Abandonar', restart: 'Intentarlo de nuevo',
+    objective: 'Encuentra los 14 libros repartidos por la escuela para romper la nueva maldición.',
+    introLines: ['Dos años después de los sucesos en la Academia São Silvestre, la escuela vuelve a quedar en silencio.', 'Un alumno encontró la forma de liberar al Conserje. Ahora vuelve a recorrer los pasillos en busca de una víctima.', 'Lily ha quedado atrapada. Para escapar y acabar con la maldición, debe recuperar 14 libros antiguos. El Conserje ya la sigue…'],
+    gameOverTitle: 'GAME OVER · LILY HA SIDO ATRAPADA', gameOverMessage: 'El Conserje ha vuelto a cerrar la escuela. Esta vez la huida ha fallado.',
+    escapedTitle: 'LA MALDICIÓN HA TERMINADO', escapedMessage: 'Con los 14 libros reunidos, Lily selló la maldición, volvió a detener al Conserje y logró escapar de la escuela.',
+    bookProgress: 'LIBROS', caughtStatus: '¡El Conserje atrapó a Lily!', bookFound: 'Libro recuperado',
+    controls: 'WASD mover · ratón mirar · E abrir puertas / recoger libros · F linterna · Shift correr · H esconderse · Esc pausa',
   },
   fr: {
-    name: 'Mod 3D', button: 'Mod 3D · Première personne',
-    description: "Explorez l'école à la première personne. Mode séparé; le jeu original reste inchangé.",
-    enabled: 'ACTIVÉ', disabled: 'DÉSACTIVÉ',
-    instructions: 'Activez cette option puis choisissez le mod 3D dans le menu. Les anciennes sauvegardes restent dans le jeu original. Commandes : WASD + souris, écran tactile ou manette.',
-    classicSaveHint: 'Cette sauvegarde appartient au jeu original. Désactivez le mod 3D pour la reprendre.'
+    menuButton: 'Extra 3D · La fuite de Lily', title: 'LA FUITE DE LILY',
+    subtitle: 'Deux ans plus tard · L’école a rouvert ses portes', start: 'Commencer la fuite', quit: 'Abandonner', restart: 'Réessayer',
+    objective: 'Retrouvez les 14 livres cachés dans l’école pour briser la nouvelle malédiction.',
+    introLines: ['Deux ans après les événements de l’Académie São Silvestre, le silence est retombé sur l’école.', 'Un élève a trouvé le moyen de libérer le Concierge. Il arpente de nouveau les couloirs à la recherche d’une victime.', 'Lily est piégée à l’intérieur. Pour s’échapper et briser la malédiction, elle doit retrouver 14 livres anciens. Le Concierge la suit déjà…'],
+    gameOverTitle: 'GAME OVER · LILY A ÉTÉ ATTRAPÉE', gameOverMessage: 'Le Concierge a refermé l’école. La fuite a échoué cette fois.',
+    escapedTitle: 'LA MALÉDICTION EST BRISÉE', escapedMessage: 'Avec les 14 livres réunis, Lily a scellé la malédiction, a de nouveau arrêté le Concierge et a réussi à s’échapper.',
+    bookProgress: 'LIVRES', caughtStatus: 'Le Concierge a attrapé Lily !', bookFound: 'Livre récupéré',
+    controls: 'WASD se déplacer · souris regarder · E ouvrir / prendre les livres · F lampe · Shift courir · H se cacher · Échap pause',
   },
   en: {
-    name: '3D Mod', button: '3D Mod · First person',
-    description: 'Explore the school in first person. Separate mode; the original game remains unchanged.',
-    enabled: 'ENABLED', disabled: 'DISABLED',
-    instructions: 'Enable this option, then choose “3D Mod” to experience the original story in first person. Existing saves remain in the original game. Controls: WASD + mouse, touch screen, or gamepad.',
-    classicSaveHint: 'This save belongs to the original game. Turn off the 3D Mod to continue it.'
+    menuButton: '3D Extra Game · Lily’s Escape', title: 'LILY’S ESCAPE',
+    subtitle: 'Two years later · The school has opened its doors again', start: 'Begin the escape', quit: 'Give up', restart: 'Try again',
+    objective: 'Find all 14 books hidden across the school to break the new curse.',
+    introLines: ['Two years after the events at São Silvestre Academy, silence has fallen over the school again.', 'A student found a way to release the Janitor. He is back in the corridors, searching for someone to hunt.', 'Lily is trapped inside. To escape and end the curse, she must recover 14 old books. The Janitor is already following her…'],
+    gameOverTitle: 'GAME OVER · LILY WAS CAUGHT', gameOverMessage: 'The Janitor has sealed the school again. This escape attempt has failed.',
+    escapedTitle: 'THE CURSE IS OVER', escapedMessage: 'With all 14 books gathered, Lily sealed the curse, contained the Janitor again, and escaped the school.',
+    bookProgress: 'BOOKS', caughtStatus: 'The Janitor caught Lily!', bookFound: 'Book recovered',
+    controls: 'WASD move · mouse look · E open doors / collect books · F flashlight · Shift sprint · H hide · Esc pause',
   },
   it: {
-    name: 'Mod 3D', button: 'Mod 3D · Prima persona',
-    description: 'Esplora la scuola in prima persona. Modalità separata; il gioco originale non cambia.',
-    enabled: 'ATTIVATO', disabled: 'DISATTIVATO',
-    instructions: 'Attiva questa opzione e scegli “Mod 3D” dal menu principale. I salvataggi esistenti restano nel gioco originale. Comandi: WASD + mouse, touchscreen o gamepad.',
-    classicSaveHint: 'Questo salvataggio appartiene al gioco originale. Disattiva il mod 3D per riprenderlo.'
+    menuButton: 'Extra 3D · La fuga di Lily', title: 'LA FUGA DI LILY',
+    subtitle: 'Due anni dopo · La scuola ha riaperto le porte', start: 'Inizia la fuga', quit: 'Rinuncia', restart: 'Riprova',
+    objective: 'Trova i 14 libri nascosti nella scuola per spezzare la nuova maledizione.',
+    introLines: ['Due anni dopo gli eventi all’Accademia São Silvestre, il silenzio è tornato nella scuola.', 'Uno studente ha trovato il modo di liberare il Bidello. Ora percorre di nuovo i corridoi in cerca di una vittima.', 'Lily è intrappolata. Per fuggire e porre fine alla maledizione, deve recuperare 14 libri antichi. Il Bidello la sta già seguendo…'],
+    gameOverTitle: 'GAME OVER · LILY È STATA CATTURATA', gameOverMessage: 'Il Bidello ha sigillato di nuovo la scuola. Questa fuga è fallita.',
+    escapedTitle: 'LA MALEDIZIONE È FINITA', escapedMessage: 'Con tutti i 14 libri, Lily ha sigillato la maledizione, fermato di nuovo il Bidello ed è riuscita a fuggire.',
+    bookProgress: 'LIBRI', caughtStatus: 'Il Bidello ha catturato Lily!', bookFound: 'Libro recuperato',
+    controls: 'WASD muovi · mouse visuale · E apri / raccogli libri · F torcia · Shift corri · H nasconditi · Esc pausa',
   },
   'zh-CN': {
-    name: '3D 模组', button: '3D 模组 · 第一人称',
-    description: '以第一人称探索学校。独立模式，不会更改原版游戏。',
-    enabled: '已启用', disabled: '已禁用',
-    instructions: '启用此选项后，在主菜单选择“3D 模组”以第一人称体验原版故事。旧存档仍在原版游戏中。操作：WASD + 鼠标、触屏或手柄摇杆。',
-    classicSaveHint: '此存档属于原版游戏。关闭3D模组后可继续。'
+    menuButton: '3D额外游戏 · 莉莉逃生', title: '莉莉逃生',
+    subtitle: '两年后 · 学校再次敞开大门', start: '开始逃生', quit: '放弃', restart: '重新尝试',
+    objective: '在学校中找到全部14本书，解除新的诅咒。',
+    introLines: ['圣西尔维斯特学院事件两年后，学校再次陷入寂静。', '一名学生找到了释放校工的方法。他又回到了走廊，寻找新的猎物。', '莉莉被困在学校里。她必须找回14本旧书才能逃出去并终结诅咒。校工已经开始追踪她……'],
+    gameOverTitle: '游戏结束 · 莉莉被抓住了', gameOverMessage: '校工再次封锁了学校。这次逃跑失败了。',
+    escapedTitle: '诅咒终结', escapedMessage: '找齐14本书后，莉莉封印了诅咒，再次制伏校工，并成功逃离学校。',
+    bookProgress: '书籍', caughtStatus: '校工抓住了莉莉！', bookFound: '已找到一本书',
+    controls: 'WASD移动 · 鼠标视角 · E开门/拾取书本 · F手电筒 · Shift奔跑 · H躲藏 · Esc暂停',
   },
 };

@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowLeft, Eye, Flashlight, Pause, Play } from 'lucide-react';
+import { ArrowLeft, Eye, Flashlight, Pause, Play, RotateCcw } from 'lucide-react';
 import { ROOMS } from '../game/worldData';
 import { soundEngine } from '../audio/soundEngine';
 import { ControlMode, Language, RoomDefinition, RoomId, WorldProp } from '../types/game';
 import { TRANSLATIONS } from '../i18n/translations';
+import { LILY_3D_TRANSLATIONS } from '../i18n/threeDModTranslations';
 
 interface ThreeDModGameProps {
   language: Language;
@@ -17,7 +18,7 @@ const SCALE = 0.62;
 const WALL_HEIGHT = 3.25;
 const PLAYER_HEIGHT = 1.68;
 const doorStateId = (roomId: RoomId, doorId: string) => `${roomId}:${doorId}`;
-const START_LOCATIONS: RoomId[] = ['atrium', 'ls_entrance', 'es_f3_lounge', 'es2_atrium', 'es4_atrium', 'es5_f2_hall', 'es5_home_upstairs', 'rc_chapel', 'fg_foyer', 'wl_main_foyer'];
+const LILY_BOOK_ROOMS: RoomId[] = ['atrium', 'classroom', 'library', 'infirmary', 'director', 'f2_corridor', 'cafeteria', 'locker_hall', 'lab', 'courtyard', 'f2_art_room', 'f2_music_archive', 'f3_lounge', 'computer_lab'];
 const STORY_PICKUP_ITEMS: Readonly<Record<string, string>> = {
   classroom_teacher_desk: 'music_key', infirmary_piano: 'lab_key',
   library_bronze_seal: 'bronze_seal', lab_silver_seal: 'silver_seal',
@@ -75,6 +76,85 @@ function canHunterOccupy(room: RoomDefinition, solids: WorldProp[], x: number, z
     const center = roomPoint(prop.x, prop.y, prop.w, prop.h, room);
     return Math.abs(x - center.x) < Math.max(0.33, prop.w * SCALE * 0.39) + 0.25 && Math.abs(z - center.z) < Math.max(0.33, prop.h * SCALE * 0.39) + 0.25;
   });
+}
+type HunterStateForWakeup = {
+  hunterActive: boolean; hunterWarmup: number; hunterRoom: RoomId;
+  hunterMood: 'stalking' | 'searching' | 'chasing';
+};
+function queueHunter(state: HunterStateForWakeup, roomId: RoomId, delaySeconds = 6) {
+  if (state.hunterActive) return;
+  state.hunterRoom = roomId;
+  state.hunterWarmup = Math.max(state.hunterWarmup, delaySeconds);
+  state.hunterMood = 'stalking';
+}
+function findHunterSpawn(room: RoomDefinition, solids: WorldProp[], fromX: number, fromZ: number) {
+  let best = { x: 0, z: 0, distance: -1 };
+  for (const fractionX of [-0.72, -0.48, -0.24, 0, 0.24, 0.48, 0.72]) {
+    for (const fractionZ of [-0.72, -0.48, -0.24, 0, 0.24, 0.48, 0.72]) {
+      const x = room.width * SCALE / 2 * fractionX;
+      const z = room.height * SCALE / 2 * fractionZ;
+      if (!canHunterOccupy(room, solids, x, z)) continue;
+      const distance = Math.hypot(x - fromX, z - fromZ);
+      if (distance > best.distance) best = { x, z, distance };
+    }
+  }
+  return { x: best.x, z: best.z };
+}
+function findHunterArrivalSpot(room: RoomDefinition, solids: WorldProp[], fromX: number, fromZ: number) {
+  let nearest: { x: number; z: number; distance: number } | null = null;
+  for (const fractionX of [-0.72, -0.48, -0.24, 0, 0.24, 0.48, 0.72]) {
+    for (const fractionZ of [-0.72, -0.48, -0.24, 0, 0.24, 0.48, 0.72]) {
+      const x = room.width * SCALE / 2 * fractionX;
+      const z = room.height * SCALE / 2 * fractionZ;
+      const distance = Math.hypot(x - fromX, z - fromZ);
+      if (distance < 2.2 || !canHunterOccupy(room, solids, x, z)) continue;
+      if (!nearest || distance < nearest.distance) nearest = { x, z, distance };
+    }
+  }
+  return nearest ?? findHunterSpawn(room, solids, fromX, fromZ);
+}
+function findLilyBookSpot(room: RoomDefinition, solids: WorldProp[], index: number) {
+  const candidates: Array<{ x: number; y: number; distance: number }> = [];
+  for (let y = 1.25; y < room.height - 1; y += 1.35) {
+    for (let x = 1.25; x < room.width - 1; x += 1.35) {
+      const point = roomPoint(x, y, 0, 0, room);
+      if (!canHunterOccupy(room, solids, point.x, point.z)) continue;
+      candidates.push({ x, y, distance: Math.hypot(point.x - roomPoint(room.spawnX, room.spawnY, 0, 0, room).x, point.z - roomPoint(room.spawnX, room.spawnY, 0, 0, room).z) });
+    }
+  }
+  candidates.sort((a, b) => b.distance - a.distance);
+  return candidates.length ? candidates[index % Math.min(candidates.length, 4)] : { x: room.width / 2, y: room.height / 2, distance: 0 };
+}
+function buildLilyBook(prop: WorldProp, room: RoomDefinition, index: number): THREE.Group {
+  const pickup = new THREE.Group();
+  pickup.name = prop.id;
+  pickup.userData.prop = prop;
+  const point = roomPoint(prop.x, prop.y, 0, 0, room);
+  pickup.position.set(point.x, 0.42, point.z);
+  pickup.rotation.y = (index % 5 - 2) * 0.16;
+  const cover = new THREE.MeshStandardMaterial({ color: [0x713e39, 0x41556b, 0x74633d, 0x503c5d][index % 4], roughness: 0.78, metalness: 0.04, emissive: 0x261316, emissiveIntensity: 0.18 });
+  const pages = new THREE.MeshStandardMaterial({ color: 0xc7b99b, roughness: 0.95 });
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.29), cover);
+  spine.position.x = -0.12;
+  const block = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.19, 0.27), pages);
+  block.position.x = 0.02;
+  const front = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.3), cover);
+  front.position.set(0.02, 0.1, 0);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.3), cover);
+  back.position.set(0.02, -0.1, 0);
+  const seal = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), new THREE.MeshBasicMaterial({ color: 0xe9d19b }));
+  seal.rotation.x = -Math.PI / 2;
+  seal.position.set(0.03, 0.115, 0);
+  [spine, block, front, back, seal].forEach((mesh) => {
+    mesh.userData.prop = prop;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    pickup.add(mesh);
+  });
+  const glow = new THREE.PointLight(0xe6bd73, 0.24, 2.1);
+  glow.position.y = 0.32;
+  pickup.add(glow);
+  return pickup;
 }
 
 const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; inspect: string; hide: string; run: string; crouch: string; noTarget: string; locked: string; objective: string; escaped: string; caught: string; resume: string; sanity: string; menu: string; hint: string }> = {
@@ -886,6 +966,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
 
 export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlMode, onBack, playerName }) => {
   const t = UI[language] ?? UI.en;
+  const storyCopy = LILY_3D_TRANSLATIONS[language] ?? LILY_3D_TRANSLATIONS['pt-PT'];
   const mountRef = useRef<HTMLDivElement>(null);
   const keyRef = useRef(new Set<string>());
   const dragRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -895,17 +976,17 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const joyOriginRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const storyLineIndexRef = useRef(-1);
   const storyLinesRef = useRef<string[]>([]);
-  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, hunterActive: false, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
+  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
   const [roomId, setRoomId] = useState<RoomId>('atrium');
-  const [selectedStart, setSelectedStart] = useState<RoomId>('atrium');
   const [torchOn, setTorchOn] = useState(true);
   const [stamina, setStamina] = useState(100);
   const [battery, setBattery] = useState(100);
   const [canInteract, setCanInteract] = useState(false);
   const [status, setStatus] = useState('');
   const [sanity, setSanity] = useState(100);
+  const [bookCount, setBookCount] = useState(0);
   const [endingChoice, setEndingChoice] = useState(false);
   const [safeCodeOpen, setSafeCodeOpen] = useState(false);
   const [safeCode, setSafeCode] = useState('');
@@ -1070,13 +1151,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     // Aim at a visible prop first; only use the nearby doorway when no prop is targeted.
     if (!hit && closestDoor) {
       const { door } = closestDoor;
-      if (door.lockedBy && !game.items.has(door.lockedBy)) {
-        const lockKeys: Record<string, string> = { lab_key: 'locked_lab', music_key: 'locked_infirmary', floor2_key: 'locked_floor2', council_sigil: 'locked_council', floor4_key: 'locked_floor4', floor5_key: 'locked_floor5', attic_key: 'locked_attic' };
-        const lockText = (TRANSLATIONS[language].story as Record<string, string>)[lockKeys[door.lockedBy] ?? `locked_${door.lockedBy}`];
-        showStatus(lockText || t.locked);
-        return;
-      }
-      if (door.secretFlag && !game.items.has(door.secretFlag)) { showStatus(t.locked); return; }
       const key = doorStateId(game.roomId, door.id);
       const isOpen = game.openDoors.has(key);
       if (isOpen) game.openDoors.delete(key);
@@ -1092,9 +1166,33 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     if (!hit) { showStatus(t.noTarget); return; }
     const prop = hit.object.userData.prop as WorldProp | undefined;
     if (!prop) { showStatus(t.noTarget); return; }
-    if (prop.type === 'main_gate') { openGate(); return; }
     const key = `${game.roomId}:${prop.id}`;
     const action = prop.interactId ?? '';
+    if (action.startsWith('lily_book_')) {
+      if (game.items.has(action)) return;
+      game.items.add(action);
+      game.booksCollected = Math.min(14, game.booksCollected + 1);
+      setBookCount(game.booksCollected);
+      soundEngine.playItemPickup();
+      const pickup = roomGroupState.current?.getObjectByName(prop.id);
+      if (pickup) pickup.visible = false;
+      if (game.booksCollected >= 14) {
+        game.escaped = true; game.active = false; game.paused = true; game.hunterActive = false;
+        setEndingText(storyCopy.escapedMessage); setActive(false); setPaused(true); setEscaped(true);
+        showStatus(storyCopy.escapedTitle);
+        soundEngine.stopAmbientDrone(); soundEngine.playCertificateFanfare();
+        if (document.pointerLockElement) document.exitPointerLock();
+      } else {
+        showStatus(`${storyCopy.bookFound} · ${game.booksCollected}/14`);
+        game.noiseTimer = Math.max(game.noiseTimer, 2.4);
+        if (cameraState.current) { game.noiseX = cameraState.current.position.x; game.noiseZ = cameraState.current.position.z; }
+      }
+      return;
+    }
+    if (prop.type === 'main_gate') { showStatus(storyCopy.objective); return; }
+    if (action === 'hide_locker') { toggleHide(); return; }
+    // This is a standalone Lily story: legacy seals, keys and chapter puzzles are scenery only.
+    if (action) { showStatus(t.noTarget); return; }
     if (STORY_PICKUP_ITEMS[action]) {
       const item = STORY_PICKUP_ITEMS[action];
       if (!game.items.has(item)) {
@@ -1107,8 +1205,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         const itemName = TRANSLATIONS[language].items[item as keyof typeof TRANSLATIONS[typeof language]['items']]?.name ?? item.replaceAll('_', ' ');
         showStatus(`${itemName} · ${seals}/3 ${language === 'en' ? 'Seals' : 'Selos'}`);
         if (item === 'bronze_seal' || item === 'silver_seal' || item === 'gold_seal') {
-          game.hunterActive = true;
-          game.hunterRoom = game.roomId;
+          queueHunter(game, game.roomId, 9);
           game.noiseTimer = 7;
           game.noiseX = playerX;
           game.noiseZ = playerZ;
@@ -1141,7 +1238,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         return;
       }
       game.items.add('f2_rescued');
-      game.hunterActive = true; game.hunterRoom = 'atrium'; game.noiseTimer = 0;
+      queueHunter(game, 'atrium', 12); game.noiseTimer = 0;
       showStatus(`${TRANSLATIONS[language].story.f2_yumo_rescue_1} ${TRANSLATIONS[language].story.f2_yumo_rescue_2}`);
       soundEngine.playDoorCreak();
       return;
@@ -1249,9 +1346,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       if (!game.items.has('f4_power_on')) { showStatus(TRANSLATIONS[language].story.f4_theater_no_power); return; }
       game.items.add('floor5_key');
       showStatus(TRANSLATIONS[language].story.f4_theater_key_ambush);
-      game.hunterActive = true;
-      game.hunterRoom = game.roomId;
-      game.noiseTimer = 8;
+      queueHunter(game, game.roomId, 8);
+      game.noiseTimer = 5;
       soundEngine.playChaseSting();
       return;
     }
@@ -1337,42 +1433,38 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     }
     // Record inspected scenery silently; never expose secret or hide-spot labels in the HUD.
     game.records.add(key);
-  }, [language, openGate, showStatus, t.noTarget, t.locked]);
+  }, [language, openGate, showStatus, t.noTarget, t.locked, toggleHide, storyCopy]);
 
   const cameraState = useRef<THREE.PerspectiveCamera | null>(null);
   const rayState = useRef<THREE.Raycaster | null>(null);
   const roomGroupState = useRef<THREE.Group | null>(null);
   const startGame = useCallback(() => {
     const game = stateRef.current;
-    const startRoom = ROOMS[selectedStart];
+    const startRoom: RoomId = 'atrium';
     game.active = true;
-    game.paused = selectedStart === 'atrium';
-    game.roomId = selectedStart;
-    game.visited.clear(); game.visited.add(selectedStart);
-    game.items.clear(); game.records.clear(); game.openDoors.clear(); game.battery = 100;
-    game.hunterActive = true;
-    game.hunterRoom = selectedStart;
-    game.sanity = 100; game.stamina = 100; game.hidden = false; game.caught = false; game.escaped = false;
-    setRoomId(selectedStart); setSanity(100); setStamina(100); setBattery(100); setCanInteract(false); setHidden(false); setCaught(false); setEscaped(false);
-    setActive(true); setPaused(game.paused);
-    const spawn = roomPoint(startRoom.spawnX, startRoom.spawnY, 0, 0, startRoom);
+    game.paused = true;
+    game.roomId = startRoom;
+    game.visited.clear(); game.visited.add(startRoom);
+    game.items.clear(); game.records.clear(); game.openDoors.clear(); game.battery = 100; game.booksCollected = 0;
+    game.hunterActive = false; game.hunterWarmup = 24; game.hunterArrivalDelay = 0;
+    game.hunterRoom = startRoom; game.hunterMood = 'stalking'; game.noiseTimer = 0; game.attackCooldown = 0;
+    game.sanity = 100; game.stamina = 100; game.hidden = false; game.crouched = false; game.caught = false; game.escaped = false;
+    setRoomId(startRoom); setSanity(100); setStamina(100); setBattery(100); setBookCount(0); setCanInteract(false); setHidden(false); setCaught(false); setEscaped(false); setPaused(true); setActive(true);
+    const spawn = roomPoint(ROOMS.atrium.spawnX, ROOMS.atrium.spawnY, 0, 0, ROOMS.atrium);
     cameraState.current?.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
-    const firstDoor = startRoom.doors.reduce<RoomDefinition['doors'][number] | null>((closest, door) => {
-      const point = doorPoint(door, startRoom);
-      return !closest || Math.hypot(point.x - spawn.x, point.z - spawn.z) < Math.hypot(doorPoint(closest, startRoom).x - spawn.x, doorPoint(closest, startRoom).z - spawn.z) ? door : closest;
+    const firstDoor = ROOMS.atrium.doors.reduce<RoomDefinition['doors'][number] | null>((closest, door) => {
+      const point = doorPoint(door, ROOMS.atrium);
+      return !closest || Math.hypot(point.x - spawn.x, point.z - spawn.z) < Math.hypot(doorPoint(closest, ROOMS.atrium).x - spawn.x, doorPoint(closest, ROOMS.atrium).z - spawn.z) ? door : closest;
     }, null);
     if (firstDoor) {
-      const point = doorPoint(firstDoor, startRoom);
+      const point = doorPoint(firstDoor, ROOMS.atrium);
       game.yaw = Math.atan2(-(point.x - spawn.x), -(point.z - spawn.z));
     } else game.yaw = 0;
     game.pitch = 0;
     if (cameraState.current) cameraState.current.rotation.set(0, game.yaw, 0);
     soundEngine.startAmbientDrone(false);
-    if (selectedStart === 'atrium') {
-      const story = TRANSLATIONS[language].story;
-      startStoryLines([story.intro_1, story.intro_2.replace('{name}', playerName || ''), story.intro_3]);
-    }
-  }, [language, playerName, selectedStart, startStoryLines]);
+    startStoryLines(storyCopy.introLines);
+  }, [startStoryLines, storyCopy.introLines]);
   const resumeGame = useCallback(() => {
     stateRef.current.paused = false;
     setPaused(false);
@@ -1411,7 +1503,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         showStatus(TRANSLATIONS[language].story.f4_obs_puzzle_solved);
       } else if (codeChallenge === 'bell') {
         game.items.add('clock_gear_2');
-        game.hunterActive = true; game.hunterRoom = game.roomId; game.noiseTimer = 8;
+        queueHunter(game, game.roomId, 8); game.noiseTimer = 5;
         showStatus(TRANSLATIONS[language].story.f6_bell_solved);
         soundEngine.playBellToll(); soundEngine.playChaseSting();
       } else if (codeChallenge === 'es2_board') {
@@ -1421,7 +1513,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       } else if (codeChallenge === 'es4_board') {
         game.items.add('es4_dir_key'); showStatus(TRANSLATIONS[language].story.es4_board_solved);
       } else if (codeChallenge === 'es4_ritual') {
-        game.items.add('es4_watcher_awakened'); game.items.add('es4_f2_key'); game.hunterActive = true; game.hunterRoom = game.roomId;
+        game.items.add('es4_watcher_awakened'); game.items.add('es4_f2_key'); queueHunter(game, game.roomId, 10);
         showStatus(TRANSLATIONS[language].story.es4_watcher_birth_1); soundEngine.playChaseSting();
       } else if (codeChallenge === 'es4_masks') {
         game.items.add('es4_f3_key'); showStatus(TRANSLATIONS[language].story.es4_f2_masks_solved);
@@ -1453,9 +1545,9 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
   const restartRun = useCallback(() => {
     soundEngine.stopAmbientDrone();
-    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, hunterActive: false, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
+    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
     keyRef.current.clear();
-    setActive(false); setPaused(false); setRoomId('atrium'); setTorchOn(true); setStatus(''); setSanity(100); setStamina(100); setBattery(100); setCanInteract(false); setHidden(false); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); storyLineIndexRef.current = -1; setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
+    setActive(false); setPaused(false); setRoomId('atrium'); setTorchOn(true); setStatus(''); setSanity(100); setStamina(100); setBattery(100); setBookCount(0); setCanInteract(false); setHidden(false); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); storyLineIndexRef.current = -1; setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
   }, []);
 
   useEffect(() => {
@@ -1463,8 +1555,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     if (!mount) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x09090d);
-    scene.fog = new THREE.FogExp2(0x09090d, 0.0085);
-    scene.add(new THREE.HemisphereLight(0xa7b5c8, 0x21171a, 0.62));
+    scene.fog = new THREE.FogExp2(0x09090d, 0.0105);
+    scene.add(new THREE.HemisphereLight(0x9aa8bb, 0x171116, 0.52));
     const camera = new THREE.PerspectiveCamera(74, 1, 0.06, 90);
     const initialRoom = ROOMS.atrium;
     const spawn = roomPoint(initialRoom.spawnX, initialRoom.spawnY, 0, 0, initialRoom);
@@ -1474,7 +1566,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, controlMode === 'touch' ? 1.1 : 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.className = 'block h-full w-full outline-none';
@@ -1522,7 +1614,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     camera.add(freeHand);
     const raycaster = new THREE.Raycaster();
     rayState.current = raycaster;
-    const ambient = new THREE.AmbientLight(0x828b99, 0.34);
+    const ambient = new THREE.AmbientLight(0x68717e, 0.24);
     scene.add(ambient);
     let roomIdNow: RoomId = 'atrium';
     let patrolDoorIndex = 0;
@@ -1536,6 +1628,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((m) => m.dispose()); else object.material.dispose(); }
         });
       }
+      const room = ROOMS[id];
       const built = buildRoom(scene, id, stateRef.current.visited, stateRef.current.openDoors, language);
       group = built.group;
       ROOMS[id].props.forEach((prop) => {
@@ -1545,25 +1638,25 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (object) object.visible = false;
         }
       });
+      const lilyBookIndex = LILY_BOOK_ROOMS.indexOf(id);
+      if (lilyBookIndex >= 0) {
+        const bookId = `lily_book_${String(lilyBookIndex + 1).padStart(2, '0')}`;
+        if (!stateRef.current.items.has(bookId)) {
+          const spot = findLilyBookSpot(room, built.solids, lilyBookIndex);
+          const pickup = buildLilyBook({ id: bookId, type: 'desk', x: spot.x, y: spot.y, w: 0.5, h: 0.5, solid: false, interactId: bookId }, room, lilyBookIndex);
+          group.add(pickup);
+        }
+      }
       const hunter = group.getObjectByName('3d-hunter');
-      const room = ROOMS[id];
       if (hunter) {
         const state = stateRef.current;
-        const hunterInRoom = state.hunterActive && state.hunterRoom === id && !room.isSafeRoom;
+        const hunterInRoom = state.hunterActive && state.hunterArrivalDelay <= 0 && state.hunterRoom === id && !room.isSafeRoom;
         hunter.visible = hunterInRoom;
         hunter.position.set(room.width * SCALE * 0.34, 0, -room.height * SCALE * 0.34);
         if (hunterInRoom && state.active && cameraState.current) {
           const entry = cameraState.current.position;
-          let chosen: { x: number; z: number } | null = null;
-          for (const radius of [1.7, 2.3, 3.0, 3.7]) {
-            for (let i = 0; i < 12; i++) {
-              const angle = i * Math.PI / 6;
-              const candidate = { x: entry.x + Math.cos(angle) * radius, z: entry.z + Math.sin(angle) * radius };
-              if (canHunterOccupy(room, built.solids, candidate.x, candidate.z)) { chosen = candidate; break; }
-            }
-            if (chosen) break;
-          }
-          if (chosen) hunter.position.set(chosen.x, 0, chosen.z);
+          const spawn = findHunterSpawn(room, built.solids, entry.x, entry.z);
+          hunter.position.set(spawn.x, 0, spawn.z);
         }
       }
       roomGroupState.current = group;
@@ -1721,9 +1814,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const portalAlong = vertical ? portal.z : portal.x;
           const aligned = Math.abs(along - portalAlong) < span / 2 - 0.18;
           if (!aligned) return;
-          const blockedByKey = Boolean(door.lockedBy && !state.items.has(door.lockedBy));
-          const blockedSecret = Boolean(door.secretFlag && !state.items.has(door.secretFlag));
-          const canPass = state.openDoors.has(doorStateId(roomIdNow, door.id)) && !blockedByKey && !blockedSecret;
+          const canPass = state.openDoors.has(doorStateId(roomIdNow, door.id));
           if (side === 'inner') {
             const currentAxis = vertical ? previousPosition.x : previousPosition.z;
             const nextAxis = vertical ? nextX : nextZ;
@@ -1766,8 +1857,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const span = Math.max(1.02, (vertical ? door.h : door.w) * SCALE);
           if (Math.abs((vertical ? camera.position.z : camera.position.x) - (vertical ? portal.z : portal.x)) > span / 2 - 0.18) return false;
           if (!state.openDoors.has(doorStateId(roomIdNow, door.id))) return false;
-          if (door.lockedBy && !state.items.has(door.lockedBy)) return false;
-          if (door.secretFlag && !state.items.has(door.secretFlag)) return false;
           if (side === 'inner') {
             const before = vertical ? previousPosition.x - portal.x : previousPosition.z - portal.z;
             const after = vertical ? camera.position.x - portal.x : camera.position.z - portal.z;
@@ -1782,7 +1871,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const target = roomPoint(exitDoor.targetX, exitDoor.targetY, 0, 0, targetRoom);
           state.roomId = exitDoor.targetRoom;
           state.visited.add(exitDoor.targetRoom);
-          if (state.hunterActive) state.hunterRoom = exitDoor.targetRoom;
+          if (state.hunterActive) { state.hunterRoom = exitDoor.targetRoom; state.hunterArrivalDelay = 1.8; }
           state.noiseTimer = 2.2; state.noiseX = target.x; state.noiseZ = target.z;
           camera.position.set(target.x, PLAYER_HEIGHT, target.z);
           setRoomId(exitDoor.targetRoom);
@@ -1809,7 +1898,25 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         }
         state.damageFlash = Math.max(0, state.damageFlash - dt);
         const hunter = group?.getObjectByName('3d-hunter');
-        const hunterPresent = Boolean(hunter && state.hunterActive && state.hunterRoom === roomIdNow && !ROOMS[roomIdNow].isSafeRoom);
+        if (state.hunterArrivalDelay > 0) {
+          state.hunterArrivalDelay = Math.max(0, state.hunterArrivalDelay - dt);
+          if (state.hunterArrivalDelay === 0 && state.hunterRoom === roomIdNow && hunter && !ROOMS[roomIdNow].isSafeRoom) {
+            const spawn = findHunterArrivalSpot(ROOMS[roomIdNow], solids, camera.position.x, camera.position.z);
+            hunter.position.set(spawn.x, 0, spawn.z);
+          }
+        }
+        if (!state.hunterActive && state.hunterWarmup > 0) {
+          state.hunterWarmup = Math.max(0, state.hunterWarmup - dt);
+          if (state.hunterWarmup === 0) {
+            state.hunterActive = true;
+            state.hunterRoom = roomIdNow;
+            if (!ROOMS[roomIdNow].isSafeRoom && hunter) {
+              const spawn = findHunterSpawn(ROOMS[roomIdNow], solids, camera.position.x, camera.position.z);
+              hunter.position.set(spawn.x, 0, spawn.z);
+            }
+          }
+        }
+        const hunterPresent = Boolean(hunter && state.hunterActive && state.hunterArrivalDelay <= 0 && state.hunterRoom === roomIdNow && !ROOMS[roomIdNow].isSafeRoom);
         if (hunter) hunter.visible = hunterPresent;
         if (hunter && hunterPresent) {
           const gaitSpeed = state.hunterMood === 'chasing' ? 0.017 : state.hunterMood === 'searching' ? 0.01 : 0.006;
@@ -1845,10 +1952,10 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             lastSightCheck = now;
           }
           const visibilityRange = state.crouched
-            ? (state.torchOn ? 5.5 : 3.8)
+            ? (state.torchOn ? 4.5 : 3.2)
             : sprinting
-              ? (state.torchOn ? 19 : 15)
-              : (state.torchOn ? 14 : 9.5);
+              ? (state.torchOn ? 13 : 10)
+              : (state.torchOn ? 9 : 6.5);
           const seesPlayer = hunterHasSight && !state.hidden && distance < visibilityRange;
           const heardPlayer = state.noiseTimer > 0;
           const nextMood = seesPlayer ? 'chasing' : heardPlayer ? 'searching' : 'stalking';
@@ -1857,7 +1964,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (seesPlayer || heardPlayer) {
             if (seesPlayer) hunterTarget.set(camera.position.x, 0, camera.position.z);
             else hunterTarget.set(state.noiseX, 0, state.noiseZ);
-            const speed = state.hunterMood === 'chasing' ? 3.35 + state.items.size * 0.04 : 0.82;
+            const speed = state.hunterMood === 'chasing' ? 2.05 + Math.min(state.items.size, 8) * 0.025 : 0.68;
             walkHunterToward(hunterTarget.x, hunterTarget.z, speed);
           } else {
             // Quietly patrol this room's existing door route instead of homing in through walls.
@@ -1877,22 +1984,12 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           soundEngine.updateHeartbeat(currentDistance * 48, false);
           soundEngine.playStalkerFootstep(state.hunterMood === 'chasing', currentDistance * 48);
           soundEngine.updateMusicState(state.hunterMood === 'chasing', false);
-          if (currentDistance < 1.2 && !state.hidden && state.attackCooldown <= 0) {
-            state.sanity = Math.max(0, state.sanity - 24);
-            state.attackCooldown = 1.45;
-            state.damageFlash = 0.45;
-            setDamageFlash(true);
-            window.setTimeout(() => setDamageFlash(false), 300);
-            soundEngine.playThunderFlash();
-            showStatus(language === 'en' ? 'The faceless presence is breaking your mind. Lose its trail!' : 'A presença sem rosto está a quebrar-te a mente. Perde-a de vista!');
-            if (state.sanity <= 0) {
-              state.caught = true;
-              state.active = false;
-              state.paused = true;
-              setActive(false);
-              setCaught(true);
-              if (document.pointerLockElement) document.exitPointerLock();
-            }
+          if (currentDistance < 0.72 && !state.hidden && state.attackCooldown <= 0) {
+            state.caught = true; state.active = false; state.paused = true; state.attackCooldown = 99;
+            setActive(false); setPaused(true); setCaught(true); setDamageFlash(true);
+            soundEngine.playThunderFlash(); soundEngine.stopAmbientDrone();
+            showStatus(storyCopy.caughtStatus);
+            if (document.pointerLockElement) document.exitPointerLock();
           }
         } else {
           soundEngine.updateHeartbeat(10000, false);
@@ -1901,12 +1998,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         if (ROOMS[roomIdNow].isSafeRoom) state.hunterMood = 'stalking';
         const roomFear = ROOMS[roomIdNow].isSafeRoom ? -1.6 : 0.12;
         const fearDrain = roomFear + (state.hunterMood === 'chasing' ? 2.3 : state.hunterMood === 'searching' ? 0.8 : 0) + (!state.torchOn ? 0.7 : 0);
-        state.sanity = clamp(state.sanity - fearDrain * dt, 0, 100);
-        if (state.sanity <= 0 && !state.caught) {
-          state.caught = true; state.active = false; state.paused = true;
-          setActive(false); setCaught(true);
-          if (document.pointerLockElement) document.exitPointerLock();
-        }
+        state.sanity = clamp(state.sanity - fearDrain * dt, 20, 100);
         if (now - lastHudUpdate > 140) {
           setSanity(state.sanity);
           setStamina(state.stamina);
@@ -2009,7 +2101,11 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       <div ref={mountRef} className="absolute inset-0" onClick={() => { if (active && !paused && storyLineIndex < 0 && controlMode !== 'touch' && !document.pointerLockElement) mountRef.current?.querySelector('canvas')?.requestPointerLock?.(); }} />
       <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent 34%, rgba(32,0,5,${0.24 + (100 - sanity) / 165}) 100%)` }} />
       {active && !paused && <>
-        <div className="pointer-events-none absolute left-4 top-4 w-40 space-y-2 sm:left-7 sm:top-6 sm:w-48">
+        <div className="pointer-events-none absolute left-4 top-4 w-44 space-y-2 sm:left-7 sm:top-6 sm:w-52">
+          <div className="border border-amber-200/15 bg-black/50 px-3 py-2 backdrop-blur-sm">
+            <div className="flex items-center justify-between text-[9px] font-semibold tracking-[.2em] text-amber-100"><span>{storyCopy.bookProgress}</span><span>{bookCount}/14</span></div>
+            <div className="mt-1 h-1 overflow-hidden bg-black/80"><div className="h-full bg-gradient-to-r from-amber-700 to-amber-200 transition-[width] duration-300" style={{ width: `${bookCount / 14 * 100}%` }} /></div>
+          </div>
           <div>
             <div className="mb-1 flex justify-between text-[9px] font-semibold tracking-[.24em] text-red-100/75"><span>{t.sanity}</span><span>{Math.round(sanity)}</span></div>
             <div className="h-1 overflow-hidden bg-black/70"><div className={`h-full transition-[width] duration-300 ${sanity < 30 ? 'bg-red-500' : sanity < 60 ? 'bg-amber-300' : 'bg-stone-200'}`} style={{ width: `${sanity}%` }} /></div>
@@ -2030,6 +2126,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         <div className="pointer-events-none absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2"><i className="absolute left-1/2 top-0 h-2.5 w-px -translate-x-1/2 bg-white/70"/><i className="absolute left-0 top-1/2 h-px w-2.5 -translate-y-1/2 bg-white/70"/></div>
         {canInteract && <div className="pointer-events-none absolute left-1/2 top-[calc(50%+16px)] -translate-x-1/2 border border-white/15 bg-black/65 px-3 py-1 text-[9px] font-semibold tracking-[.14em] text-white/90 shadow-lg backdrop-blur-sm">{controlMode === 'touch' ? t.inspect.toUpperCase() : `E · ${t.inspect.toUpperCase()}`}</div>}
         {status && <div className="pointer-events-none absolute bottom-16 left-1/2 max-w-[88vw] -translate-x-1/2 border border-white/10 bg-black/60 px-4 py-2 text-center text-xs text-zinc-100 shadow-lg backdrop-blur">{status}</div>}
+        {controlMode !== 'touch' && <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 border border-white/10 bg-black/45 px-3 py-1 text-[9px] tracking-wide text-white/55">{storyCopy.controls}</div>}
       </>}
 
       {controlMode === 'touch' && active && !paused && storyLineIndex < 0 && <div className="absolute inset-0 pointer-events-none">
@@ -2043,18 +2140,19 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         </div>
       </div>}
 
-      {!active && !escaped && !caught && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[1px]">
-        <div className="w-full max-w-sm border border-red-950/70 bg-[#09090cf0] px-6 py-7 text-center shadow-[0_25px_90px_rgba(0,0,0,.8)]">
-          <p className="text-[9px] tracking-[.32em] text-red-300">MALDIÇÃO ESTUDANTIL</p>
-          <h1 className="mt-3 font-display text-2xl font-bold tracking-wide text-[#eee8e0]">{t.title}</h1>
-          <p className="mt-2 text-xs text-zinc-400">{t.subtitle}</p>
-          <p className="mt-4 text-xs leading-relaxed text-zinc-300">{selectedStart === 'atrium' ? t.objective : language === 'en' ? 'Explore this original school chapter: search rooms, solve puzzles, find keys and use hiding places.' : language === 'pt-BR' ? 'Explore este capítulo original: procure salas, resolva enigmas, encontre chaves e use esconderijos.' : language === 'es' ? 'Explora este capítulo original: busca salas, resuelve puzles, encuentra llaves y usa escondites.' : language === 'fr' ? 'Explorez ce chapitre original : fouillez les salles, résolvez des énigmes, trouvez des clés et cachettes.' : language === 'it' ? 'Esplora questo capitolo originale: cerca nelle stanze, risolvi enigmi, trova chiavi e nascondigli.' : language === 'zh-CN' ? '探索原有章节：搜寻房间、解开谜题、寻找钥匙并利用藏身处。' : 'Explora este capítulo original: procura salas, resolve enigmas, encontra chaves e usa esconderijos.'}</p>
-          <p className="mt-4 text-left text-[9px] font-semibold tracking-[.2em] text-red-200">{language === 'en' ? 'CHOOSE A SCHOOL / CHAPTER' : language === 'es' ? 'ELIGE ESCUELA / CAPÍTULO' : language === 'fr' ? 'CHOISIR ÉCOLE / CHAPITRE' : language === 'it' ? 'SCEGLI SCUOLA / CAPITOLO' : language === 'zh-CN' ? '选择学校 / 章节' : 'ESCOLHE ESCOLA / CAPÍTULO'}</p>
-          <div className="mt-2 grid max-h-[32vh] grid-cols-2 gap-1.5 overflow-y-auto pr-1">
-            {START_LOCATIONS.map((start) => <button key={start} type="button" onClick={() => setSelectedStart(start)} className={`min-h-9 border px-2 py-1 text-[10px] leading-tight transition ${selectedStart === start ? 'border-red-400/70 bg-red-950/65 text-white' : 'border-zinc-700 bg-black/35 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200'}`}>{TRANSLATIONS[language].rooms[start] ?? start.replaceAll('_', ' ')}</button>)}
+      {!active && !escaped && !caught && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
+        <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto border border-red-950/80 bg-[#08080cf2] px-6 py-7 text-center shadow-[0_25px_90px_rgba(0,0,0,.9)] sm:px-9 sm:py-9">
+          <p className="text-[9px] tracking-[.38em] text-red-300">HISTÓRIA EXTRA · 3D</p>
+          <h1 className="mt-3 font-display text-3xl font-bold tracking-[.12em] text-[#eee8e0] sm:text-4xl">{storyCopy.title}</h1>
+          <p className="mt-2 text-xs uppercase tracking-[.18em] text-zinc-500">{storyCopy.subtitle}</p>
+          <div className="my-5 h-px bg-gradient-to-r from-transparent via-red-900 to-transparent" />
+          <div className="space-y-3 text-left text-sm leading-relaxed text-zinc-300">
+            {storyCopy.introLines.map((line, index) => <p key={index}>{line}</p>)}
           </div>
-          <button onClick={startGame} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 border border-red-500/65 bg-red-950 px-5 text-sm font-semibold text-red-50 transition hover:bg-red-900"><Play className="h-4 w-4" />{t.start}</button>
-          <button onClick={onBack} className="mt-2 min-h-9 px-4 text-xs text-zinc-400 hover:text-white">{t.back}</button>
+          <p className="mt-5 border border-amber-900/40 bg-amber-950/20 p-3 text-xs font-semibold text-amber-100">{storyCopy.objective}</p>
+          <p className="mt-4 text-[10px] leading-relaxed text-zinc-500">{storyCopy.controls}</p>
+          <button onClick={startGame} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 border border-red-500/65 bg-red-950 px-5 text-sm font-semibold text-red-50 transition hover:bg-red-900"><Play className="h-4 w-4" />{storyCopy.start}</button>
+          <button onClick={onBack} className="mt-2 min-h-10 px-4 text-xs text-zinc-400 hover:text-white">{storyCopy.quit}</button>
         </div>
       </div>}
 
@@ -2072,7 +2170,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
       {paused && active && storyLineIndex < 0 && !safeCodeOpen && !endingChoice && !caught && !escaped && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"><div className="w-full max-w-xs border border-zinc-700/80 bg-[#101014] p-5 text-center"><h2 className="font-display text-xl text-white">{t.menu}</h2><button onClick={resumeGame} className="mt-4 flex min-h-10 w-full items-center justify-center gap-2 bg-red-900 px-4 text-sm font-semibold"><Play className="h-4 w-4" />{t.resume}</button><button onClick={() => { stateRef.current.active = false; setActive(false); setPaused(false); onBack(); }} className="mt-1 min-h-10 w-full text-xs text-zinc-400 hover:text-white">{t.back}</button></div></div>}
 
-      {(caught || escaped) && <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"><div className="w-full max-w-sm border border-red-800/70 bg-[#100d10] p-6 text-center shadow-2xl"><h2 className="font-display text-2xl text-white">{escaped ? t.escaped : t.caught}</h2><p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-400">{escaped ? endingText : `${t.sanity}: 0`}</p><button onClick={restartRun} className="mt-5 min-h-10 w-full bg-red-900 px-4 text-sm font-semibold">{t.start}</button><button onClick={onBack} className="mt-1 min-h-9 px-4 text-xs text-zinc-500 hover:text-white">{t.back}</button></div></div>}
+      {(caught || escaped) && <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"><div className={`w-full max-w-md border ${escaped ? 'border-emerald-700/70' : 'border-red-800/70'} bg-[#0b090df5] p-6 text-center shadow-2xl sm:p-8`}>
+        <p className={`text-[9px] tracking-[.35em] ${escaped ? 'text-emerald-300' : 'text-red-300'}`}>{escaped ? 'LILY · FUGA CONCLUÍDA' : 'SÃO SILVESTRE · 00:00'}</p>
+        <h2 className="mt-3 font-display text-2xl font-bold text-white sm:text-3xl">{escaped ? storyCopy.escapedTitle : storyCopy.gameOverTitle}</h2>
+        <p className="mt-3 text-sm leading-relaxed text-zinc-300">{escaped ? storyCopy.escapedMessage : storyCopy.gameOverMessage}</p>
+        {!escaped && <p className="mt-3 text-xs text-zinc-500">{storyCopy.bookProgress}: {bookCount}/14</p>}
+        <button onClick={() => { restartRun(); window.setTimeout(() => startGame(), 80); }} className="mt-6 min-h-11 w-full border border-red-500/70 bg-red-900 px-4 text-sm font-semibold text-white transition hover:bg-red-800"><RotateCcw className="mr-2 inline h-4 w-4" />{storyCopy.restart}</button>
+        <button onClick={onBack} className="mt-2 min-h-10 w-full text-xs text-zinc-400 transition hover:text-white">{storyCopy.quit}</button>
+      </div></div>}
     </div>
   );
 };
