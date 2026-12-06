@@ -1686,20 +1686,22 @@ function MainGameApp() {
             <div className="min-w-0">
               <div className="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
                 <Play className="w-4 h-4 text-sky-300 shrink-0" />
-                <span>{t.menuContinue}</span>
+                <span>{settings.threeDModEnabled ? `${t.menuContinue} · 2D` : t.menuContinue}</span>
               </div>
               <div className="text-[11px] text-sky-200/90 truncate mt-0.5">
-                {primarySave.slotKey.startsWith('slot_')
-                  ? `${t.saveSlotLabel} ${primarySave.slotKey.replace('slot_', '')} · `
-                  : ''}
-                {primarySave.extraChapter
-                  ? et.chapters[primarySave.extraChapter].title
-                  : primarySave.dlcChapter
-                    ? dt.chapters[primarySave.dlcChapter].title
-                    : primarySave.profile.name}{' '}
-                · {t.rooms[primarySave.roomId] ?? primarySave.roomId} ·{' '}
-                {t.difficulties[primarySave.difficulty].name} ·{' '}
-                {formatTime(Math.floor(primarySave.elapsedSeconds))}
+                {settings.threeDModEnabled
+                  ? THREE_D_MOD_TRANSLATIONS[settings.language].classicSaveHint
+                  : <>{primarySave.slotKey.startsWith('slot_')
+                      ? `${t.saveSlotLabel} ${primarySave.slotKey.replace('slot_', '')} · `
+                      : ''}
+                    {primarySave.extraChapter
+                      ? et.chapters[primarySave.extraChapter].title
+                      : primarySave.dlcChapter
+                        ? dt.chapters[primarySave.dlcChapter].title
+                        : primarySave.profile.name}{' '}
+                    · {t.rooms[primarySave.roomId] ?? primarySave.roomId} ·{' '}
+                    {t.difficulties[primarySave.difficulty].name} ·{' '}
+                    {formatTime(Math.floor(primarySave.elapsedSeconds))}</>}
               </div>
             </div>
             <span className="text-sky-300 shrink-0">→</span>
