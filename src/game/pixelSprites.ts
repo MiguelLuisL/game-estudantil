@@ -4,6 +4,70 @@ type FacingDir = 'down' | 'up' | 'left' | 'right';
 
 const INK_LINE = 'rgba(14, 10, 16, 0.88)';
 
+
+const CHARACTER_FRAME_WIDTH = 36;
+const CHARACTER_FRAME_HEIGHT = 48;
+const CHARACTER_PIXEL_SCALE = 0.56;
+const CHARACTER_ORIGIN_X = CHARACTER_FRAME_WIDTH / 2;
+const CHARACTER_ORIGIN_Y = 31;
+const CHARACTER_DRAW_WIDTH = 42;
+const CHARACTER_DRAW_HEIGHT = 56;
+
+let characterFrameCanvas: HTMLCanvasElement | null = null;
+let characterFrameContext: CanvasRenderingContext2D | null = null;
+
+/**
+ * Rasterize the detailed animation into a compact frame before enlarging it with
+ * nearest-neighbour sampling. This keeps movement expressive while matching the
+ * hand-painted, chunky pixel silhouettes in the reference screens.
+ */
+function drawPixelCharacter(
+  target: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  paint: (frame: CanvasRenderingContext2D) => void,
+  fallback?: () => void
+) {
+  if (typeof document === 'undefined') {
+    fallback?.();
+    return;
+  }
+  if (!characterFrameCanvas) {
+    characterFrameCanvas = document.createElement('canvas');
+    characterFrameCanvas.width = CHARACTER_FRAME_WIDTH;
+    characterFrameCanvas.height = CHARACTER_FRAME_HEIGHT;
+    characterFrameContext = characterFrameCanvas.getContext('2d');
+  }
+  const frame = characterFrameContext;
+  if (!characterFrameCanvas || !frame) {
+    fallback?.();
+    return;
+  }
+
+  frame.setTransform(1, 0, 0, 1, 0, 0);
+  frame.clearRect(0, 0, CHARACTER_FRAME_WIDTH, CHARACTER_FRAME_HEIGHT);
+  frame.imageSmoothingEnabled = true;
+  frame.save();
+  frame.translate(CHARACTER_ORIGIN_X, CHARACTER_ORIGIN_Y);
+  frame.scale(CHARACTER_PIXEL_SCALE, CHARACTER_PIXEL_SCALE);
+  paint(frame);
+  frame.restore();
+
+  const footAnchor =
+    ((CHARACTER_ORIGIN_Y + 12 * CHARACTER_PIXEL_SCALE) / CHARACTER_FRAME_HEIGHT) *
+    CHARACTER_DRAW_HEIGHT;
+  target.save();
+  target.imageSmoothingEnabled = false;
+  target.drawImage(
+    characterFrameCanvas,
+    x - CHARACTER_DRAW_WIDTH / 2,
+    y + 12 - footAnchor,
+    CHARACTER_DRAW_WIDTH,
+    CHARACTER_DRAW_HEIGHT
+  );
+  target.restore();
+}
+
 interface HorrorCharStyle {
   skinLight: string;
   skinMid: string;
@@ -147,6 +211,25 @@ function drawSmoothHeadSide(
  * anti-aliased Bezier silhouettes, multi-stop gradients, organic hair flow & natural stride)
  */
 function drawSmoothHorrorHuman(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  moving: boolean,
+  timeSec: number,
+  style: HorrorCharStyle,
+  invisible = false
+) {
+  drawPixelCharacter(
+    ctx,
+    x,
+    y,
+    (frame) => drawDetailedHorrorHuman(frame, 0, 0, angle, moving, timeSec, style, invisible),
+    () => drawDetailedHorrorHuman(ctx, x, y, angle, moving, timeSec, style, invisible)
+  );
+}
+
+function drawDetailedHorrorHuman(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -895,6 +978,23 @@ export function drawCollapsedStudentSprite(
   timeSec: number,
   opts?: { isSebastian?: boolean; isMateus1984?: boolean; isSiko?: boolean }
 ) {
+  drawPixelCharacter(
+    ctx,
+    x,
+    y,
+    (frame) => drawDetailedCollapsedStudentSprite(frame, 0, 0, gender, timeSec, opts),
+    () => drawDetailedCollapsedStudentSprite(ctx, x, y, gender, timeSec, opts)
+  );
+}
+
+function drawDetailedCollapsedStudentSprite(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  gender: Gender,
+  timeSec: number,
+  opts?: { isSebastian?: boolean; isMateus1984?: boolean; isSiko?: boolean }
+) {
   const breathe = Math.sin(timeSec * 2.2) * 0.5;
   const hairMid = opts?.isSebastian ? '#c9a13c' : opts?.isSiko ? '#2c2624' : '#2b1e18';
   const hairLight = opts?.isSebastian ? '#ecd078' : '#4f3b32';
@@ -1210,6 +1310,16 @@ export function drawYumoSprite(ctx: CanvasRenderingContext2D, x: number, y: numb
 }
 
 export function drawYumoFallenSprite(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  drawPixelCharacter(
+    ctx,
+    x,
+    y,
+    (frame) => drawDetailedYumoFallenSprite(frame, 0, 0),
+    () => drawDetailedYumoFallenSprite(ctx, x, y)
+  );
+}
+
+function drawDetailedYumoFallenSprite(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
   ctx.translate(x, y);
 
@@ -1379,6 +1489,33 @@ export function drawMotherSprite(ctx: CanvasRenderingContext2D, x: number, y: nu
  * Smooth HD Spectral Girl Ghost Apparition (~1:4 slender ghostly form, feathered ragged veil)
  */
 function drawSmoothGhostGirl(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  chasing: boolean,
+  timeSec: number,
+  opts: {
+    hair: string;
+    hairDark: string;
+    gown: string;
+    gownShade: string;
+    stain: string;
+    eyeGlow: string;
+    stunned?: boolean;
+    isIllusion?: boolean;
+    stunnedTimer?: number;
+  }
+) {
+  drawPixelCharacter(
+    ctx,
+    x,
+    y,
+    (frame) => drawDetailedGhostGirl(frame, 0, 0, chasing, timeSec, opts),
+    () => drawDetailedGhostGirl(ctx, x, y, chasing, timeSec, opts)
+  );
+}
+
+function drawDetailedGhostGirl(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -1608,6 +1745,27 @@ export function drawRedGirlSprite(
  * Smooth HD 1984 Janitor Ghost (slender adult proportions, peaked cap, brass keys, swinging storm lantern)
  */
 function drawSmoothMaleJanitorGhost(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  chasing: boolean,
+  timeSec: number,
+  opts: {
+    isNightmare?: boolean;
+    isIllusion?: boolean;
+    isGuardian?: boolean;
+  }
+) {
+  drawPixelCharacter(
+    ctx,
+    x,
+    y,
+    (frame) => drawDetailedMaleJanitorGhost(frame, 0, 0, chasing, timeSec, opts),
+    () => drawDetailedMaleJanitorGhost(ctx, x, y, chasing, timeSec, opts)
+  );
+}
+
+function drawDetailedMaleJanitorGhost(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,

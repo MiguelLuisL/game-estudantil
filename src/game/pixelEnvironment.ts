@@ -615,6 +615,7 @@ export function drawRealisticWalls(
     room.id === 'basement' ||
     room.id.includes('boiler') ||
     (room.floor ?? 1) >= 3;
+  const isSchoolInterior = !isMorningHome;
   const isSchoolCorridor =
     room.id.includes('corridor') ||
     room.id.includes('hall') ||
@@ -649,9 +650,15 @@ export function drawRealisticWalls(
     ctx.fillRect(px, py + 5, TILE_SIZE, 1);
 
     // Smooth continuous plaster gradient
-    const plasterTop = isLakeSchool ? (lsCurseActive ? '#4a5059' : '#7d8895') : '#635a4b';
-    const plasterMid = isLakeSchool ? (lsCurseActive ? '#3b4048' : '#6c7683') : '#51493c';
-    const plasterLow = isLakeSchool ? (lsCurseActive ? '#2d3138' : '#5c6571') : '#3f382e';
+    const plasterTop = isLakeSchool
+      ? lsCurseActive ? '#4a5059' : '#7d8895'
+      : isSchoolInterior ? isCursedWing ? '#575654' : '#777570' : '#635a4b';
+    const plasterMid = isLakeSchool
+      ? lsCurseActive ? '#3b4048' : '#6c7683'
+      : isSchoolInterior ? isCursedWing ? '#484744' : '#625f5b' : '#51493c';
+    const plasterLow = isLakeSchool
+      ? lsCurseActive ? '#2d3138' : '#5c6571'
+      : isSchoolInterior ? isCursedWing ? '#373633' : '#4b4946' : '#3f382e';
     const plasterGrad = ctx.createLinearGradient(0, py + 6, 0, py + 33);
     plasterGrad.addColorStop(0, plasterTop);
     plasterGrad.addColorStop(0.5, plasterMid);
@@ -679,21 +686,27 @@ export function drawRealisticWalls(
       ctx.lineTo(px + 17.5, py + 21);
       ctx.stroke();
     }
+    // Tiny chipped-plaster pixels keep long school corridors from reading as flat gradients.
+    if (h > 0.82) {
+      const chipHash = tileHash(x, y, 31);
+      pxRect(ctx, px + 6 + Math.floor(chipHash * 23), py + 11 + Math.floor(h * 15), 2, 2, 'rgba(20, 18, 17, 0.3)');
+      pxRect(ctx, px + 8 + Math.floor(chipHash * 21), py + 13 + Math.floor(h * 13), 1, 1, 'rgba(219, 213, 200, 0.38)');
+    }
 
-    // Smooth painted wainscot rail + paneled baseboard trim
-    ctx.fillStyle = isLakeSchool ? '#3d4551' : '#453021';
+    // Painted school wainscot rail + paneled baseboard trim
+    ctx.fillStyle = isLakeSchool ? '#3d4551' : isSchoolInterior ? '#46413d' : '#453021';
     ctx.fillRect(px, py + 33, TILE_SIZE, 2);
     const wainscotGrad = ctx.createLinearGradient(0, py + 35, 0, py + 44);
-    wainscotGrad.addColorStop(0, isLakeSchool ? '#222831' : '#291b12');
-    wainscotGrad.addColorStop(1, isLakeSchool ? '#181c23' : '#1c120c');
+    wainscotGrad.addColorStop(0, isLakeSchool ? '#222831' : isSchoolInterior ? '#292725' : '#291b12');
+    wainscotGrad.addColorStop(1, isLakeSchool ? '#181c23' : isSchoolInterior ? '#1c1a19' : '#1c120c');
     ctx.fillStyle = wainscotGrad;
     ctx.fillRect(px, py + 35, TILE_SIZE, 9);
     for (let gx = 4; gx < TILE_SIZE - 4; gx += 22) {
-      ctx.fillStyle = isLakeSchool ? '#161a21' : '#1a100a';
+      ctx.fillStyle = isLakeSchool ? '#161a21' : isSchoolInterior ? '#171615' : '#1a100a';
       ctx.beginPath();
       ctx.roundRect(px + gx, py + 36, 18, 7, 1.5);
       ctx.fill();
-      ctx.fillStyle = isLakeSchool ? '#242a34' : '#2b1d14';
+      ctx.fillStyle = isLakeSchool ? '#242a34' : isSchoolInterior ? '#34312e' : '#2b1d14';
       ctx.beginPath();
       ctx.roundRect(px + gx + 1, py + 37, 16, 5, 1);
       ctx.fill();
@@ -707,31 +720,25 @@ export function drawRealisticWalls(
       const hasLightNear = room.lights.some((l) => l.y <= 5.8 && Math.round(l.x) === x);
       const periodicSconce = !hasLightNear && room.lights.length > 0 && x % 7 === 4;
       if (hasLightNear || periodicSconce) {
-        const flicker = Math.sin(timeSec * 9 + x * 2) * 0.8;
-        ctx.fillStyle = '#1c120b';
-        ctx.beginPath();
-        ctx.roundRect(px + 21, py + 18, 6, 6, 2);
-        ctx.fill();
-        ctx.fillStyle = '#8a662c';
-        ctx.beginPath();
-        ctx.roundRect(px + 16.5, py + 16, 15, 2.5, 1);
-        ctx.fill();
-        // Smooth ivory candles + teardrop flame
-        for (const cxOff of [18.5, 29.5]) {
-          ctx.fillStyle = '#e2dbcb';
-          ctx.beginPath();
-          ctx.roundRect(px + cxOff - 1.5, py + 11, 3, 5.2, 1);
-          ctx.fill();
-          ctx.fillStyle = '#fbbf24';
-          ctx.beginPath();
-          ctx.moveTo(px + cxOff, py + 6.5 + flicker * 0.4);
-          ctx.quadraticCurveTo(px + cxOff + 2, py + 9.5, px + cxOff, py + 11);
-          ctx.quadraticCurveTo(px + cxOff - 2, py + 9.5, px + cxOff, py + 6.5 + flicker * 0.4);
-          ctx.fill();
-          ctx.fillStyle = '#fef3c7';
-          ctx.beginPath();
-          ctx.arc(px + cxOff, py + 9.6, 0.8, 0, Math.PI * 2);
-          ctx.fill();
+        const flicker = Math.sin(timeSec * 9 + x * 2) * 0.08;
+        if (isSchoolCorridor) {
+          // Cracked fluorescent wall fixture: colder, institutional light instead of fantasy candles.
+          pxRect(ctx, px + 11, py + 16, 26, 12, '#17191a');
+          pxRect(ctx, px + 13, py + 17, 22, 2, '#81796b');
+          pxRect(ctx, px + 15, py + 20, 18, 4, '#d1d3c6');
+          pxRect(ctx, px + 16, py + 21, 16, 2, `rgba(226, 238, 215, ${0.66 + flicker})`);
+          pxRect(ctx, px + 12, py + 25, 24, 2, '#37332d');
+          pxRect(ctx, px + 13, py + 18, 2, 1, '#c5b989');
+          pxRect(ctx, px + 33, py + 18, 2, 1, '#c5b989');
+          if (isCursedWing && Math.sin(timeSec * 11 + x) > 0.82) {
+            pxRect(ctx, px + 15, py + 20, 18, 4, '#686058');
+          }
+        } else {
+          // Small candle sconce for the more chapel-like secret rooms.
+          pxRect(ctx, px + 16, py + 16, 16, 3, '#493923');
+          pxRect(ctx, px + 20, py + 11, 3, 5, '#e2dbcb');
+          pxRect(ctx, px + 25, py + 9, 2, 7, '#fbbf24');
+          pxRect(ctx, px + 26, py + 11, 1, 3, '#fef3c7');
         }
       } else if (
         isSchoolCorridor &&
@@ -780,14 +787,20 @@ export function drawRealisticWalls(
         ctx.arc(px + 24, py + 18, 3.2, 0, Math.PI * 2);
         ctx.fill();
       } else if (isSchoolCorridor && x % 9 === 5) {
-        outlinedBox(ctx, px + 15, py + 10, 18, 12, '#413b35', WOOD_INK, '#696257');
-        ctx.fillStyle = '#14110f';
-        ctx.fillRect(px + 18, py + 13, 12, 1.5);
-        ctx.fillRect(px + 18, py + 17, 12, 1.5);
-        ctx.fillStyle = '#d1cab8';
-        ctx.beginPath();
-        ctx.roundRect(px + 8, py + 19, 5, 7, 1);
-        ctx.fill();
+        // Small classroom / floor plaque to make the school layout easier to read.
+        outlinedBox(ctx, px + 14, py + 10, 20, 12, '#57534e', WOOD_INK, '#827c71');
+        ctx.fillStyle = '#252522';
+        ctx.fillRect(px + 16, py + 12, 16, 8);
+        ctx.save();
+        ctx.fillStyle = '#d9d0bd';
+        ctx.font = 'bold 7px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(room.id.includes('class') ? `A${room.floor ?? 1}` : `F${room.floor ?? 1}`, px + 24, py + 16);
+        ctx.restore();
+        ctx.fillStyle = '#a88f5e';
+        ctx.fillRect(px + 10, py + 23, 4, 3);
+        ctx.fillRect(px + 11, py + 21, 2, 2);
       } else if (isCursedWing && x === 2 && !isTopWallTileOccupied(room, x + 1, 0)) {
         // Vertical pipe + electrical valve box
         const pipeGrad = ctx.createLinearGradient(px + 14, 0, px + 17, 0);
@@ -844,8 +857,8 @@ export function drawRealisticWalls(
     }
   };
 
-  const lipOuter = isMorningHome ? '#a16f48' : isLakeSchool ? '#333a46' : '#3a322d';
-  const lipInner = isMorningHome ? '#8d5b37' : isLakeSchool ? '#232831' : '#26201c';
+  const lipOuter = isMorningHome ? '#a16f48' : isLakeSchool ? '#333a46' : isSchoolInterior ? '#4b4742' : '#3a322d';
+  const lipInner = isMorningHome ? '#8d5b37' : isLakeSchool ? '#232831' : isSchoolInterior ? '#2b2927' : '#26201c';
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
