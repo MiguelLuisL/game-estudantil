@@ -382,6 +382,178 @@ class SoundEngine {
     osc.stop(ctx.currentTime + 0.075);
   }
 
+  /**
+   * Heavy sudden dull thud of an overturned desk or heavy textbook falling in an empty corridor
+   */
+  public playObjectDrop() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    
+    // Low sub thud
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(32, now + 0.28);
+    gain.gain.setValueAtTime(0.18 * this.volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.35);
+
+    // Resonant wooden cabinet rattle
+    const rattleOsc = ctx.createOscillator();
+    const rattleGain = ctx.createGain();
+    rattleOsc.type = 'sawtooth';
+    rattleOsc.frequency.setValueAtTime(95, now + 0.04);
+    rattleOsc.frequency.exponentialRampToValueAtTime(45, now + 0.22);
+    rattleGain.gain.setValueAtTime(0.08 * this.volume, now + 0.04);
+    rattleGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.25);
+    rattleOsc.connect(rattleGain);
+    rattleGain.connect(ctx.destination);
+    rattleOsc.start(now + 0.04);
+    rattleOsc.stop(now + 0.27);
+  }
+
+  /**
+   * Eerie binaural spectral whisper / chill sweeping past
+   */
+  public playGhostWhisper() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const bufSize = Math.floor(ctx.sampleRate * 0.9);
+    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufSize) * Math.PI);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400, now);
+    filter.frequency.exponentialRampToValueAtTime(650, now + 0.85);
+    filter.Q.value = 4.5;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.08 * this.volume, now + 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.88);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    noise.start(now);
+    noise.stop(now + 0.9);
+
+    // Complementary eerie micro harmonic
+    const tone = ctx.createOscillator();
+    const toneGain = ctx.createGain();
+    tone.type = 'sine';
+    tone.frequency.setValueAtTime(587.33, now); // D5
+    tone.frequency.exponentialRampToValueAtTime(554.37, now + 0.75); // C#5 minor dissonance
+    toneGain.gain.setValueAtTime(0.001, now);
+    toneGain.gain.linearRampToValueAtTime(0.035 * this.volume, now + 0.2);
+    toneGain.gain.exponentialRampToValueAtTime(0.0006, now + 0.85);
+    tone.connect(toneGain);
+    toneGain.connect(ctx.destination);
+    tone.start(now);
+    tone.stop(now + 0.9);
+  }
+
+  /**
+   * Slow dragging wood friction creak of a desk or chair moving by itself
+   */
+  public playDeskCreak() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(84, now);
+    osc.frequency.linearRampToValueAtTime(142, now + 0.22);
+    osc.frequency.linearRampToValueAtTime(76, now + 0.48);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(320, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.075 * this.volume, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.52);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.55);
+  }
+
+  /**
+   * 50Hz/60Hz fluorescent tube buzzing with intermittent micro pop
+   */
+  public playLightTubeBuzz() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(100, now);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(280, now);
+    filter.Q.value = 3.0;
+
+    gain.gain.setValueAtTime(0.04 * this.volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.38);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  /**
+   * Faint flutter rustle of scattered papers or aged documents
+   */
+  public playPaperRustle() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const bufSize = Math.floor(ctx.sampleRate * 0.32);
+    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.3;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(2200, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.045 * this.volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.3);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.32);
+  }
+
   public playStartBell() {
     const ctx = this.ensureContext();
     if (!ctx) return;

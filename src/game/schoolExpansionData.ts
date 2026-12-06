@@ -124,8 +124,8 @@ function createCutawayLounge(
       { id: `${prefix}_tv`, type: 'tv_console', x: 13, y: 12, w: 2, h: 1, solid: true, interactId: `exp_tv_${prefix}` },
       { id: `${prefix}_pouf_sofa`, type: 'pouf_stool', x: 11, y: 11, w: 1, h: 1, solid: true },
       { id: `${prefix}_plant_r`, type: 'potted_plant', x: 19, y: 13, w: 1, h: 1, solid: true },
-      { id: `${prefix}_poster_1`, type: 'wall_poster', x: 18, y: 4, w: 1, h: 1, solid: false, interactId: `exp_poster_${prefix}` },
-      { id: `${prefix}_poster_2`, type: 'wall_poster', x: 19, y: 4, w: 1, h: 1, solid: false, interactId: `exp_poster_${prefix}` },
+      { id: `${prefix}_poster_1`, type: 'wall_poster', x: 13, y: 0, w: 1, h: 1, solid: false, interactId: `exp_poster_${prefix}` },
+      { id: `${prefix}_poster_2`, type: 'wall_poster', x: 14, y: 0, w: 1, h: 1, solid: false, interactId: `exp_poster_${prefix}` },
       { id: `${prefix}_locker`, type: 'locker_hide', x: 19, y: 8, w: 1, h: 2, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       ...extraSecretProps,
     ],
@@ -199,7 +199,9 @@ function createCutawayCafeteria(
       { id: `${prefix}_fridge_1`, type: 'refrigerator', x: 2, y: 1, w: 1, h: 2, solid: true, interactId: `exp_bento_${prefix}` },
       { id: `${prefix}_fridge_2`, type: 'refrigerator', x: 3, y: 1, w: 1, h: 2, solid: true, interactId: `exp_fridge_${prefix}` },
       { id: `${prefix}_counter_top`, type: 'kitchen_counter', x: 5, y: 1, w: 3, h: 1, solid: true, interactId: `exp_coffee_${prefix}` },
-      { id: `${prefix}_counter_bar`, type: 'kitchen_counter', x: 6, y: 5, w: 1, h: 4, solid: true, interactId: `exp_coffee_b_${prefix}` },
+      { id: `${prefix}_serving_line`, type: 'serving_counter', x: 6, y: 5, w: 1, h: 4, solid: true, interactId: `exp_serving_${prefix}` },
+      { id: `${prefix}_cash_register`, type: 'cash_register', x: 6, y: 9, w: 1, h: 1, solid: true, interactId: `exp_register_${prefix}` },
+      { id: `${prefix}_wet_sign`, type: 'wet_floor_sign', x: 8, y: 12, w: 1, h: 1, solid: false, interactId: `exp_wet_${prefix}` },
       { id: `${prefix}_vending_1`, type: 'vending_machine', x: 1, y: 10, w: 1, h: 2, solid: true, interactId: `exp_soda_${prefix}` },
       { id: `${prefix}_snack_crate`, type: 'crate', x: 2, y: 13, w: 2, h: 1, solid: true, interactId: `exp_snack_${prefix}` },
       { id: `${prefix}_mat`, type: 'welcome_mat', x: 11, y: bottomStart ? 13 : 2, w: 2, h: 1, solid: false },
@@ -211,6 +213,7 @@ function createCutawayCafeteria(
       { id: `${prefix}_sofa`, type: 'sofa_crimson', x: 19, y: 10, w: 3, h: 1, solid: true, interactId: `exp_sofa_${prefix}` },
       { id: `${prefix}_plant_1`, type: 'potted_plant', x: 9, y: 1, w: 1, h: 1, solid: true },
       { id: `${prefix}_plant_2`, type: 'potted_plant', x: 21, y: 13, w: 1, h: 1, solid: true },
+      { id: `${prefix}_clock`, type: 'wall_clock', x: 14, y: 0, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
       { id: `${prefix}_poster`, type: 'wall_poster', x: 15, y: 1, w: 1, h: 1, solid: false, interactId: `exp_poster_${prefix}` },
       {
         id: `${prefix}_backpack`,
@@ -404,7 +407,16 @@ export const EXPANSION_ROOMS: Record<
   | 'es4_secret_lounge_archive'
   | 'rc_secret_pantry'
   | 'fg_secret_kitchen_control'
-  | 'wl_secret_locker_shrine',
+  | 'wl_secret_locker_shrine'
+  | 'teachers_lounge'
+  | 'computer_lab'
+  | 'gymnasium'
+  | 'locker_room'
+  | 'school_bathrooms'
+  | 'secret_teachers_vault'
+  | 'secret_server_room'
+  | 'secret_gym_storage'
+  | 'secret_bathroom_duct',
   RoomDefinition
 > = {
   cafeteria: createCutawayCafeteria(
@@ -738,6 +750,346 @@ export const EXPANSION_ROOMS: Record<
       extraLootInteractId: 'exp_coffee_sec_es4',
     }
   ),
+
+  // =========================================================================
+  // NOVAS ÁREAS ESCOLARES HD (Professores, Informática, Ginásio, Balneários, WC)
+  // =========================================================================
+
+  teachers_lounge: {
+    id: 'teachers_lounge',
+    floor: 2,
+    width: 22,
+    height: 16,
+    floorStyle: 'wood',
+    ambientDarkness: 0.84,
+    spawnX: 11,
+    spawnY: 13,
+    floorZones: [
+      { x: 1, y: 1, w: 20, h: 14, style: 'wood' },
+      { x: 1, y: 1, w: 6, h: 5, style: 'checker' },
+      { x: 8, y: 5, w: 7, h: 6, style: 'carpet_dots' },
+    ],
+    lights: [
+      { x: 4, y: 3, radius: 165, color: 'rgba(251, 191, 36, 0.24)' },
+      { x: 12, y: 8, radius: 185, color: 'rgba(253, 224, 71, 0.20)', flicker: true },
+      { x: 18, y: 4, radius: 145, color: 'rgba(147, 197, 253, 0.20)' },
+    ],
+    doors: [
+      { id: 'prof_to_f2', x: 10, y: 14, w: 2, h: 1, targetRoom: 'f2_corridor', targetX: 24, targetY: 7, labelKey: 'f2_corridor', plaque: '2F' },
+      {
+        id: 'prof_to_secret',
+        x: 18,
+        y: 1,
+        w: 1,
+        h: 1,
+        targetRoom: 'secret_teachers_vault',
+        targetX: 5,
+        targetY: 7,
+        secretFlag: 'secret_teachers_vault',
+        labelKey: 'secret_teachers_vault',
+        plaque: 'SEC',
+      },
+    ],
+    props: [
+      { id: 'prof_mat', type: 'welcome_mat', x: 10, y: 13, w: 2, h: 1, solid: false },
+      { id: 'prof_coffee', type: 'coffee_station', x: 2, y: 1, w: 2, h: 1, solid: true, interactId: 'prof_coffee_pickup' },
+      { id: 'prof_fridge', type: 'refrigerator', x: 1, y: 3, w: 1, h: 2, solid: true, interactId: 'prof_bento_pickup' },
+      { id: 'prof_board', type: 'bulletin_board', x: 8, y: 1, w: 3, h: 1, solid: true, interactId: 'teachers_schedule_clue' },
+      { id: 'prof_clock', type: 'wall_clock', x: 13, y: 0, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
+      { id: 'prof_blinds', type: 'window_blinds', x: 15, y: 0, w: 2, h: 1, solid: true, interactId: 'inspect_blinds' },
+      { id: 'prof_copier', type: 'copier_machine', x: 18, y: 1, w: 2, h: 1, solid: true, isSecretTrigger: true, interactId: 'secret_trigger_teachers' },
+      { id: 'prof_desk_1', type: 'director_desk', x: 8, y: 6, w: 3, h: 1, solid: true, interactId: 'inspect_desk' },
+      { id: 'prof_chair_1', type: 'chair', x: 9, y: 5, w: 1, h: 1, solid: true },
+      { id: 'prof_desk_2', type: 'director_desk', x: 13, y: 6, w: 3, h: 1, solid: true, interactId: 'inspect_desk' },
+      { id: 'prof_chair_2', type: 'chair', x: 14, y: 5, w: 1, h: 1, solid: true },
+      { id: 'prof_sofa', type: 'sofa_crimson', x: 9, y: 10, w: 4, h: 1, solid: true, interactId: 'exp_sofa_prof' },
+      { id: 'prof_table', type: 'coffee_table', x: 10, y: 8, w: 2, h: 1, solid: true },
+      { id: 'prof_shelf_1', type: 'bookshelf', x: 2, y: 8, w: 1, h: 3, solid: true },
+      { id: 'prof_shelf_2', type: 'bookshelf', x: 2, y: 12, w: 1, h: 2, solid: true },
+      { id: 'prof_coded_locker', type: 'coded_locker', x: 20, y: 5, w: 1, h: 2, solid: true, interactId: 'coded_locker_teachers' },
+      { id: 'prof_hide_locker', type: 'locker_hide', x: 20, y: 8, w: 1, h: 2, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'prof_papers', type: 'scattered_papers', x: 11, y: 7, w: 2, h: 1.2, solid: false, interactId: 'inspect_scattered_papers' },
+      { id: 'prof_handprints', type: 'blood_handprints_wall', x: 1, y: 7, w: 1, h: 2, solid: false, interactId: 'inspect_blood_handprints' },
+      { id: 'prof_plant_1', type: 'potted_plant', x: 5, y: 1, w: 1, h: 1, solid: true },
+      { id: 'prof_plant_2', type: 'potted_plant', x: 19, y: 13, w: 1, h: 1, solid: true },
+    ],
+  },
+
+  secret_teachers_vault: createWingSecretRoom(
+    'secret_teachers_vault',
+    2,
+    'teachers_lounge',
+    18,
+    3,
+    'teachers_lounge',
+    'sec_prof',
+    'wing_secret_note_teachers',
+    {
+      floorStyle: 'wood',
+      zoneStyle: 'marble',
+      lightColor: 'rgba(251, 191, 36, 0.28)',
+      extraLootInteractId: 'sec_prof_bento',
+    }
+  ),
+
+  computer_lab: {
+    id: 'computer_lab',
+    floor: 2,
+    width: 24,
+    height: 16,
+    floorStyle: 'tile',
+    ambientDarkness: 0.85,
+    spawnX: 11,
+    spawnY: 13,
+    floorZones: [
+      { x: 1, y: 1, w: 22, h: 14, style: 'tile' },
+      { x: 4, y: 5, w: 15, h: 6, style: 'carpet_dots' },
+    ],
+    lights: [
+      { x: 12, y: 3, radius: 175, color: 'rgba(34, 211, 238, 0.24)', flicker: true },
+      { x: 6, y: 7, radius: 165, color: 'rgba(56, 189, 248, 0.20)' },
+      { x: 18, y: 7, radius: 165, color: 'rgba(16, 185, 129, 0.18)' },
+    ],
+    doors: [
+      { id: 'comp_to_f2', x: 11, y: 14, w: 2, h: 1, targetRoom: 'f2_corridor', targetX: 9, targetY: 7, labelKey: 'f2_corridor', plaque: '2F' },
+      {
+        id: 'comp_to_secret',
+        x: 18,
+        y: 2,
+        w: 1,
+        h: 1,
+        targetRoom: 'secret_server_room',
+        targetX: 5,
+        targetY: 7,
+        secretFlag: 'secret_server_room',
+        labelKey: 'secret_server_room',
+        plaque: 'SRV',
+      },
+    ],
+    props: [
+      { id: 'comp_mat', type: 'welcome_mat', x: 11, y: 13, w: 2, h: 1, solid: false },
+      { id: 'comp_chalk', type: 'chalkboard', x: 6, y: 1, w: 4, h: 1, solid: true, interactId: 'inspect_chalkboard' },
+      { id: 'comp_master_pc', type: 'computer_desk', x: 11, y: 2, w: 2, h: 1, solid: true, interactId: 'comp_terminal_clue' },
+      { id: 'comp_srv_1', type: 'server_rack', x: 15, y: 1, w: 1, h: 2, solid: true, interactId: 'inspect_server_rack' },
+      { id: 'comp_srv_sec', type: 'server_rack_secret', x: 18, y: 1, w: 1, h: 2, solid: true, isSecretTrigger: true, interactId: 'secret_trigger_server' },
+      { id: 'comp_srv_2', type: 'server_rack', x: 20, y: 1, w: 1, h: 2, solid: true, interactId: 'inspect_server_rack' },
+      { id: 'comp_pc_1', type: 'computer_desk', x: 3, y: 5, w: 3, h: 1, solid: true, interactId: 'inspect_computer' },
+      { id: 'comp_pc_2', type: 'computer_desk', x: 9, y: 5, w: 3, h: 1, solid: true, interactId: 'inspect_computer' },
+      { id: 'comp_pc_3', type: 'computer_desk', x: 15, y: 5, w: 3, h: 1, solid: true, interactId: 'inspect_computer' },
+      { id: 'comp_pc_4', type: 'computer_desk', x: 3, y: 9, w: 3, h: 1, solid: true, interactId: 'inspect_computer' },
+      { id: 'comp_pc_5', type: 'computer_desk', x: 9, y: 9, w: 3, h: 1, solid: true, interactId: 'inspect_computer' },
+      { id: 'comp_pc_6', type: 'computer_desk', x: 15, y: 9, w: 3, h: 1, solid: true, interactId: 'inspect_computer' },
+      { id: 'comp_chair_1', type: 'chair', x: 4, y: 6, w: 1, h: 1, solid: true },
+      { id: 'comp_chair_2', type: 'chair', x: 10, y: 6, w: 1, h: 1, solid: true },
+      { id: 'comp_chair_3', type: 'chair', x: 16, y: 6, w: 1, h: 1, solid: true },
+      { id: 'comp_chair_4', type: 'chair', x: 4, y: 10, w: 1, h: 1, solid: true },
+      { id: 'comp_chair_5', type: 'chair', x: 10, y: 10, w: 1, h: 1, solid: true },
+      { id: 'comp_chair_6', type: 'chair', x: 16, y: 10, w: 1, h: 1, solid: true },
+      { id: 'comp_coded_locker', type: 'coded_locker', x: 1, y: 4, w: 1, h: 2, solid: true, interactId: 'coded_locker_comp' },
+      { id: 'comp_hide_locker', type: 'locker_hide', x: 22, y: 10, w: 1, h: 2, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'comp_printer', type: 'copier_machine', x: 21, y: 5, w: 2, h: 1, solid: true, interactId: 'inspect_copier' },
+      { id: 'comp_plant', type: 'potted_plant', x: 2, y: 13, w: 1, h: 1, solid: true },
+      { id: 'comp_exit_sign', type: 'flickering_exit_sign', x: 10, y: 13, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
+      { id: 'comp_papers', type: 'scattered_papers', x: 7, y: 9, w: 2, h: 1.2, solid: false, interactId: 'inspect_scattered_papers' },
+      { id: 'comp_talisman', type: 'talisman_ward_door', x: 22, y: 3, w: 1, h: 2, solid: false, interactId: 'inspect_talisman_ward' },
+    ],
+  },
+
+  secret_server_room: createWingSecretRoom(
+    'secret_server_room',
+    2,
+    'computer_lab',
+    18,
+    3,
+    'computer_lab',
+    'sec_srv',
+    'wing_secret_note_server',
+    {
+      floorStyle: 'tile',
+      zoneStyle: 'checker',
+      lightColor: 'rgba(34, 211, 238, 0.28)',
+      extraLootInteractId: 'sec_srv_snack',
+    }
+  ),
+
+  gymnasium: {
+    id: 'gymnasium',
+    floor: 1,
+    width: 28,
+    height: 18,
+    floorStyle: 'gym_court',
+    ambientDarkness: 0.85,
+    spawnX: 3,
+    spawnY: 13,
+    floorZones: [
+      { x: 1, y: 1, w: 26, h: 16, style: 'gym_court' },
+      { x: 1, y: 1, w: 26, h: 3, style: 'tile' },
+    ],
+    lights: [
+      { x: 7, y: 9, radius: 220, color: 'rgba(253, 224, 71, 0.20)', flicker: true },
+      { x: 14, y: 3, radius: 175, color: 'rgba(251, 146, 60, 0.26)' },
+      { x: 21, y: 9, radius: 220, color: 'rgba(186, 230, 253, 0.18)' },
+    ],
+    doors: [
+      { id: 'gym_to_courtyard', x: 1, y: 13, w: 1, h: 2, targetRoom: 'courtyard', targetX: 20, targetY: 7, labelKey: 'courtyard', plaque: 'PÁT' },
+      { id: 'gym_to_lockers', x: 26, y: 13, w: 1, h: 2, targetRoom: 'locker_room', targetX: 3, targetY: 6, labelKey: 'locker_room', plaque: 'BAL' },
+      {
+        id: 'gym_to_secret',
+        x: 20,
+        y: 2,
+        w: 1,
+        h: 1,
+        targetRoom: 'secret_gym_storage',
+        targetX: 5,
+        targetY: 7,
+        secretFlag: 'secret_gym_storage',
+        labelKey: 'secret_gym_storage',
+        plaque: 'SEC',
+      },
+    ],
+    props: [
+      { id: 'gym_hoop_l', type: 'basketball_hoop', x: 2, y: 8, w: 1, h: 2, solid: true, interactId: 'inspect_gym_hoop' },
+      { id: 'gym_hoop_r', type: 'basketball_hoop', x: 25, y: 8, w: 1, h: 2, solid: true, interactId: 'inspect_gym_hoop' },
+      { id: 'gym_scoreboard', type: 'gym_scoreboard', x: 12, y: 0, w: 4, h: 1, solid: false, interactId: 'gym_scoreboard_clue' },
+      { id: 'gym_bleachers_1', type: 'gym_bleachers', x: 4, y: 1, w: 6, h: 2, solid: true, interactId: 'inspect_gym_bleachers' },
+      { id: 'gym_bleachers_sec', type: 'gym_bleachers_secret', x: 18, y: 1, w: 6, h: 2, solid: true, isSecretTrigger: true, interactId: 'secret_trigger_gym' },
+      { id: 'gym_mat_1', type: 'gym_mat', x: 4, y: 15, w: 3, h: 2, solid: false },
+      { id: 'gym_mat_2', type: 'gym_mat', x: 21, y: 15, w: 3, h: 2, solid: false },
+      { id: 'gym_fountain', type: 'water_fountain', x: 11, y: 16, w: 1, h: 1, solid: true },
+      { id: 'gym_fire', type: 'fire_cabinet', x: 16, y: 16, w: 1, h: 1, solid: true },
+      { id: 'gym_locker_hide', type: 'locker_hide', x: 13, y: 16, w: 2, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'gym_crate', type: 'crate', x: 8, y: 15, w: 2, h: 1, solid: true, interactId: 'gym_snack_pickup' },
+      { id: 'gym_wet', type: 'wet_floor_sign', x: 24, y: 14, w: 1, h: 1, solid: false, interactId: 'exp_wet_gym' },
+      { id: 'gym_toppled', type: 'toppled_desk', x: 6, y: 11, w: 2.2, h: 1.4, solid: true, interactId: 'inspect_toppled_desk' },
+      { id: 'gym_backpack', type: 'fallen_backpack', x: 21, y: 10, w: 1.5, h: 1.2, solid: false, interactId: 'inspect_fallen_backpack' },
+      { id: 'gym_exit_sign', type: 'flickering_exit_sign', x: 2, y: 13, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
+    ],
+  },
+
+  locker_room: {
+    id: 'locker_room',
+    floor: 1,
+    width: 20,
+    height: 14,
+    floorStyle: 'tile',
+    ambientDarkness: 0.87,
+    spawnX: 3,
+    spawnY: 6,
+    floorZones: [
+      { x: 1, y: 1, w: 18, h: 12, style: 'tile' },
+      { x: 13, y: 1, w: 6, h: 12, style: 'checker' },
+    ],
+    lights: [
+      { x: 6, y: 7, radius: 165, color: 'rgba(186, 230, 253, 0.20)', flicker: true },
+      { x: 16, y: 6, radius: 145, color: 'rgba(147, 197, 253, 0.16)' },
+    ],
+    doors: [
+      { id: 'bal_to_gym', x: 1, y: 6, w: 1, h: 2, targetRoom: 'gymnasium', targetX: 24, targetY: 13, labelKey: 'gymnasium', plaque: 'GIN' },
+    ],
+    props: [
+      { id: 'bal_lock_1', type: 'locker', x: 3, y: 1, w: 4, h: 1, solid: true },
+      { id: 'bal_coded_locker', type: 'coded_locker', x: 8, y: 1, w: 1, h: 1, solid: true, interactId: 'coded_locker_gym' },
+      { id: 'bal_lock_2', type: 'locker', x: 10, y: 1, w: 2, h: 1, solid: true },
+      { id: 'bal_mirror', type: 'mirror', x: 13, y: 0, w: 2, h: 1, solid: false, interactId: 'inspect_mirror' },
+      { id: 'bal_sink', type: 'bathroom_sink', x: 13, y: 1, w: 2, h: 1, solid: true },
+      { id: 'bal_bench_1', type: 'locker_bench', x: 4, y: 4, w: 4, h: 1, solid: true, interactId: 'inspect_locker_bench' },
+      { id: 'bal_bench_2', type: 'locker_bench', x: 4, y: 9, w: 4, h: 1, solid: true, interactId: 'inspect_locker_bench' },
+      { id: 'bal_shower_1', type: 'shower_stall', x: 16, y: 2, w: 2, h: 2, solid: true, interactId: 'inspect_shower' },
+      { id: 'bal_shower_2', type: 'shower_stall', x: 16, y: 5, w: 2, h: 2, solid: true, interactId: 'inspect_shower' },
+      { id: 'bal_shower_3', type: 'shower_stall', x: 16, y: 8, w: 2, h: 2, solid: true, interactId: 'inspect_shower' },
+      { id: 'bal_hide', type: 'locker_hide', x: 3, y: 12, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'bal_vending', type: 'vending_machine', x: 1, y: 10, w: 1, h: 2, solid: true, interactId: 'exp_soda_bal' },
+      { id: 'bal_wet', type: 'wet_floor_sign', x: 14, y: 7, w: 1, h: 1, solid: false, interactId: 'exp_wet_bal' },
+    ],
+  },
+
+  secret_gym_storage: createWingSecretRoom(
+    'secret_gym_storage',
+    1,
+    'gymnasium',
+    20,
+    3,
+    'gymnasium',
+    'sec_gym',
+    'wing_secret_note_gym',
+    {
+      floorStyle: 'stone',
+      zoneStyle: 'wood',
+      lightColor: 'rgba(251, 146, 60, 0.25)',
+      extraLootInteractId: 'sec_gym_coffee',
+    }
+  ),
+
+  school_bathrooms: {
+    id: 'school_bathrooms',
+    floor: 1,
+    width: 20,
+    height: 14,
+    floorStyle: 'checker',
+    ambientDarkness: 0.88,
+    spawnX: 10,
+    spawnY: 2,
+    floorZones: [
+      { x: 1, y: 1, w: 18, h: 12, style: 'checker' },
+      { x: 1, y: 1, w: 9, h: 6, style: 'tile' },
+    ],
+    lights: [
+      { x: 5, y: 4, radius: 160, color: 'rgba(186, 230, 253, 0.20)', flicker: true },
+      { x: 14, y: 8, radius: 155, color: 'rgba(167, 243, 208, 0.16)', flicker: true },
+    ],
+    doors: [
+      { id: 'wc_to_lockers', x: 9, y: 1, w: 2, h: 1, targetRoom: 'locker_hall', targetX: 11, targetY: 11, labelKey: 'locker_hall', plaque: 'CAC' },
+      {
+        id: 'wc_to_secret',
+        x: 17,
+        y: 10,
+        w: 1,
+        h: 1,
+        targetRoom: 'secret_bathroom_duct',
+        targetX: 5,
+        targetY: 7,
+        secretFlag: 'secret_bathroom_duct',
+        labelKey: 'secret_bathroom_duct',
+        plaque: 'COND',
+      },
+    ],
+    props: [
+      { id: 'wc_mat', type: 'welcome_mat', x: 9, y: 2, w: 2, h: 1, solid: false },
+      { id: 'wc_mirror_clue_1', type: 'mirror', x: 3, y: 0, w: 2, h: 1, solid: false, interactId: 'wc_mirror_clue' },
+      { id: 'wc_sink_1', type: 'bathroom_sink', x: 3, y: 1, w: 2, h: 1, solid: true, interactId: 'wc_mirror_clue' },
+      { id: 'wc_mirror_2', type: 'mirror', x: 6, y: 0, w: 2, h: 1, solid: false, interactId: 'inspect_mirror' },
+      { id: 'wc_sink_2', type: 'bathroom_sink', x: 6, y: 1, w: 2, h: 1, solid: true },
+      { id: 'wc_coded_locker', type: 'coded_locker', x: 1, y: 2, w: 1, h: 2, solid: true, interactId: 'coded_locker_wc' },
+      { id: 'wc_wet', type: 'wet_floor_sign', x: 5, y: 5, w: 1, h: 1, solid: false, interactId: 'exp_wet_wc' },
+      { id: 'wc_stall_1', type: 'toilet_stall', x: 2, y: 10, w: 2, h: 3, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'wc_stall_2', type: 'toilet_stall', x: 5, y: 10, w: 2, h: 3, solid: true },
+      { id: 'wc_stall_3', type: 'toilet_stall', x: 8, y: 10, w: 2, h: 3, solid: true },
+      { id: 'wc_stall_4', type: 'toilet_stall', x: 13, y: 10, w: 2, h: 3, solid: true },
+      { id: 'wc_stall_sec', type: 'toilet_stall_secret', x: 16, y: 10, w: 2, h: 3, solid: true, isSecretTrigger: true, interactId: 'secret_trigger_wc' },
+      { id: 'wc_cart', type: 'janitor_cart', x: 15, y: 3, w: 2, h: 1, solid: true, interactId: 'wc_pill_pickup' },
+      { id: 'wc_blood', type: 'bloodstain', x: 11, y: 7, w: 2, h: 1, solid: false },
+      { id: 'wc_handprints', type: 'blood_handprints_wall', x: 6, y: 1, w: 2, h: 1.5, solid: false, interactId: 'inspect_blood_handprints' },
+      { id: 'wc_talisman', type: 'talisman_ward_door', x: 18, y: 1, w: 1.5, h: 2, solid: false, interactId: 'inspect_talisman_ward' },
+      { id: 'wc_plant', type: 'potted_plant', x: 17, y: 1, w: 1, h: 1, solid: true },
+    ],
+  },
+
+  secret_bathroom_duct: createWingSecretRoom(
+    'secret_bathroom_duct',
+    1,
+    'school_bathrooms',
+    17,
+    8,
+    'school_bathrooms',
+    'sec_wc',
+    'wing_secret_note_wc',
+    {
+      floorStyle: 'stone',
+      zoneStyle: 'tile',
+      lightColor: 'rgba(110, 231, 183, 0.24)',
+      extraLootInteractId: 'sec_wc_soda',
+    }
+  ),
 };
 
 function appendDoorsAndProps(
@@ -782,9 +1134,27 @@ export function applySchoolExpansion(
     ]
   );
 
+  rooms.locker_hall = appendDoorsAndProps(
+    rooms.locker_hall,
+    [
+      { id: 'lock_to_wc', x: 11, y: 13, w: 2, h: 1, targetRoom: 'school_bathrooms', targetX: 10, targetY: 2, labelKey: 'school_bathrooms', plaque: 'WC' },
+    ],
+    []
+  );
+
+  rooms.courtyard = appendDoorsAndProps(
+    rooms.courtyard,
+    [
+      { id: 'court_to_gym', x: 22, y: 7, w: 1, h: 2, targetRoom: 'gymnasium', targetX: 3, targetY: 13, labelKey: 'gymnasium', plaque: 'GIN' },
+    ],
+    []
+  );
+
   rooms.f2_corridor = appendDoorsAndProps(
     rooms.f2_corridor,
     [
+      { id: 'f2_to_comp_lab', x: 9, y: 8, w: 2, h: 1, targetRoom: 'computer_lab', targetX: 11, targetY: 13, labelKey: 'computer_lab', plaque: 'INFO' },
+      { id: 'f2_to_teachers', x: 24, y: 8, w: 2, h: 1, targetRoom: 'teachers_lounge', targetX: 11, targetY: 13, labelKey: 'teachers_lounge', plaque: 'PROF' },
       { id: 'f2_to_student_lounge', x: 19, y: 8, w: 2, h: 1, targetRoom: 'student_lounge', targetX: 16, targetY: 6, labelKey: 'student_lounge', plaque: 'CONV' },
     ],
     [

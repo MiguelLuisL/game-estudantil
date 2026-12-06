@@ -59,4 +59,7 @@ export interface RenderState {
   nightGuardPos?: { x: number; y: number };
   motherPresent?: boolean;
   motherPos?: { x: number; y: number };
+  camX?: number;
+  camY?: number;
+  playerCollapsed?: boolean;
 }

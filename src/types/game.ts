@@ -254,7 +254,17 @@ export type RoomId =
   | 'es4_secret_lounge_archive'
   | 'rc_secret_pantry'
   | 'fg_secret_kitchen_control'
-  | 'wl_secret_locker_shrine';
+  | 'wl_secret_locker_shrine'
+  // Novas Áreas Escolares HD & Segredos (Escola Principal)
+  | 'teachers_lounge'
+  | 'computer_lab'
+  | 'gymnasium'
+  | 'locker_room'
+  | 'school_bathrooms'
+  | 'secret_teachers_vault'
+  | 'secret_server_room'
+  | 'secret_gym_storage'
+  | 'secret_bathroom_duct';
 
 export type ItemId =
   | 'bronze_seal'
@@ -577,7 +587,32 @@ export type PropType =
   | 'vending_machine'
   | 'cafeteria_table'
   | 'backpack_pickup'
-  | 'window_blinds';
+  | 'window_blinds'
+  // Mobiliário & Equipamento Escolar HD (Informática, Professores, Ginásio, Cantina, WC)
+  | 'computer_desk'
+  | 'server_rack'
+  | 'server_rack_secret'
+  | 'copier_machine'
+  | 'coffee_station'
+  | 'basketball_hoop'
+  | 'gym_bleachers'
+  | 'gym_bleachers_secret'
+  | 'gym_scoreboard'
+  | 'gym_mat'
+  | 'serving_counter'
+  | 'cash_register'
+  | 'coded_locker'
+  | 'shower_stall'
+  | 'locker_bench'
+  | 'wet_floor_sign'
+  // Adereços de Terror Estudantil 2D & Atmosfera Escolar Assombrada
+  | 'toppled_desk'
+  | 'fallen_backpack'
+  | 'scratched_blackboard'
+  | 'scattered_papers'
+  | 'blood_handprints_wall'
+  | 'flickering_exit_sign'
+  | 'talisman_ward_door';
 
 export interface WorldProp {
   id: string;
@@ -618,7 +653,14 @@ export interface RoomLight {
   flicker?: boolean;
 }
 
-export type FloorZoneStyle = 'marble' | 'wood' | 'tile' | 'stone' | 'checker' | 'carpet_dots';
+export type FloorZoneStyle =
+  | 'marble'
+  | 'wood'
+  | 'tile'
+  | 'stone'
+  | 'checker'
+  | 'carpet_dots'
+  | 'gym_court';
 
 export interface FloorZone {
   x: number;
@@ -669,6 +711,8 @@ export type DualScreenDeviceProfile =
   | 'surface_duo'
   | 'custom_2screen';
 
+export type CameraPerspective = '2d' | '3d_first_person';
+
 export interface GameSettings {
   language: Language;
   difficulty: Difficulty;
@@ -677,6 +721,7 @@ export interface GameSettings {
   inputBindings?: InputBindings;
   dualScreenMode?: DualScreenMode;
   dualScreenDevice?: DualScreenDeviceProfile;
+  cameraPerspective?: CameraPerspective;
   muted: boolean;
   volume: number;
   voiceEnabled?: boolean;

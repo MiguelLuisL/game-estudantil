@@ -115,6 +115,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   controlModeAuto: true,
   inputBindings: DEFAULT_INPUT_BINDINGS,
   dualScreenMode: 'single',
+  cameraPerspective: '2d',
   muted: false,
   volume: 0.75,
   voiceEnabled: false,
@@ -2361,6 +2362,45 @@ function MainGameApp() {
                   <Keyboard className="w-3.5 h-3.5 text-purple-300 shrink-0" />
                   <span>{CONTROLS_UI_TEXT[settings.language].configureControlsBtn}</span>
                 </button>
+              </div>
+            </section>
+
+            {/* Camera Perspective (2D Classic vs 3D First Person Mod) */}
+            <section className="space-y-2.5 pt-2">
+              <h2 className="text-sm font-semibold text-zinc-300 tracking-wide">
+                Perspetiva de Jogo (Mod 3D 1ª Pessoa / Clássico 2D)
+              </h2>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: '2d', name: 'Clássico 2D', desc: 'Visão tradicional 2D estilo Ib / Corpse Party.' },
+                  { id: '3d_first_person', name: 'Mod 3D 1ª Pessoa', desc: 'Exploração imersiva em 3D com lanterna e luva.' },
+                ].map((mode) => {
+                  const active = (settings.cameraPerspective ?? '2d') === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      data-gp-item="true"
+                      onClick={() => {
+                        soundEngine.playUiClick();
+                        setSettings((s) => ({
+                          ...s,
+                          cameraPerspective: mode.id as '2d' | '3d_first_person',
+                        }));
+                      }}
+                      className={`min-w-0 p-3.5 text-left border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#1d1720] border-red-700/80 text-white'
+                          : 'bg-[#100e13] border-[#28222a] text-zinc-300 hover:border-zinc-600'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-semibold text-sm mb-1">
+                        <span>{mode.name}</span>
+                        {active && <span className="text-xs text-red-400">●</span>}
+                      </div>
+                      <p className="text-xs text-zinc-400 leading-relaxed">{mode.desc}</p>
+                    </button>
+                  );
+                })}
               </div>
             </section>
 

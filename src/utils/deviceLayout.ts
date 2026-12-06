@@ -475,22 +475,22 @@ export function getCameraZoom(width: number, height: number): number {
 
   if (layout === 'smartphone') {
     if (width > height) {
-      return Math.min(0.95, Math.max(0.52, Math.min(width / 920, height / 490)));
+      return Math.min(1.55, Math.max(0.88, Math.min(width / 560, height / 340)));
     }
-    return Math.min(0.98, Math.max(0.56, Math.min(width / 520, height / 680)));
+    return Math.min(1.45, Math.max(0.82, Math.min(width / 370, height / 500)));
   }
 
   if (layout === 'tablet') {
     if (width < height) {
-      return Math.min(1.85, Math.max(0.82, Math.min(width / 560, height / 760)));
+      return Math.min(2.2, Math.max(1.1, Math.min(width / 460, height / 560)));
     }
-    return Math.min(1.85, Math.max(0.78, Math.min(width / 980, height / 640)));
+    return Math.min(2.35, Math.max(1.15, Math.min(width / 640, height / 420)));
   }
 
   if (width < height) {
-    return Math.min(2.2, Math.max(0.92, Math.min(width / 760, height / 760)));
+    return Math.min(2.6, Math.max(1.15, Math.min(width / 520, height / 520)));
   }
-  return Math.min(3.6, Math.max(0.85, Math.min(width / 1080, height / 660)));
+  return Math.min(3.8, Math.max(1.35, Math.min(width / 680, height / 420)));
 }
 
 export function useViewportLayout(): ViewportMetrics {

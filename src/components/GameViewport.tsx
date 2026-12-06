@@ -67,6 +67,7 @@ import { keyMatchesCode, normalizeInputBindings } from '../utils/controlsConfig'
 import { DialogueBox } from './DialogueBox';
 import { FountainCodeModal } from './FountainCodeModal';
 import { InventoryModal } from './InventoryModal';
+import { LockerCodeModal } from './LockerCodeModal';
 import { RED_CURSE_BODY_PARTS, RedDiaryModal } from './RedDiaryModal';
 import { RpgDuelModal } from './RpgDuelModal';
 import { SawFighterModal } from './SawFighterModal';
@@ -74,6 +75,7 @@ import { SawPuzzleModal, SawTrialId } from './SawPuzzleModal';
 import { SmartphoneCheatModal } from './SmartphoneCheatModal';
 import { TouchControls } from './TouchControls';
 import { WhiteDayPuzzleModal, WhiteDayTrialId } from './WhiteDayPuzzleModal';
+import { FirstPerson3DView } from './FirstPerson3DView';
 
 interface GameViewportProps {
   profile: PlayerProfile;
@@ -204,6 +206,11 @@ const MAIN_PATROL_ROOMS: RoomId[] = [
   'cafeteria',
   'locker_hall',
   'student_lounge',
+  'teachers_lounge',
+  'computer_lab',
+  'gymnasium',
+  'locker_room',
+  'school_bathrooms',
 ];
 
 const LAKE_STREET_PATROL_ROOMS: RoomId[] = [
@@ -862,6 +869,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   const [lsCodeModalOpen, setLsCodeModalOpen] = useState(false);
   const [esCodeModalOpen, setEsCodeModalOpen] = useState(false);
   const [es4CodeModalOpen, setEs4CodeModalOpen] = useState(false);
+  const [lockerCodeModal, setLockerCodeModal] = useState<{ id: string; code: string; hint: string } | null>(null);
   const [es5RpgBattleOpen, setEs5RpgBattleOpen] = useState(false);
   const [sawPuzzleTrial, setSawPuzzleTrial] = useState<SawTrialId | null>(null);
   const [sawFighterOpen, setSawFighterOpen] = useState(false);
@@ -971,6 +979,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     playerY: initPlayerY,
     playerAngle: initPlayerAngle,
     playerMoving: false,
+    camX: 0,
+    camY: 0,
+    camRoomId: null as RoomId | null,
     hp: initHp,
     sanity: initSanity,
     isHiding: Boolean(savedInit?.isHiding),
@@ -990,6 +1001,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     elapsedSeconds: initElapsed,
     timeSec: 0,
     nextThunderSec: 20,
+    ambientHorrorTimer: 18,
     rainbowBookSpawned: savedInit
       ? Boolean(savedInit.rainbowBookSpawned)
       : Math.random() < RAINBOW_BOOK_PROBABILITY,
@@ -1132,6 +1144,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     lsCodeModalOpen ||
     esCodeModalOpen ||
     es4CodeModalOpen ||
+    lockerCodeModal !== null ||
     es5RpgBattleOpen ||
     sawPuzzleTrial !== null ||
     sawFighterOpen ||
@@ -1149,6 +1162,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     lsCodeModalOpen ||
     esCodeModalOpen ||
     es4CodeModalOpen ||
+    lockerCodeModal !== null ||
     es5RpgBattleOpen ||
     sawPuzzleTrial !== null ||
     sawFighterOpen ||
@@ -1875,6 +1889,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'secret_knight_chamber',
             'exit_key_found',
             'secret_wing_cafeteria',
+            'secret_teachers_vault',
+            'secret_server_room',
+            'secret_gym_storage',
+            'secret_bathroom_duct',
           ].forEach((f) => sim.unlockedFlags.add(f));
           [
             'secret_1',
@@ -1889,6 +1907,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             'secret_10',
             'secret_11',
             'secret_wing_cafeteria',
+            'secret_teachers_vault',
+            'secret_server_room',
+            'secret_gym_storage',
+            'secret_bathroom_duct',
           ].forEach((f) => {
             sim.unlockedFlags.add(f);
             sim.secretsFound.add(f);
@@ -1907,6 +1929,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               'secret_10',
               'secret_11',
               'secret_wing_cafeteria',
+              'secret_teachers_vault',
+              'secret_server_room',
+              'secret_gym_storage',
+              'secret_bathroom_duct',
               'f3_fountain_solved',
             ],
             storyMilestones: ['f2_rescued', 'secret_knight_chamber'],
@@ -3634,6 +3660,174 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           break;
         case 'inspect_clock':
           pushDialogue([{ speaker: 'narrator', text: tr.story.clock_info, emotion: 'scared' }]);
+          break;
+        case 'inspect_blinds':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_blinds, emotion: 'neutral' }]);
+          break;
+        case 'inspect_computer':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_computer, emotion: 'neutral' }]);
+          break;
+        case 'inspect_server_rack':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_server_rack, emotion: 'neutral' }]);
+          break;
+        case 'inspect_copier':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_copier, emotion: 'neutral' }]);
+          break;
+        case 'inspect_gym_hoop':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_gym_hoop, emotion: 'neutral' }]);
+          break;
+        case 'inspect_gym_bleachers':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_gym_bleachers, emotion: 'neutral' }]);
+          break;
+        case 'inspect_shower':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_shower, emotion: 'neutral' }]);
+          break;
+        case 'inspect_locker_bench':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_locker_bench, emotion: 'neutral' }]);
+          break;
+        case 'inspect_toppled_desk':
+          soundEngine.playDeskCreak();
+          if (!activeCheatsRef.current.has('infinite_sanity')) {
+            sim.sanity = Math.max(0, sim.sanity - 2);
+          }
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_toppled_desk, emotion: 'scared' }]);
+          break;
+        case 'inspect_fallen_backpack':
+          soundEngine.playPaperRustle();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_fallen_backpack, emotion: 'neutral' }]);
+          break;
+        case 'inspect_scratched_blackboard':
+          soundEngine.playGhostWhisper();
+          if (!activeCheatsRef.current.has('infinite_sanity')) {
+            sim.sanity = Math.max(0, sim.sanity - 4);
+          }
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_scratched_blackboard, emotion: 'panicked' }]);
+          break;
+        case 'inspect_scattered_papers':
+          soundEngine.playPaperRustle();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_scattered_papers, emotion: 'neutral' }]);
+          break;
+        case 'inspect_blood_handprints':
+          soundEngine.playGhostWhisper();
+          if (!activeCheatsRef.current.has('infinite_sanity')) {
+            sim.sanity = Math.max(0, sim.sanity - 4);
+          }
+          pushDialogue([{ speaker: 'player', text: tr.story.inspect_blood_handprints, emotion: 'panicked' }]);
+          break;
+        case 'inspect_exit_sign':
+          soundEngine.playLightTubeBuzz();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_exit_sign, emotion: 'neutral' }]);
+          break;
+        case 'inspect_talisman_ward':
+          soundEngine.playGhostWhisper();
+          pushDialogue([{ speaker: 'player', text: tr.story.inspect_talisman_ward, emotion: 'scared' }]);
+          break;
+        case 'teachers_schedule_clue':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.teachers_schedule_clue, emotion: 'determined' }]);
+          break;
+        case 'comp_terminal_clue':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.comp_terminal_clue, emotion: 'scared' }]);
+          break;
+        case 'gym_scoreboard_clue':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.gym_scoreboard_clue, emotion: 'determined' }]);
+          break;
+        case 'wc_mirror_clue':
+          soundEngine.playUiClick();
+          pushDialogue([{ speaker: 'narrator', text: tr.story.wc_mirror_clue, emotion: 'scared' }]);
+          break;
+        case 'coded_locker_teachers':
+          if (sim.unlockedFlags.has('coded_locker_teachers_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.coded_locker_already_open, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setLockerCodeModal({ id, code: '1984', hint: tr.story.coded_locker_teachers_prompt });
+          }
+          break;
+        case 'coded_locker_comp':
+          if (sim.unlockedFlags.has('coded_locker_comp_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.coded_locker_already_open, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setLockerCodeModal({ id, code: '0404', hint: tr.story.coded_locker_comp_prompt });
+          }
+          break;
+        case 'coded_locker_gym':
+          if (sim.unlockedFlags.has('coded_locker_gym_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.coded_locker_already_open, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setLockerCodeModal({ id, code: '7268', hint: tr.story.coded_locker_gym_prompt });
+          }
+          break;
+        case 'coded_locker_wc':
+          if (sim.unlockedFlags.has('coded_locker_wc_done')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.coded_locker_already_open, emotion: 'neutral' }]);
+          } else {
+            soundEngine.playUiClick();
+            setLockerCodeModal({ id, code: '0317', hint: tr.story.coded_locker_wc_prompt });
+          }
+          break;
+        case 'secret_trigger_teachers':
+        case 'secret_trigger_server':
+        case 'secret_trigger_gym':
+        case 'secret_trigger_wc': {
+          const triggerMap: Record<string, { flag: string; text: string }> = {
+            secret_trigger_teachers: { flag: 'secret_teachers_vault', text: tr.story.secret_trigger_teachers_open },
+            secret_trigger_server: { flag: 'secret_server_room', text: tr.story.secret_trigger_server_open },
+            secret_trigger_gym: { flag: 'secret_gym_storage', text: tr.story.secret_trigger_gym_open },
+            secret_trigger_wc: { flag: 'secret_bathroom_duct', text: tr.story.secret_trigger_wc_open },
+          };
+          const meta = triggerMap[id];
+          if (meta) {
+            if (!sim.unlockedFlags.has(meta.flag)) {
+              sim.unlockedFlags.add(meta.flag);
+              sim.secretsFound.add(meta.flag);
+              onRecordProgressRef.current?.({ secrets: [meta.flag] });
+              soundEngine.playSecretPassage();
+              sim.shakeTimer = 0.5;
+              sim.shakeIntensity = 5;
+              pushDialogue([{ speaker: 'narrator', text: meta.text, emotion: 'determined' }]);
+            } else {
+              const secDoor = ROOMS[sim.roomId].doors.find((d) => d.secretFlag === meta.flag);
+              if (secDoor) enterRoom(secDoor);
+            }
+          }
+          break;
+        }
+        case 'prof_coffee_pickup':
+          if (!sim.collectedIds.has(id)) {
+            grantPickup('cafeteria_coffee', id, true);
+          } else {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_coffee_station, emotion: 'neutral' }]);
+          }
+          break;
+        case 'prof_bento_pickup':
+          if (!sim.collectedIds.has(id)) {
+            grantPickup('school_bento', id, true);
+          } else {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_fridge, emotion: 'neutral' }]);
+          }
+          break;
+        case 'gym_snack_pickup':
+          grantPickup('energy_snack', id, true);
+          break;
+        case 'wc_pill_pickup':
+          grantPickup('calming_pill', id, true);
+          break;
+        case 'sec_prof_bento':
+          grantPickup('school_bento', id, true);
+          break;
+        case 'sec_srv_snack':
+          grantPickup('energy_snack', id, true);
+          break;
+        case 'sec_gym_coffee':
+          grantPickup('cafeteria_coffee', id, true);
+          break;
+        case 'sec_wc_soda':
+          grantPickup('vending_soda', id, true);
           break;
         case 'inspect_specimen':
           pushDialogue([{ speaker: 'narrator', text: tr.story.specimen, emotion: 'panicked' }]);
@@ -5480,6 +5674,12 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_posters, emotion: 'neutral' }]);
           } else if (id.startsWith('exp_blinds_')) {
             pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_blinds, emotion: 'neutral' }]);
+          } else if (id.startsWith('exp_serving_')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_serving_counter, emotion: 'neutral' }]);
+          } else if (id.startsWith('exp_register_')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_cash_register, emotion: 'neutral' }]);
+          } else if (id.startsWith('exp_wet_')) {
+            pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_wet_floor, emotion: 'neutral' }]);
           } else {
             pushDialogue([{ speaker: 'narrator', text: tr.story.desk_empty, emotion: 'neutral' }]);
           }
@@ -6319,6 +6519,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           setEsCodeModalOpen(false);
         } else if (es4CodeModalOpen) {
           setEs4CodeModalOpen(false);
+        } else if (lockerCodeModal) {
+          setLockerCodeModal(null);
         } else if (sawPuzzleTrial) {
           setSawPuzzleTrial(null);
         } else if (whiteDayPuzzleTrial) {
@@ -6346,6 +6548,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           setEsCodeModalOpen(false);
         } else if (es4CodeModalOpen) {
           setEs4CodeModalOpen(false);
+        } else if (lockerCodeModal) {
+          setLockerCodeModal(null);
         } else if (sawPuzzleTrial) {
           setSawPuzzleTrial(null);
         } else if (whiteDayPuzzleTrial) {
@@ -6387,6 +6591,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         !lsCodeModalOpen &&
         !esCodeModalOpen &&
         !es4CodeModalOpen &&
+        !lockerCodeModal &&
         !es5RpgBattleOpen &&
         !sawPuzzleTrial &&
         !whiteDayPuzzleTrial &&
@@ -6408,6 +6613,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         !lsCodeModalOpen &&
         !esCodeModalOpen &&
         !es4CodeModalOpen &&
+        !lockerCodeModal &&
         !es5RpgBattleOpen &&
         !sawPuzzleTrial &&
         !whiteDayPuzzleTrial &&
@@ -6430,6 +6636,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         !lsCodeModalOpen &&
         !esCodeModalOpen &&
         !es4CodeModalOpen &&
+        !lockerCodeModal &&
         !es5RpgBattleOpen &&
         !sawPuzzleTrial &&
         !whiteDayPuzzleTrial &&
@@ -6495,7 +6702,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [dlcChapter, es4CodeModalOpen, es5RpgBattleOpen, esCodeModalOpen, fireInfinitePistol, fountainCodeOpen, handleAction, handleTrapTap, hasItem, inventoryOpen, lsCodeModalOpen, onPause, onSetInventoryOpen, redDiaryOpen, sawFighterOpen, sawPuzzleTrial, smartphoneOpen, whiteDayPuzzleTrial]);
+  }, [dlcChapter, es4CodeModalOpen, es5RpgBattleOpen, esCodeModalOpen, fireInfinitePistol, fountainCodeOpen, handleAction, handleTrapTap, hasItem, inventoryOpen, lockerCodeModal, lsCodeModalOpen, onPause, onSetInventoryOpen, redDiaryOpen, sawFighterOpen, sawPuzzleTrial, smartphoneOpen, whiteDayPuzzleTrial]);
 
   useEffect(() => {
     let rafId = 0;
@@ -6673,7 +6880,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 !sim.unlockedFlags.has('es5_car_ending_pending') &&
                 !sim.unlockedFlags.has('ls_dlc1_ending_pending') &&
                 !sim.unlockedFlags.has('rc_dlc2_ending_pending') &&
-                !sim.unlockedFlags.has('fg_dlc3_ending_pending')
+                !sim.unlockedFlags.has('fg_dlc3_ending_pending') &&
+                !sim.unlockedFlags.has('wl_dlc4_ending_pending')
               ) {
                 markGamepadActionConsumed(200);
                 soundEngine.playUiClick();
@@ -6723,6 +6931,26 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             sim.pistolBeam.timer -= dt;
             if (sim.pistolBeam.timer <= 0) {
               sim.pistolBeam = null;
+            }
+          }
+
+          // Atmospheric 2D student horror audio cues (creaks, whispers, distant thuds)
+          if (!sim.isHiding && !sim.ended && !pausedRef.current && !isRoomSafe(sim.roomId)) {
+            sim.ambientHorrorTimer -= dt;
+            if (sim.ambientHorrorTimer <= 0) {
+              sim.ambientHorrorTimer = 19 + Math.random() * 15;
+              const r = Math.random();
+              if (r < 0.28) {
+                soundEngine.playDeskCreak();
+              } else if (r < 0.52) {
+                soundEngine.playGhostWhisper();
+              } else if (r < 0.74) {
+                soundEngine.playObjectDrop();
+              } else if (r < 0.88) {
+                soundEngine.playLightTubeBuzz();
+              } else {
+                soundEngine.playPaperRustle();
+              }
             }
           }
 
@@ -7240,17 +7468,35 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               }
             }
 
+            const aimZoom = getCameraZoom(w, h);
+            const aimEffW = w / aimZoom;
+            const aimEffH = h / aimZoom;
+            const aimRoom = ROOMS[sim.roomId];
+            const aimMapW = aimRoom.width * TILE_SIZE;
+            const aimMapH = aimRoom.height * TILE_SIZE;
+            const targetAimCamX =
+              aimMapW > aimEffW
+                ? Math.max(0, Math.min(aimMapW - aimEffW, sim.playerX - aimEffW / 2))
+                : (aimMapW - aimEffW) / 2;
+            const targetAimCamY =
+              aimMapH > aimEffH
+                ? Math.max(0, Math.min(aimMapH - aimEffH, sim.playerY - aimEffH / 2))
+                : (aimMapH - aimEffH) / 2;
+            if (sim.camRoomId !== sim.roomId) {
+              sim.camRoomId = sim.roomId;
+              sim.camX = targetAimCamX;
+              sim.camY = targetAimCamY;
+            } else {
+              const camAlpha = 1 - Math.exp(-10 * dt);
+              sim.camX += (targetAimCamX - sim.camX) * camAlpha;
+              sim.camY += (targetAimCamY - sim.camY) * camAlpha;
+              if (aimMapW > aimEffW) sim.camX = Math.max(0, Math.min(aimMapW - aimEffW, sim.camX));
+              if (aimMapH > aimEffH) sim.camY = Math.max(0, Math.min(aimMapH - aimEffH, sim.camY));
+            }
+
             if (settings.controlMode === 'keyboard' && sim.mouseAimActive && !sim.isHiding) {
-              const zoom = getCameraZoom(w, h);
-              const effW = w / zoom;
-              const effH = h / zoom;
-              const room = ROOMS[sim.roomId];
-              const mapW = room.width * TILE_SIZE;
-              const mapH = room.height * TILE_SIZE;
-              const camX = mapW > effW ? Math.max(0, Math.min(mapW - effW, sim.playerX - effW / 2)) : (mapW - effW) / 2;
-              const camY = mapH > effH ? Math.max(0, Math.min(mapH - effH, sim.playerY - effH / 2)) : (mapH - effH) / 2;
-              const pScreenX = (sim.playerX - camX) * zoom;
-              const pScreenY = (sim.playerY - camY) * zoom;
+              const pScreenX = (sim.playerX - sim.camX) * aimZoom;
+              const pScreenY = (sim.playerY - sim.camY) * aimZoom;
               sim.playerAngle = Math.atan2(sim.mouseScreenY - pScreenY, sim.mouseScreenX - pScreenX);
             }
 
@@ -8165,6 +8411,30 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             ? { x: sim.lucyX, y: sim.lucyY }
             : undefined;
 
+        if (sim.camRoomId !== sim.roomId) {
+          const snapZoom = getCameraZoom(w, h);
+          const snapEffW = w / snapZoom;
+          const snapEffH = h / snapZoom;
+          const snapRoom = ROOMS[sim.roomId];
+          const snapMapW = snapRoom.width * TILE_SIZE;
+          const snapMapH = snapRoom.height * TILE_SIZE;
+          sim.camRoomId = sim.roomId;
+          sim.camX =
+            snapMapW > snapEffW
+              ? Math.max(0, Math.min(snapMapW - snapEffW, sim.playerX - snapEffW / 2))
+              : (snapMapW - snapEffW) / 2;
+          sim.camY =
+            snapMapH > snapEffH
+              ? Math.max(0, Math.min(snapMapH - snapEffH, sim.playerY - snapEffH / 2))
+              : (snapMapH - snapEffH) / 2;
+        }
+
+        const isCollapsedIntro =
+          !savedInit &&
+          sim.timeSec < 0.05 &&
+          dialogueOpenRef.current &&
+          !sim.roomId.startsWith('es5_home_');
+
         if (ctx && canvas) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           renderGameCanvas(ctx, w, h, {
@@ -8174,6 +8444,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             playerAngle: sim.playerAngle,
             playerMoving: sim.playerMoving,
             playerGender: profile.gender,
+            playerCollapsed: isCollapsedIntro,
+            camX: sim.camX,
+            camY: sim.camY,
             isSebastian: extraChapter === 'extra_missing_1985',
             isMateus1984: extraChapter === 'extra_year_1984',
             isSiko: dlcChapter === 'dlc_white_labyrinth',
@@ -8652,6 +8925,56 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         />
       )}
 
+      {lockerCodeModal && (
+        <LockerCodeModal
+          t={t}
+          language={settings.language}
+          expectedCode={lockerCodeModal.code}
+          hintText={lockerCodeModal.hint}
+          onSuccess={() => {
+            const sim = simRef.current;
+            const modalId = lockerCodeModal.id;
+            setLockerCodeModal(null);
+            soundEngine.playItemPickup();
+            sim.shakeTimer = 0.35;
+            sim.shakeIntensity = 4;
+            showStatusNotice(EXPANSION_UI_TEXT[settings.language].lockerKeypadUnlocked, 2.5);
+            if (modalId === 'coded_locker_teachers') {
+              sim.unlockedFlags.add('coded_locker_teachers_done');
+              addItem('school_bento', 1, true);
+              addItem('calming_pill', 1, true);
+              pushDialogue([{ speaker: 'player', text: t.story.coded_locker_teachers_open, emotion: 'relieved' }]);
+            } else if (modalId === 'coded_locker_comp') {
+              sim.unlockedFlags.add('coded_locker_comp_done');
+              addItem('energy_snack', 1, true);
+              addItem('bandage', 1, true);
+              pushDialogue([{ speaker: 'player', text: t.story.coded_locker_comp_open, emotion: 'relieved' }]);
+            } else if (modalId === 'coded_locker_gym') {
+              sim.unlockedFlags.add('coded_locker_gym_done');
+              addItem('medkit', 1, true);
+              addItem('cafeteria_coffee', 1, true);
+              pushDialogue([{ speaker: 'player', text: t.story.coded_locker_gym_open, emotion: 'relieved' }]);
+            } else if (modalId === 'coded_locker_wc') {
+              sim.unlockedFlags.add('coded_locker_wc_done');
+              addItem('calming_pill', 1, true);
+              addItem('vending_soda', 1, true);
+              pushDialogue([{ speaker: 'player', text: t.story.coded_locker_wc_open, emotion: 'relieved' }]);
+            }
+          }}
+          onWrong={() => {
+            const sim = simRef.current;
+            if (!activeCheatsRef.current.has('infinite_sanity') && !activeCheatsRef.current.has('panic_immunity')) {
+              sim.sanity = Math.max(0, sim.sanity - 4);
+            }
+            sim.stalkerSuspicion = Math.max(sim.stalkerSuspicion, 60);
+            sim.stalkerLastKnownRoom = sim.roomId;
+            sim.stalkerLastKnownX = sim.playerX;
+            sim.stalkerLastKnownY = sim.playerY;
+          }}
+          onClose={() => setLockerCodeModal(null)}
+        />
+      )}
+
       {inventoryOpen && (
         <InventoryModal
           items={inventory}
@@ -8877,13 +9200,17 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               const mapW = room.width * TILE_SIZE;
               const mapH = room.height * TILE_SIZE;
               const camX =
-                mapW > effW
-                  ? Math.max(0, Math.min(mapW - effW, sim.playerX - effW / 2))
-                  : (mapW - effW) / 2;
+                sim.camRoomId === sim.roomId
+                  ? sim.camX
+                  : mapW > effW
+                    ? Math.max(0, Math.min(mapW - effW, sim.playerX - effW / 2))
+                    : (mapW - effW) / 2;
               const camY =
-                mapH > effH
-                  ? Math.max(0, Math.min(mapH - effH, sim.playerY - effH / 2))
-                  : (mapH - effH) / 2;
+                sim.camRoomId === sim.roomId
+                  ? sim.camY
+                  : mapH > effH
+                    ? Math.max(0, Math.min(mapH - effH, sim.playerY - effH / 2))
+                    : (mapH - effH) / 2;
               const worldX = (e.clientX - rect.left) / zoom + camX;
               const worldY = (e.clientY - rect.top) / zoom + camY;
               if (
@@ -8936,110 +9263,116 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           </div>
         )}
 
-        {/* Single-Screen Perimeter HUD */}
+        {/* Single-Screen Minimalist Horror HUD */}
         {!ds.active && (
           <div
             className={`absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 pointer-events-none ${
               layout === 'pc'
-                ? 'p-2.5'
+                ? 'p-3'
                 : layout === 'tablet'
-                  ? 'p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]'
+                  ? 'p-2.5 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]'
                   : isLandscapePhone
                     ? 'py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]'
-                    : 'p-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] pl-[max(0.375rem,env(safe-area-inset-left))] pr-[max(0.375rem,env(safe-area-inset-right))]'
+                    : 'p-2 pt-[max(0.375rem,env(safe-area-inset-top))] pl-[max(0.4rem,env(safe-area-inset-left))] pr-[max(0.4rem,env(safe-area-inset-right))]'
             }`}
           >
-            {/* Left: Ultra-Compact Vitality & Sanity Strip */}
+            {/* Top-Left: Discreet Room Label, Objective & Compact Vitals */}
             <div
-              className={`bg-[#0b0a0e]/75 backdrop-blur-[2px] border shrink-0 ${
+              className={`bg-[#09080c]/82 backdrop-blur-[2px] border shrink-0 min-w-0 ${
                 hud.isIllusion
                   ? 'border-purple-500 animate-purple-illusion-blink shadow-[0_0_12px_rgba(168,85,247,0.45)]'
-                  : 'border-[#342c33]/90'
+                  : 'border-[#342c36]'
               } ${
                 layout === 'pc' || layout === 'tablet'
-                  ? 'px-2 py-1 space-y-1 w-[132px]'
-                  : 'px-1.5 py-1 space-y-0.5 w-[106px]'
+                  ? 'px-2.5 py-1.5 max-w-[240px]'
+                  : 'px-2 py-1 max-w-[186px]'
               }`}
             >
-              <div className="flex items-center gap-1.5 text-[10px] leading-none" title={t.hudHp}>
-                <Heart
-                  className={`w-2.5 h-2.5 shrink-0 ${
-                    hud.isIllusion ? 'text-purple-400' : 'text-red-400'
-                  }`}
-                />
-                <div className="flex-1 h-1 bg-zinc-900/90 overflow-hidden">
-                  <div
-                    className={`h-full transition-transform duration-150 origin-left ${
-                      hud.isIllusion ? 'bg-purple-500' : 'bg-red-600'
-                    }`}
-                    style={{ transform: `scaleX(${hud.hp / 100})` }}
-                  />
-                </div>
-                <span
-                  className={`font-mono-tabular w-6 text-right ${
-                    hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'
-                  }`}
-                >
-                  {hud.hp}
+              <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#e8e1d9] leading-tight">
+                <span className="truncate font-medium tracking-wide">{t.rooms[hud.roomId]}</span>
+                <span className="font-mono-tabular text-[10px] text-zinc-400 shrink-0">
+                  {formatTime(hud.elapsedSeconds)}
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 text-[10px] leading-none" title={t.hudSanity}>
-                <Sparkles
-                  className={`w-2.5 h-2.5 shrink-0 ${
-                    hud.isIllusion ? 'text-purple-300' : 'text-sky-300'
-                  }`}
-                />
-                <div className="flex-1 h-1 bg-zinc-900/90 overflow-hidden">
-                  <div
-                    className={`h-full transition-transform duration-150 origin-left ${
-                      hud.isIllusion ? 'bg-purple-500' : hud.sanity < 35 ? 'bg-red-500' : 'bg-sky-400'
+              <div className="mt-0.5 text-[10px] sm:text-[11px] text-amber-200/85 flex items-center gap-1.5 leading-tight truncate">
+                {renderObjectiveSummary()}
+              </div>
+
+              <div className="mt-1.5 pt-1 border-t border-[#241e27] grid grid-cols-2 gap-2">
+                <div className="flex items-center gap-1 text-[10px] leading-none" title={t.hudHp}>
+                  <Heart
+                    className={`w-2.5 h-2.5 shrink-0 ${
+                      hud.isIllusion ? 'text-purple-400' : 'text-red-400'
                     }`}
-                    style={{ transform: `scaleX(${hud.sanity / 100})` }}
                   />
+                  <div className="flex-1 h-1 bg-zinc-900/95 overflow-hidden">
+                    <div
+                      className={`h-full transition-transform duration-150 origin-left ${
+                        hud.isIllusion ? 'bg-purple-500' : 'bg-red-600'
+                      }`}
+                      style={{ transform: `scaleX(${hud.hp / 100})` }}
+                    />
+                  </div>
+                  <span
+                    className={`font-mono-tabular w-5 text-right ${
+                      hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'
+                    }`}
+                  >
+                    {hud.hp}
+                  </span>
                 </div>
-                <span
-                  className={`font-mono-tabular w-6 text-right ${
-                    hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'
-                  }`}
-                >
-                  {hud.sanity}
-                </span>
+
+                <div className="flex items-center gap-1 text-[10px] leading-none" title={t.hudSanity}>
+                  <Sparkles
+                    className={`w-2.5 h-2.5 shrink-0 ${
+                      hud.isIllusion ? 'text-purple-300' : 'text-sky-300'
+                    }`}
+                  />
+                  <div className="flex-1 h-1 bg-zinc-900/95 overflow-hidden">
+                    <div
+                      className={`h-full transition-transform duration-150 origin-left ${
+                        hud.isIllusion ? 'bg-purple-500' : hud.sanity < 35 ? 'bg-red-500' : 'bg-sky-400'
+                      }`}
+                      style={{ transform: `scaleX(${hud.sanity / 100})` }}
+                    />
+                  </div>
+                  <span
+                    className={`font-mono-tabular w-5 text-right ${
+                      hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'
+                    }`}
+                  >
+                    {hud.sanity}
+                  </span>
+                </div>
               </div>
             </div>
 
-            {/* Center: Room Name & Proximity / Radar */}
-            {(layout !== 'smartphone' || isLandscapePhone) && (
-              <div className="flex flex-col items-center gap-1">
-                <div
-                  className={`bg-[#0b0a0e]/85 border border-[#342c33] text-[#e5dfd7] ${
-                    isLandscapePhone ? 'px-2.5 py-1 text-[11px]' : 'px-4 py-1.5 text-xs tracking-wide'
-                  }`}
-                >
-                  {t.rooms[hud.roomId]}
-                  <span className="mx-1.5 sm:mx-2 text-zinc-500">·</span>
-                  <span className="font-mono-tabular text-zinc-400">{formatTime(hud.elapsedSeconds)}</span>
-                </div>
-
+            {/* Top-Center: Contextual Threat / Radar Alerts Only */}
+            {(activeCheats.has('stalker_radar') ||
+              (hud.stalkerStunTimer && hud.stalkerStunTimer > 0) ||
+              hud.isHiding ||
+              (hud.stalkerDistance < 330 && !activeCheats.has('invisibility'))) && (
+              <div className="flex flex-col items-center gap-1 pt-0.5">
                 {activeCheats.has('stalker_radar') && (
-                  <div className="bg-sky-950/90 border border-sky-500/70 px-3 py-0.5 text-[11px] sm:text-xs text-sky-200 flex items-center gap-1.5 font-mono-tabular">
+                  <div className="bg-sky-950/90 border border-sky-500/70 px-2.5 py-0.5 text-[10px] sm:text-xs text-sky-200 flex items-center gap-1.5 font-mono-tabular">
                     <Radar className="w-3.5 h-3.5 text-sky-400" />
                     {t.rooms[hud.stalkerRoom]} ({hud.stalkerDistance < 999 ? `${hud.stalkerDistance}px` : '—'})
                   </div>
                 )}
 
                 {hud.stalkerStunTimer && hud.stalkerStunTimer > 0 ? (
-                  <div className="bg-cyan-950/90 border border-cyan-400/80 px-3 py-0.5 text-[11px] sm:text-xs font-semibold text-cyan-200 flex items-center gap-1.5 font-mono-tabular">
+                  <div className="bg-cyan-950/90 border border-cyan-400/80 px-2.5 py-0.5 text-[10px] sm:text-xs font-semibold text-cyan-200 flex items-center gap-1.5 font-mono-tabular">
                     <Zap className="w-3.5 h-3.5 text-cyan-300" />
                     {t.hudGhostStunned.replace('{sec}', String(hud.stalkerStunTimer))}
                   </div>
                 ) : hud.isHiding ? (
-                  <div className="bg-zinc-950/90 border border-zinc-600 px-3 py-0.5 text-[11px] sm:text-xs text-zinc-200 flex items-center gap-1.5">
+                  <div className="bg-zinc-950/90 border border-zinc-600 px-2.5 py-0.5 text-[10px] sm:text-xs text-zinc-200 flex items-center gap-1.5">
                     <EyeOff className="w-3.5 h-3.5" />
                     {t.hudHiding}
                   </div>
                 ) : hud.stalkerDistance < 330 && !activeCheats.has('invisibility') ? (
-                  <div className="bg-red-950/90 border border-red-600/80 px-3 py-0.5 text-[11px] sm:text-xs font-semibold text-red-200 flex items-center gap-1.5 animate-pulse-vignette">
+                  <div className="bg-red-950/90 border border-red-600/80 px-2.5 py-0.5 text-[10px] sm:text-xs font-semibold text-red-200 flex items-center gap-1.5 animate-pulse-vignette">
                     <ShieldAlert className="w-3.5 h-3.5 text-red-400" />
                     {t.hudDanger}
                   </div>
@@ -9047,16 +9380,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               </div>
             )}
 
-            {/* Right: Seals, Secrets, Pistol, Smartphone & Pause */}
-            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 pointer-events-auto min-w-0">
-              <div
-                className={`bg-[#0b0a0e]/85 border border-[#342c33] text-[#e5dfd7] flex items-center gap-2 sm:gap-3 ${
-                  isLandscapePhone ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs'
-                }`}
-              >
-                {renderObjectiveSummary()}
-              </div>
-
+            {/* Top-Right: Clean Backpack & Contextual Actions */}
+            <div className="flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto min-w-0">
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -9064,13 +9389,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   soundEngine.playUiClick();
                   onSetInventoryOpen((o) => !o);
                 }}
-                className="min-h-[36px] h-9 sm:h-10 px-2 sm:px-2.5 bg-[#0b0a0e]/90 hover:bg-[#1b171f] border border-[#3a3238] text-[11px] sm:text-xs text-[#f3eee8] flex items-center gap-1.5 cursor-pointer"
+                className="min-w-[44px] min-h-[44px] px-2.5 bg-[#09080c]/88 hover:bg-[#1a161f] border border-[#3a323e] text-xs text-[#f3eee8] flex items-center justify-center gap-1.5 cursor-pointer"
                 aria-label={t.inventoryTitle}
               >
-                <Backpack className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="font-mono-tabular">
-                  {hud.backpackUsed ?? 0}
-                </span>
+                <Backpack className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="font-mono-tabular text-[11px]">{hud.backpackUsed ?? 0}</span>
               </button>
 
               {hud.hasInfinitePistol && settings.controlMode !== 'touch' && (
@@ -9080,7 +9403,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                     fireInfinitePistol();
                   }}
                   disabled={(hud.pistolCooldown ?? 0) > 0}
-                  className={`min-h-[40px] h-10 px-2.5 sm:px-3 border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                  className={`min-h-[44px] px-2.5 sm:px-3 border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
                     (hud.pistolCooldown ?? 0) <= 0
                       ? 'bg-cyan-950/90 hover:bg-cyan-900 border-cyan-400/75 text-cyan-100'
                       : 'bg-zinc-900/70 border-zinc-700 text-zinc-500 cursor-not-allowed'
@@ -9109,7 +9432,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                     onSetInventoryOpen(false);
                     setSmartphoneOpen((o) => !o);
                   }}
-                  className="min-h-[40px] h-10 px-2.5 sm:px-3 bg-purple-950/90 hover:bg-purple-900 border border-purple-500/70 text-xs font-semibold text-purple-100 flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-2.5 sm:px-3 bg-purple-950/90 hover:bg-purple-900 border border-purple-500/70 text-xs font-semibold text-purple-100 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Smartphone className="w-4 h-4 text-purple-300" />
                   <span className="hidden lg:inline">{ct.openSmartphone}</span>
@@ -9130,7 +9453,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                     onSetInventoryOpen(false);
                     setRedDiaryOpen((o) => !o);
                   }}
-                  className="min-h-[40px] h-10 px-2.5 sm:px-3 bg-red-950/90 hover:bg-red-900 border border-red-500/70 text-xs font-semibold text-red-100 flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-2.5 sm:px-3 bg-red-950/90 hover:bg-red-900 border border-red-500/70 text-xs font-semibold text-red-100 flex items-center gap-1.5 cursor-pointer"
                 >
                   <BookOpen className="w-4 h-4 text-red-300" />
                   <span className="hidden sm:inline">{t.redDiaryOpenButton}</span>
@@ -9170,44 +9493,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                     soundEngine.playUiClick();
                     onPause();
                   }}
-                  className="min-h-[40px] h-10 px-2.5 sm:px-3 bg-[#0b0a0e]/90 hover:bg-[#1b171f] border border-[#3a3238] text-xs font-medium text-[#f3eee8] flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-2.5 sm:px-3 bg-[#09080c]/88 hover:bg-[#1a161f] border border-[#3a323e] text-xs font-medium text-[#f3eee8] flex items-center gap-1.5 cursor-pointer"
                 >
                   <Pause className="w-4 h-4 text-zinc-300" />
                   <span className="hidden md:inline">{t.hudPause}</span>
                 </button>
               )}
             </div>
-          </div>
-        )}
-
-        {/* Portrait Smartphone Danger & Room Banner (Single Screen only) */}
-        {!ds.active && layout === 'smartphone' && !isLandscapePhone && (
-          <div className="absolute top-[4.85rem] left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center gap-1 w-max max-w-[92vw]">
-            <div className="bg-[#0b0a0e]/80 border border-[#342c33] px-3 py-0.5 text-[11px] text-zinc-300 truncate max-w-full">
-              {t.rooms[hud.roomId]} · <span className="font-mono-tabular">{formatTime(hud.elapsedSeconds)}</span>
-            </div>
-            {activeCheats.has('stalker_radar') && (
-              <div className="bg-sky-950/90 border border-sky-500/70 px-2.5 py-0.5 text-[11px] text-sky-200 flex items-center gap-1 font-mono-tabular">
-                <Radar className="w-3 h-3 text-sky-400" />
-                {t.rooms[hud.stalkerRoom]} ({hud.stalkerDistance < 999 ? `${hud.stalkerDistance}px` : '—'})
-              </div>
-            )}
-            {hud.stalkerStunTimer && hud.stalkerStunTimer > 0 ? (
-              <div className="bg-cyan-950/90 border border-cyan-400/80 px-3 py-0.5 text-[11px] font-semibold text-cyan-200 flex items-center gap-1 font-mono-tabular">
-                <Zap className="w-3 h-3 text-cyan-300 shrink-0" />
-                <span className="truncate">{t.hudGhostStunned.replace('{sec}', String(hud.stalkerStunTimer))}</span>
-              </div>
-            ) : hud.isHiding ? (
-              <div className="bg-zinc-950/90 border border-zinc-600 px-3 py-0.5 text-[11px] text-zinc-200 flex items-center gap-1">
-                <EyeOff className="w-3 h-3" />
-                {t.hudHiding}
-              </div>
-            ) : hud.stalkerDistance < 330 && !activeCheats.has('invisibility') ? (
-              <div className="bg-red-950/90 border border-red-600/80 px-3 py-0.5 text-[11px] font-semibold text-red-200 flex items-center gap-1 animate-pulse-vignette">
-                <ShieldAlert className="w-3 h-3 text-red-400 shrink-0" />
-                <span className="truncate">{t.hudDanger}</span>
-              </div>
-            ) : null}
           </div>
         )}
 
@@ -9281,6 +9573,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           !lsCodeModalOpen &&
           !esCodeModalOpen &&
           !es4CodeModalOpen &&
+          !lockerCodeModal &&
           !es5RpgBattleOpen &&
           !sawPuzzleTrial &&
           !sawFighterOpen &&

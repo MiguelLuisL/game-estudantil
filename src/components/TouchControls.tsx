@@ -122,11 +122,11 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         }}
         onPointerUp={resetStick}
         onPointerCancel={resetStick}
-        className={`pointer-events-auto relative ${padSizeClass} rounded-full bg-black/60 border border-zinc-600/65 flex items-center justify-center touch-none shrink-0`}
+        className={`pointer-events-auto relative ${padSizeClass} rounded-full bg-black/45 border border-zinc-400/35 backdrop-blur-[1px] flex items-center justify-center touch-none shrink-0`}
       >
         <div
           style={{ transform: `translate3d(${knob.x}px, ${knob.y}px, 0)` }}
-          className={`${knobSizeClass} rounded-full bg-red-900/85 border border-red-400/65 shadow-lg`}
+          className={`${knobSizeClass} rounded-full bg-zinc-300/70 border border-zinc-100/50 shadow-lg`}
         />
       </div>
 
