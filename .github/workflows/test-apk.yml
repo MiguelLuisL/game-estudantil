@@ -64,15 +64,13 @@ jobs:
           gradle-version: '8.7'
           cache-provider: basic
 
-      - name: Aceitar licenças e garantir componentes Android
+      - name: Confirmar componentes Android pré-instalados
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          SDK_MANAGER="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-          if [ -n "$SDK_MANAGER" ]; then
-            yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          fi
+          test -d "$SDK_ROOT/platforms/android-34" || { echo "Falta Android platform 34 em $SDK_ROOT" >&2; exit 1; }
+          test -d "$SDK_ROOT/build-tools/34.0.0" || { echo "Faltam Android build-tools 34.0.0 em $SDK_ROOT" >&2; exit 1; }
+          echo "Android SDK pronto em $SDK_ROOT"
           gradle --version
 
       - name: Construir APK de teste
