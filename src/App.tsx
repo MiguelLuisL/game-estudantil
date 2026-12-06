@@ -4,6 +4,7 @@ import {
   Award,
   Backpack,
   BookOpen,
+  Box,
   Crown,
   Download,
   FolderOpen,
@@ -41,6 +42,7 @@ import { ACHIEVEMENT_TRANSLATIONS } from './i18n/achievementTranslations';
 import { DLC_CHAPTERS, DLC_TRANSLATIONS } from './i18n/dlcTranslations';
 import { EXTRA_CHAPTERS, EXTRA_TRANSLATIONS } from './i18n/extraTranslations';
 import { MINIGAME_TRANSLATIONS } from './i18n/minigameTranslations';
+import { THREE_D_MOD_TRANSLATIONS } from './i18n/threeDModTranslations';
 import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 import {
   AchievementId,
@@ -88,6 +90,7 @@ import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from '.
 import { useGamepadNav } from './utils/useGamepadNav';
 
 const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
+const ThreeDModGame = deferComponent(() => import('./components/ThreeDModGame'), 'ThreeDModGame');
 const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
 const LakeStreetRoadTripScene = deferComponent(() => import('./components/LakeStreetRoadTripScene'), 'LakeStreetRoadTripScene');
 const AngryHauntGame = deferComponent(() => import('./components/minigames/AngryHauntGame'), 'AngryHauntGame');
@@ -118,6 +121,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   muted: false,
   volume: 0.75,
   voiceEnabled: false,
+  threeDModEnabled: false,
 };
 
 const DEFAULT_PROGRESS: SavedProgress = {
@@ -187,6 +191,7 @@ function loadSettings(): GameSettings {
           muted: Boolean(parsed.muted),
           volume: safeVolume,
           voiceEnabled: false,
+          threeDModEnabled: Boolean(parsed.threeDModEnabled),
           inputBindings: normalizeInputBindings(parsed.inputBindings),
           dualScreenMode: 'single',
           controlModeAuto: auto,
@@ -1757,6 +1762,20 @@ function MainGameApp() {
           <span className="text-red-300">→</span>
         </button>
 
+        {settings.threeDModEnabled && (
+          <button
+            data-gp-item="true"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setScreen('THREE_D_MOD');
+            }}
+            className="min-h-[48px] w-full px-5 sm:px-6 py-3 bg-[#182017] hover:bg-[#222d1e] border border-emerald-700/70 text-left text-sm sm:text-base font-semibold text-emerald-100 transition-colors cursor-pointer flex items-center justify-between"
+          >
+            <span className="flex items-center gap-2"><Box className="w-4 h-4 text-emerald-300" />{THREE_D_MOD_TRANSLATIONS[settings.language].button}</span>
+            <span className="text-emerald-300">→</span>
+          </button>
+        )}
+
         <button
           data-gp-item="true"
           onClick={() => {
@@ -2327,6 +2346,29 @@ function MainGameApp() {
                   <span>{CONTROLS_UI_TEXT[settings.language].configureControlsBtn}</span>
                 </button>
               </div>
+            </section>
+
+            {/* Optional first-person total-conversion mod */}
+            <section className="border border-emerald-900/60 bg-[#10150f] p-4 sm:p-5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-emerald-100 flex items-center gap-2"><Box className="w-4 h-4 text-emerald-300" />{THREE_D_MOD_TRANSLATIONS[settings.language].name}</h2>
+                  <p className="text-xs text-zinc-400 mt-1">{THREE_D_MOD_TRANSLATIONS[settings.language].description}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(settings.threeDModEnabled)}
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setSettings((s) => ({ ...s, threeDModEnabled: !s.threeDModEnabled }));
+                  }}
+                  className={`min-h-[42px] px-4 border text-sm font-semibold transition-colors cursor-pointer ${settings.threeDModEnabled ? 'bg-emerald-900/70 border-emerald-500 text-emerald-100' : 'bg-[#17171a] border-zinc-700 text-zinc-300'}`}
+                >
+                  {settings.threeDModEnabled ? THREE_D_MOD_TRANSLATIONS[settings.language].enabled : THREE_D_MOD_TRANSLATIONS[settings.language].disabled}
+                </button>
+              </div>
+              <p className="text-[11px] text-zinc-500 leading-relaxed">{THREE_D_MOD_TRANSLATIONS[settings.language].instructions}</p>
             </section>
 
             {/* Audio & Language */}
@@ -3632,6 +3674,16 @@ function MainGameApp() {
           {actionButtons}
         </div>
       </div>
+    );
+  }
+
+  if (screen === 'THREE_D_MOD') {
+    return (
+      <ThreeDModGame
+        language={settings.language}
+        controlMode={settings.controlMode}
+        onBack={() => setScreen('MAIN_MENU')}
+      />
     );
   }
 

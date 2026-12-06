@@ -54,6 +54,7 @@ export type ScreenState =
   | 'CHARACTER_SELECT'
   | 'MINIGAMES_MENU'
   | 'MINIGAME_PLAY'
+  | 'THREE_D_MOD'
   | 'PLAYING'
   | 'PAUSED'
   | 'ENDING'
@@ -724,6 +725,7 @@ export interface GameSettings {
   muted: boolean;
   volume: number;
   voiceEnabled?: boolean;
+  threeDModEnabled?: boolean;
 }
 
 export interface MinigameRecords {
