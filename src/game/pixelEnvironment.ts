@@ -1494,12 +1494,14 @@ export function drawRealisticProp(
       break;
     }
     case 'school_photo_wall': {
-      // Three faded class photos: the same missing pupil appears in each one.
+      // Wall-mounted strip on the room's perimeter row; actors cannot walk onto this tile.
+      // Three faded class photos show the same missing pupil in every decade.
       outlinedBox(ctx, x + 2, y + 2, w - 4, h - 4, '#2a211d', WOOD_INK, '#70543b');
       const margin = 9;
       const gap = 6;
-      const photoY = y + 10;
-      const photoH = h - 20;
+      const photoInsetY = h <= TILE_SIZE ? 4 : 10;
+      const photoY = y + photoInsetY;
+      const photoH = h - photoInsetY * 2;
       const photoW = (w - margin * 2 - gap * 2) / 3;
       const backgrounds = ['#77766f', '#59636a', '#6e6663'];
       const uniforms = ['#3b4544', '#5b4340', '#34424a', '#574d3b', '#424042'];
@@ -1512,10 +1514,11 @@ export function drawRealisticProp(
         const step = (photoW - 22) / (students - 1);
         for (let student = 0; student < students; student++) {
           const sx = fx + 9 + student * step;
-          const headY = photoY + 17 + ((student + frame) % 2) * 3;
+          const headY = photoY + Math.max(7, Math.round(photoH * 0.18)) + ((student + frame) % 2) * 2;
+          const figureH = Math.max(8, Math.round(photoH * 0.43));
           const missingStudent = frame === 2 && student === 2;
           pxRect(ctx, sx, headY, 5, 6, missingStudent ? '#151316' : '#b4a58b');
-          pxRect(ctx, sx - 2, headY + 7, 9, photoH - (headY - photoY) - 17, missingStudent ? '#171316' : uniforms[(student + frame) % uniforms.length]);
+          pxRect(ctx, sx - 1, headY + 7, 7, figureH, missingStudent ? '#171316' : uniforms[(student + frame) % uniforms.length]);
           pxRect(ctx, sx - 3, headY + 7, 2, 9, missingStudent ? '#171316' : '#72634f');
           pxRect(ctx, sx + 7, headY + 7, 2, 9, missingStudent ? '#171316' : '#72634f');
           if (missingStudent && Math.sin(state.timeSec * 2.2) > 0.15) {
