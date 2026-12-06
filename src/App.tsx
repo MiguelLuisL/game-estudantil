@@ -26,7 +26,6 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
-import { voiceEngine } from './audio/voiceEngine';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
@@ -118,8 +117,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   dualScreenMode: 'single',
   muted: false,
   volume: 0.75,
-  voiceEnabled: true,
-  voiceDubbingSetup: true,
+  voiceEnabled: false,
 };
 
 const DEFAULT_PROGRESS: SavedProgress = {
@@ -188,13 +186,7 @@ function loadSettings(): GameSettings {
           difficulty: safeDiff,
           muted: Boolean(parsed.muted),
           volume: safeVolume,
-          // Existing saves stored false while dubbing was unavailable; enable once
-          // on upgrade, then respect the player's saved toggle from this version on.
-          voiceEnabled:
-            parsed.voiceDubbingSetup === true
-              ? parsed.voiceEnabled === true
-              : true,
-          voiceDubbingSetup: true,
+          voiceEnabled: false,
           inputBindings: normalizeInputBindings(parsed.inputBindings),
           dualScreenMode: 'single',
           controlModeAuto: auto,
@@ -537,12 +529,6 @@ function MainGameApp() {
   // Sync audio & persist settings (works across browsers, PWAs, and file:// APK WebViews)
   useEffect(() => {
     soundEngine.setSettings(settings.muted, settings.volume);
-    voiceEngine.setSettings({
-      muted: settings.muted,
-      volume: settings.volume,
-      voiceEnabled: settings.voiceEnabled,
-      language: settings.language,
-    });
     safeSetStorageItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
   }, [settings]);
 
@@ -2396,47 +2382,6 @@ function MainGameApp() {
                     </option>
                   ))}
                 </select>
-              </div>
-            </section>
-
-            <section className="space-y-2 min-w-0">
-              <h2 className="text-sm font-semibold text-zinc-300">{t.voiceLabel}</h2>
-              <div className="flex flex-wrap items-center gap-2 bg-[#100e13] border border-[#28222a] p-3.5">
-                <button
-                  data-gp-item="true"
-                  aria-pressed={settings.voiceEnabled !== false}
-                  onClick={() =>
-                    setSettings((s) => ({
-                      ...s,
-                      voiceEnabled: s.voiceEnabled === false,
-                      voiceDubbingSetup: true,
-                    }))
-                  }
-                  className={`min-h-[40px] px-3 py-2 border text-xs flex items-center gap-2 cursor-pointer ${
-                    settings.voiceEnabled !== false
-                      ? 'bg-emerald-950/75 border-emerald-500/70 text-emerald-200'
-                      : 'bg-[#1b1720] border-[#342c36] text-zinc-300'
-                  }`}
-                >
-                  {settings.voiceEnabled !== false ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                  {settings.voiceEnabled !== false ? t.voiceOn : t.voiceOff}
-                </button>
-                <button
-                  data-gp-item="true"
-                  disabled={settings.voiceEnabled === false || settings.muted}
-                  onClick={() => voiceEngine.speak(t.voiceTestLine, 'narrator', 'neutral', profile.gender)}
-                  className="min-h-[40px] px-3 py-2 bg-[#1b1720] border border-[#342c36] text-xs text-zinc-200 enabled:hover:border-red-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {t.voiceTestBtn}
-                </button>
-                <button
-                  data-gp-item="true"
-                  disabled={settings.voiceEnabled === false || settings.muted}
-                  onClick={() => voiceEngine.replayLast()}
-                  className="min-h-[40px] px-3 py-2 bg-[#1b1720] border border-[#342c36] text-xs text-zinc-200 enabled:hover:border-red-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {t.voiceReplay}
-                </button>
               </div>
             </section>
 

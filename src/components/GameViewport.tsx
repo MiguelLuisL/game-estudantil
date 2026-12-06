@@ -9624,7 +9624,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             playerSanity={hud.sanity}
             isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
             controlMode={settings.controlMode}
-            voiceEnabled={settings.voiceEnabled !== false && !settings.muted}
+            voiceEnabled={false}
             t={t}
             onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
             onChoice={handleChoice}
@@ -9871,7 +9871,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                   playerSanity={hud.sanity}
                   isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
                   controlMode={settings.controlMode}
-                  voiceEnabled={settings.voiceEnabled !== false && !settings.muted}
+                  voiceEnabled={false}
                   t={t}
                   onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
                   onChoice={handleChoice}

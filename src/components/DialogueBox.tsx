@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
-import { voiceEngine } from '../audio/voiceEngine';
 import { TranslationDict } from '../i18n/translations';
 import { ControlMode, DialogueEmotion, DialogueLine, Gender } from '../types/game';
 import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
@@ -352,31 +351,6 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
     setVisibleChars(0);
     setSelectedChoice(0);
   }, [line]);
-
-  useEffect(() => {
-    if (!voiceEnabled) {
-      voiceEngine.stop();
-      return;
-    }
-
-    const voiceSpeaker =
-      line.speaker === 'player' && protagonistNameOverride === t.sebastianName
-        ? 'sebastian'
-        : line.speaker === 'player' && protagonistNameOverride === t.firstVictimName
-          ? 'mateus_1984'
-          : line.speaker;
-    voiceEngine.speak(fullText, voiceSpeaker, line.emotion ?? 'neutral', playerGender);
-    return () => voiceEngine.stop();
-  }, [
-    fullText,
-    line.speaker,
-    line.emotion,
-    playerGender,
-    protagonistNameOverride,
-    t.firstVictimName,
-    t.sebastianName,
-    voiceEnabled,
-  ]);
 
   useEffect(() => {
     if (visibleChars >= fullText.length) return;

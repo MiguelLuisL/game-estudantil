@@ -18,16 +18,6 @@ interface ElectronDesktopBridge {
 
 interface AndroidNativeBridge {
   isAndroidApk?: () => boolean;
-  isSpeechReady?: () => boolean;
-  speakText?: (
-    text: string,
-    languageTag: string,
-    rate: number,
-    pitch: number,
-    volume: number,
-    utteranceId: string
-  ) => boolean;
-  stopSpeaking?: () => void;
   quit?: () => void;
   toggleFullscreen?: () => void;
   isFullscreen?: () => boolean;

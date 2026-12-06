@@ -289,7 +289,7 @@ function getFormantsForWord(word: string): [number, number, number] {
 class VoiceEngine {
   private muted = false;
   private volume = 0.75;
-  private enabled = true;
+  private enabled = false;
   private language: Language = 'pt-PT';
   private voices: SpeechSynthesisVoice[] = [];
   private listenersAttached = false;
@@ -300,7 +300,6 @@ class VoiceEngine {
   private synthTimers: number[] = [];
   private synthStopFns: Array<() => void> = [];
   private activeAudioEl: HTMLAudioElement | null = null;
-  private activeNativeUtteranceId: string | null = null;
   private abortController: AbortController | null = null;
   private delayTimer: number | null = null;
   private watchdogTimer: number | null = null;
@@ -325,37 +324,6 @@ class VoiceEngine {
 
   constructor() {
     this.installGestureUnlock();
-    this.installNativeTtsEvents();
-  }
-
-  private installNativeTtsEvents() {
-    if (typeof window === 'undefined') return;
-    const onNativeEnd = (event: Event) => {
-      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
-      if (!id || id !== this.activeNativeUtteranceId) return;
-      this.activeNativeUtteranceId = null;
-      this.emitState({ speaking: false, speaker: null, mode: 'idle' });
-    };
-    const onNativeError = (event: Event) => {
-      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
-      if (!id || id !== this.activeNativeUtteranceId) return;
-      this.activeNativeUtteranceId = null;
-      const request = this.lastRequest;
-      if (!request || !this.enabled || this.muted) {
-        this.emitState({ speaking: false, speaker: null, mode: 'idle' });
-        return;
-      }
-      const token = this.speakToken;
-      this.playBrowserSpeechWithFallback(
-        token,
-        request.text,
-        request.speaker,
-        request.emotion,
-        request.playerGender
-      );
-    };
-    window.addEventListener('android-native-tts-end', onNativeEnd);
-    window.addEventListener('android-native-tts-error', onNativeError);
   }
 
   private emitState(partial: Partial<VoiceStateSnapshot>) {
@@ -628,12 +596,6 @@ class VoiceEngine {
       } catch {}
       this.abortController = null;
     }
-    if (this.activeNativeUtteranceId) {
-      this.activeNativeUtteranceId = null;
-      try {
-        window.androidNativeApp?.stopSpeaking?.();
-      } catch {}
-    }
     if (this.activeAudioEl) {
       const audio = this.activeAudioEl;
       this.activeAudioEl = null;
@@ -679,75 +641,16 @@ class VoiceEngine {
   }
 
   replayLast() {
-    if (!this.lastRequest || this.muted || !this.enabled) return;
-    const { text, speaker, emotion, playerGender } = this.lastRequest;
-    this.speak(text, speaker, emotion, playerGender);
+    return;
   }
 
   speak(
-    rawText: string,
-    speaker: SpeakerType,
-    emotion: DialogueEmotion = 'neutral',
-    playerGender: Gender = 'male'
+    _rawText: string,
+    _speaker: SpeakerType,
+    _emotion: DialogueEmotion = 'neutral',
+    _playerGender: Gender = 'male'
   ) {
-    const cleanText = rawText
-      .replace(/\{name\}/g, '')
-      .replace(/[*_`~#<>]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!cleanText || this.muted || !this.enabled || typeof window === 'undefined') {
-      this.stop();
-      return;
-    }
-
-    const request: SpeakRequest = { text: cleanText, speaker, emotion, playerGender };
-    this.lastRequest = request;
-    this.pendingOnUnlock = null;
-    const token = ++this.speakToken;
-    this.clearActivePlayback(true);
-
-    if (!this.userHasInteracted) {
-      this.pendingOnUnlock = request;
-      return;
-    }
-
-    void this.dispatchDubbing(token, cleanText, speaker, emotion, playerGender).catch(() => {
-      if (token === this.speakToken) {
-        this.emitState({ speaking: false, speaker: null, mode: 'idle' });
-      }
-    });
-  }
-
-  private tryPlayAndroidTts(
-    token: number,
-    cleanText: string,
-    speaker: SpeakerType,
-    emotion: DialogueEmotion,
-    playerGender: Gender
-  ): boolean {
-    const bridge = typeof window !== 'undefined' ? window.androidNativeApp : undefined;
-    if (!bridge?.isAndroidApk?.() || !bridge.speakText) return false;
-
-    const base = applyEmotionOffset(getBaseProfile(speaker, playerGender), emotion);
-    const prosody = LANG_PROSODY[this.language] ?? LANG_PROSODY.en;
-    const utteranceId = `voice-${token}`;
-    const languageTag = LANG_BCP47_CANDIDATES[this.language]?.[0] ?? 'en-US';
-    try {
-      const accepted = bridge.speakText(
-        cleanText,
-        languageTag,
-        Math.max(0.68, Math.min(1.42, base.rate * prosody.rateMul)),
-        Math.max(0.5, Math.min(1.85, base.pitch * prosody.pitchMul)),
-        this.volume,
-        utteranceId
-      );
-      if (!accepted) return false;
-      this.activeNativeUtteranceId = utteranceId;
-      this.emitState({ speaking: true, speaker, mode: 'speech' });
-      return true;
-    } catch {
-      return false;
-    }
+    return;
   }
 
   private async dispatchDubbing(
@@ -772,17 +675,13 @@ class VoiceEngine {
       if (token !== this.speakToken || result === 'played' || result === 'blocked') return;
     }
 
-    // Android APKs use the system TextToSpeech service, which works even where
-    // WebView does not expose SpeechSynthesis. If unavailable for this locale,
-    // keep falling through to the browser and procedural compatibility paths.
-    if (this.tryPlayAndroidTts(token, cleanText, speaker, emotion, playerGender)) return;
-
     // Tier 2: Browser Web Speech API with Chrome/Android race-condition & chunk-freeze protection
     const synth = this.getSynth();
     this.ensureVoicesLoaded();
     if (
       synth &&
       typeof SpeechSynthesisUtterance !== 'undefined' &&
+      this.voices.length > 0 &&
       Date.now() >= this.browserSpeechBrokenUntil
     ) {
       this.playBrowserSpeechWithFallback(token, cleanText, speaker, emotion, playerGender);
@@ -944,6 +843,10 @@ class VoiceEngine {
     }
 
     const { voice, langTag } = this.pickVoice(speaker, playerGender);
+    if (!voice) {
+      this.playProceduralVoice(token, cleanText, speaker, emotion, playerGender);
+      return;
+    }
 
     const base = getBaseProfile(speaker, playerGender);
     const prosody = LANG_PROSODY[this.language] ?? LANG_PROSODY.en;
@@ -1006,7 +909,7 @@ class VoiceEngine {
         const chunkText = chunks[chunkIdx++];
         const utt = new SpeechSynthesisUtterance(chunkText);
         utt.lang = langTag;
-        if (voice) utt.voice = voice;
+        utt.voice = voice;
         utt.pitch = tuned.pitch;
         utt.rate = tuned.rate;
         utt.volume = Math.max(0.08, Math.min(1, this.volume));
