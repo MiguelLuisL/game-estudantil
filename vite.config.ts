@@ -128,6 +128,53 @@ export default defineConfig(() => {
       }),
       offlineDownloadsPlugin(),
     ],
+    build: {
+      // Keep the multilingual game data split from application code. The main
+      // translations module is a single source module (so Rolldown cannot split
+      // it further); its minified bundle is about 517 kB, but only about 190 kB gzip.
+      chunkSizeWarningLimit: 550,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'three-core',
+                test: /node_modules[\\/]three[\\/]build[\\/]three\.core\.js$/,
+                priority: 2,
+              },
+              {
+                name: 'three',
+                test: /node_modules[\\/]three[\\/]/,
+                priority: 1,
+              },
+              {
+                name: 'game-data',
+                test: /src[\\/]game[\\/](worldData|schoolExpansionData)\.ts$/,
+              },
+              {
+                name: 'translations-core',
+                test: /src[\\/]i18n[\\/]translations\.ts$/,
+                includeDependenciesRecursively: false,
+                priority: 2,
+              },
+              {
+                name: 'translations',
+                test: /src[\\/]i18n[\\/]/,
+                priority: 1,
+              },
+              {
+                name: 'game-rendering',
+                test: /src[\\/]game[\\/](pixelEnvironment|pixelSprites|canvasRenderer)\.ts$/,
+              },
+              {
+                name: 'game-ui',
+                test: /src[\\/]components[\\/](DialogueBox|RpgDuelModal|SawFighterModal|SawPuzzleModal|WhiteDayPuzzleModal|InventoryModal|LockerCodeModal|FountainCodeModal|RedDiaryModal|SmartphoneCheatModal)\.tsx$/,
+              },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

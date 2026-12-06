@@ -75,7 +75,10 @@ import { SawPuzzleModal, SawTrialId } from './SawPuzzleModal';
 import { SmartphoneCheatModal } from './SmartphoneCheatModal';
 import { TouchControls } from './TouchControls';
 import { WhiteDayPuzzleModal, WhiteDayTrialId } from './WhiteDayPuzzleModal';
-import { FirstPerson3DView } from './FirstPerson3DView';
+
+const FirstPerson3DView = React.lazy(() =>
+  import('./FirstPerson3DView').then((module) => ({ default: module.FirstPerson3DView }))
+);
 
 interface GameViewportProps {
   profile: PlayerProfile;
@@ -9257,21 +9260,25 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         />
 
         {firstPerson3D && (
-          <FirstPerson3DView
-            key={hud.roomId}
-            simRef={simRef}
-            roomId={hud.roomId}
-            settings={settings}
-            t={t}
-            hp={hud.hp}
-            sanity={hud.sanity}
-            stalkerDistance={hud.stalkerDistance}
-            stalkerVisible={hud.stalkerDistance < 999}
-            onClose={() => setFirstPerson3D(false)}
-            onPause={() => { setFirstPerson3D(false); onPause(); }}
-            onAction={handleAction}
-            isBlocked={isBlocked}
-          />
+          <React.Suspense
+            fallback={<div className="absolute inset-0 z-30 bg-black" aria-label="A carregar modo 3D" />}
+          >
+            <FirstPerson3DView
+              key={hud.roomId}
+              simRef={simRef}
+              roomId={hud.roomId}
+              settings={settings}
+              t={t}
+              hp={hud.hp}
+              sanity={hud.sanity}
+              stalkerDistance={hud.stalkerDistance}
+              stalkerVisible={hud.stalkerDistance < 999}
+              onClose={() => setFirstPerson3D(false)}
+              onPause={() => { setFirstPerson3D(false); onPause(); }}
+              onAction={handleAction}
+              isBlocked={isBlocked}
+            />
+          </React.Suspense>
         )}
 
         {/* Dual-Screen Top-Screen Compact Alert Badges (clean uncluttered viewport) */}
