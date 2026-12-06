@@ -27,7 +27,7 @@ export const THREE_D_MOD_TRANSLATIONS: Record<Language, {
     name: '3D Mod', button: '3D Mod · Primera persona',
     description: 'Explora la escuela en primera persona. Modo separado; el juego original no cambia.',
     enabled: 'ACTIVADO', disabled: 'DESACTIVADO',
-    instructions: 'Activa esta opción y elige “3D Mod” en el menú principal. Las partidas guardadas siguen en el juego original. Controles: WASD + ratón, pantalla táctil o mando.',
+    instructions: 'Activa esta opción y elige “3D Mod” para revivir la historia en primera persona. Las partidas guardadas siguen en el juego original. Controles: WASD + ratón, pantalla táctil o mando.',
     classicSaveHint: 'Esta partida guardada pertenece al juego original. Desactiva el mod 3D para continuar.'
   },
   fr: {
@@ -41,7 +41,7 @@ export const THREE_D_MOD_TRANSLATIONS: Record<Language, {
     name: '3D Mod', button: '3D Mod · First person',
     description: 'Explore the school in first person. Separate mode; the original game remains unchanged.',
     enabled: 'ENABLED', disabled: 'DISABLED',
-    instructions: 'Enable this option, then choose “3D Mod” from the main menu. Existing saves stay in the original game. Controls: WASD + mouse, touch screen, or gamepad.',
+    instructions: 'Enable this option, then choose “3D Mod” to experience the original story in first person. Existing saves remain in the original game. Controls: WASD + mouse, touch screen, or gamepad.',
     classicSaveHint: 'This save belongs to the original game. Turn off the 3D Mod to continue it.'
   },
   it: {
@@ -55,7 +55,7 @@ export const THREE_D_MOD_TRANSLATIONS: Record<Language, {
     name: '3D 模组', button: '3D 模组 · 第一人称',
     description: '以第一人称探索学校。独立模式，不会更改原版游戏。',
     enabled: '已启用', disabled: '已禁用',
-    instructions: '启用此选项后，在主菜单选择“3D 模组”。旧存档仍在原版游戏中。操作：WASD + 鼠标、触屏或手柄摇杆。',
+    instructions: '启用此选项后，在主菜单选择“3D 模组”以第一人称体验原版故事。旧存档仍在原版游戏中。操作：WASD + 鼠标、触屏或手柄摇杆。',
     classicSaveHint: '此存档属于原版游戏。关闭3D模组后可继续。'
   },
 };

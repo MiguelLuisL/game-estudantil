@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowLeft, Compass, Eye, Flashlight, Map, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Eye, Flashlight, Pause, Play } from 'lucide-react';
 import { ROOMS } from '../game/worldData';
 import { soundEngine } from '../audio/soundEngine';
 import { ControlMode, Language, RoomDefinition, RoomId, WorldProp } from '../types/game';
@@ -10,13 +10,11 @@ interface ThreeDModGameProps {
   language: Language;
   controlMode: ControlMode;
   onBack: () => void;
+  playerName: string;
 }
 
 const SCALE = 1.35;
 const WALL_HEIGHT = 4.4;
-export const THREE_D_MOD_NOTEBOOK_ROOMS: Partial<Record<RoomId, number>> = { classroom: 1, library: 9, lab: 8, director: 4 };
-export const THREE_D_MOD_NOTEBOOK_POSITIONS: Partial<Record<RoomId, { x: number; y: number }>> = { classroom: { x: 7, y: 9 }, library: { x: 12.4, y: 10.8 }, lab: { x: 4.4, y: 5.8 }, director: { x: 12.4, y: 10.8 } };
-export const THREE_D_MOD_EXIT_CODE = '1984';
 const PLAYER_HEIGHT = 1.68;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const roomPoint = (x: number, y: number, w: number, h: number, room: RoomDefinition) => ({
@@ -24,14 +22,14 @@ const roomPoint = (x: number, y: number, w: number, h: number, room: RoomDefinit
   z: (y + h / 2 - room.height / 2) * SCALE,
 });
 
-const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; map: string; torch: string; inspect: string; leave: string; notebook: string; noTarget: string; locked: string; help: string; hide: string; room: string; objective: string; roomCount: string; allRooms: string; health: string; stamina: string; battery: string; notes: string; noteGoal: string; needNotes: string; enterCode: string; wrongCode: string; caught: string; escaped: string; hideAction: string; crouch: string; threat: string; resume: string }> = {
-  'pt-PT': { title: '3D MOD', subtitle: 'A escola não está vazia.', start: 'ENTRAR NA ESCOLA', back: 'Voltar ao menu', map: 'Mapa', torch: 'Lanterna', inspect: 'Interagir', leave: 'Sair', notebook: 'Registos', noTarget: 'Não há nada ao alcance.', locked: 'A porta não cede. Procura uma rota alternativa.', help: 'WASD mover · rato olhar · Shift correr · C agachar · H esconder · E interagir · F lanterna · M mapa', hide: 'Exploração em primeira pessoa', room: 'Localização', objective: 'Recolhe quatro cadernos, decifra o portão e foge. Correr faz barulho.', roomCount: 'divisões acessíveis', allRooms: 'MAPA DA ESCOLA', health: 'SAÚDE', stamina: 'FÔLEGO', battery: 'PILHA', notes: 'CADERNOS', noteGoal: 'Recolhe 4 cadernos para descobrir o código do portão.', needNotes: 'O portão está preso. Ainda faltam cadernos.', enterCode: 'Insere o código de quatro dígitos', wrongCode: 'Código errado. A presença ouviu o teclado.', caught: 'A presença apanhou-te.', escaped: 'Escapaste da escola… por agora.', hideAction: 'H · esconder/sair', crouch: 'C · agachar', threat: 'PRESENÇA', resume: 'Continuar' },
-  'pt-BR': { title: '3D MOD', subtitle: 'A escola não está vazia.', start: 'ENTRAR NA ESCOLA', back: 'Voltar ao menu', map: 'Mapa', torch: 'Lanterna', inspect: 'Interagir', leave: 'Sair', notebook: 'Registos', noTarget: 'Não há nada ao alcance.', locked: 'A porta não cede. Procure uma rota alternativa.', help: 'WASD mover · mouse olhar · Shift correr · C agachar · H esconder · E interagir · F lanterna · M mapa', hide: 'Exploração em primeira pessoa', room: 'Localização', objective: 'Explore a escola e investigue cada divisão.', roomCount: 'salas acessíveis', allRooms: 'MAPA DA ESCOLA', health: 'SAÚDE', stamina: 'FÔLEGO', battery: 'BATERIA', notes: 'CADERNOS', noteGoal: 'Encontre 4 cadernos para descobrir o código do portão.', needNotes: 'O portão está trancado. Ainda faltam cadernos.', enterCode: 'Digite o código de quatro dígitos', wrongCode: 'Código errado. A presença ouviu o teclado.', caught: 'A presença apanhou-te.', escaped: 'Você escapou da escola… por enquanto.', hideAction: 'H · esconder/sair', crouch: 'C · agachar', threat: 'PRESENÇA', resume: 'Continuar' },
-  es: { title: '3D MOD', subtitle: 'La escuela no está vacía.', start: 'ENTRAR EN LA ESCUELA', back: 'Volver al menú', map: 'Mapa', torch: 'Linterna', inspect: 'Interactuar', leave: 'Salir', notebook: 'Registros', noTarget: 'No hay nada al alcance.', locked: 'La puerta no cede. Busca otra ruta.', help: 'WASD mover · ratón mirar · E interactuar · F linterna · M mapa · Esc pausa', hide: 'Exploración en primera persona', room: 'Ubicación', objective: 'Explora la escuela e investiga cada sala.', roomCount: 'salas accesibles', allRooms: 'MAPA DE LA ESCUELA', health: 'SALUD', stamina: 'RESISTENCIA', battery: 'BATERÍA', notes: 'CUADERNOS', noteGoal: 'Encuentra 4 cuadernos para revelar el código de salida.', needNotes: 'La salida sigue cerrada. Faltan cuadernos.', enterCode: 'Introduce el código de cuatro cifras', wrongCode: 'Código incorrecto. Algo oyó el teclado.', caught: 'La presencia te ha atrapado.', escaped: 'Has escapado… por ahora.', hideAction: 'H · esconderse/salir', crouch: 'C · agacharse', threat: 'PRESENCIA', resume: 'Continuar' },
-  fr: { title: '3D MOD', subtitle: "L'école n'est pas vide.", start: "ENTRER DANS L'ÉCOLE", back: 'Retour au menu', map: 'Carte', torch: 'Lampe', inspect: 'Interagir', leave: 'Quitter', notebook: 'Journal', noTarget: 'Rien à portée.', locked: 'La porte résiste. Cherchez un autre passage.', help: 'WASD bouger · souris regarder · E interagir · F lampe · M carte · Échap pause', hide: 'Exploration à la première personne', room: 'Lieu', objective: 'Explorez le bâtiment et inspectez chaque salle.', roomCount: 'salles accessibles', allRooms: "PLAN DE L'ÉCOLE", health: 'SANTÉ', stamina: 'ENDURANCE', battery: 'BATTERIE', notes: 'CAHIERS', noteGoal: "Trouvez 4 cahiers pour découvrir le code de sortie.", needNotes: "La sortie reste fermée. Il manque des cahiers.", enterCode: 'Saisissez le code à quatre chiffres', wrongCode: "Code incorrect. Quelqu'un a entendu le clavier.", caught: 'La présence vous a attrapé.', escaped: "Vous vous êtes échappé… pour l'instant.", hideAction: 'H · se cacher/sortir', crouch: 'C · s’accroupir', threat: 'PRÉSENCE', resume: 'Reprendre' },
-  en: { title: '3D MOD', subtitle: 'The school is not empty.', start: 'ENTER THE SCHOOL', back: 'Return to menu', map: 'Map', torch: 'Flashlight', inspect: 'Interact', leave: 'Leave', notebook: 'Journal', noTarget: 'Nothing within reach.', locked: 'The door will not give. Find another route.', help: 'WASD move · mouse look · Shift sprint · C crouch · H hide · E interact · F flashlight · M map', hide: 'First-person exploration', room: 'Location', objective: 'Find four notebooks, crack the exit code, and escape. Running makes noise.', roomCount: 'accessible rooms', allRooms: 'SCHOOL MAP', health: 'HEALTH', stamina: 'STAMINA', battery: 'BATTERY', notes: 'NOTEBOOKS', noteGoal: 'Find 4 notebooks to reveal the exit code.', needNotes: 'The exit is still locked. More notebooks are needed.', enterCode: 'Enter the four-digit code', wrongCode: 'Wrong code. Something heard the keypad.', caught: 'The presence caught you.', escaped: 'You escaped… for now.', hideAction: 'H · hide/leave', crouch: 'C · crouch', threat: 'PRESENCE', resume: 'Resume' },
-  it: { title: '3D MOD', subtitle: 'La scuola non è vuota.', start: 'ENTRA NELLA SCUOLA', back: 'Torna al menu', map: 'Mappa', torch: 'Torcia', inspect: 'Interagisci', leave: 'Esci', notebook: 'Diario', noTarget: 'Niente a portata.', locked: 'La porta non cede. Cerca un altro percorso.', help: 'WASD muovi · mouse guarda · E interagisci · F torcia · M mappa · Esc pausa', hide: 'Esplorazione in prima persona', room: 'Posizione', objective: 'Esplora la scuola e indaga ogni stanza.', roomCount: 'stanze accessibili', allRooms: 'MAPPA DELLA SCUOLA', health: 'SALUTE', stamina: 'FIATO', battery: 'BATTERIA', notes: 'QUADERNI', noteGoal: 'Trova 4 quaderni per scoprire il codice di uscita.', needNotes: 'L’uscita è ancora bloccata. Mancano dei quaderni.', enterCode: 'Inserisci il codice a quattro cifre', wrongCode: 'Codice errato. Qualcuno ha sentito i tasti.', caught: 'La presenza ti ha preso.', escaped: 'Sei fuggito… per ora.', hideAction: 'H · nasconditi/esci', crouch: 'C · accovacciati', threat: 'PRESENZA', resume: 'Riprendi' },
-  'zh-CN': { title: '3D MOD', subtitle: '这所学校并非空无一人。', start: '进入学校', back: '返回菜单', map: '地图', torch: '手电筒', inspect: '互动', leave: '离开', notebook: '记录', noTarget: '附近没有可互动的东西。', locked: '门打不开。寻找其他路线。', help: 'WASD 移动 · 鼠标视角 · E 互动 · F 手电筒 · M 地图 · Esc 暂停', hide: '第一人称探索', room: '位置', objective: '探索学校并调查每个房间。', roomCount: '个可进入房间', allRooms: '学校地图', health: '生命', stamina: '体力', battery: '电量', notes: '笔记本', noteGoal: '找到4本笔记，拼出出口密码。', needNotes: '出口仍然锁着。还需要更多笔记。', enterCode: '输入四位密码', wrongCode: '密码错误。有东西听见了按键声。', caught: '你被它抓住了。', escaped: '你逃出去了……暂时。', hideAction: 'H · 躲藏/离开', crouch: 'C · 蹲下', threat: '追踪者', resume: '继续' },
+const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; inspect: string; hide: string; noTarget: string; locked: string; objective: string; escaped: string; caught: string; resume: string; sanity: string; menu: string; hint: string }> = {
+  'pt-PT': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Procura a chave ou resolve o enigma.', objective: 'Encontra os três Selos e a Chave de Saída escondida no 5.º Piso. Mantém a sanidade.', escaped: 'A decisão foi tomada.', caught: 'A tua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', hint: 'WASD · olhar com rato · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
+  'pt-BR': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Encontre a chave ou resolva o enigma.', objective: 'Encontre os três Selos e a Chave de Saída escondida no 5.º Piso. Proteja sua sanidade.', escaped: 'A decisão foi tomada.', caught: 'Sua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', hint: 'WASD · olhar com mouse · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
+  es: { title: 'MALDICIÓN ESTUDIANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar en la escuela', back: 'Menú principal', inspect: 'Interactuar', noTarget: 'No hay nada al alcance.', locked: 'Está cerrado. Busca la llave o resuelve el enigma.', objective: 'Encuentra los tres Sellos y la Llave de Salida del quinto piso. Protege tu cordura.', escaped: 'Has tomado una decisión.', caught: 'La maldición quebró tu mente.', resume: 'Continuar', sanity: 'CORDURA', menu: 'MENÚ', hide: 'Esconderse', hint: 'WASD · mirar con ratón · E interactuar · F linterna · Shift correr · H esconderse · Esc menú' },
+  fr: { title: 'MALÉDICTION ÉTUDIANTE · 3D', subtitle: 'Académie São Silvestre · 00:00', start: "Entrer dans l'école", back: 'Menu principal', inspect: 'Interagir', noTarget: 'Rien à portée.', locked: 'C’est verrouillé. Cherchez la clé ou résolvez l’énigme.', objective: 'Trouvez les trois Sceaux et la Clé de Sortie du cinquième étage. Préservez votre santé mentale.', escaped: 'Votre décision est prise.', caught: 'La malédiction a brisé votre esprit.', resume: 'Continuer', sanity: 'SANTÉ MENTALE', menu: 'MENU', hide: 'Se cacher', hint: 'WASD · souris · E interagir · F lampe · Shift courir · H se cacher · Échap menu' },
+  en: { title: 'STUDENT CURSE · 3D', subtitle: 'São Silvestre Academy · 00:00', start: 'Enter the school', back: 'Main menu', inspect: 'Interact', noTarget: 'Nothing within reach.', locked: 'Locked. Find the key or solve the puzzle.', objective: 'Find the three Seals and the Exit Key hidden on Floor 5. Keep your sanity from breaking.', escaped: 'The choice is yours.', caught: 'The curse broke your mind.', resume: 'Continue', sanity: 'SANITY', menu: 'MENU', hide: 'Hide', hint: 'WASD · mouse look · E interact · F flashlight · Shift sprint · H hide · Esc menu' },
+  it: { title: 'MALEDIZIONE STUDENTESCA · 3D', subtitle: 'Accademia São Silvestre · 00:00', start: 'Entra nella scuola', back: 'Menu principale', inspect: 'Interagisci', noTarget: 'Niente a portata.', locked: 'È chiuso. Cerca la chiave o risolvi l’enigma.', objective: 'Trova i tre Sigilli e la Chiave di Uscita nascosta al quinto piano. Proteggi la tua sanità mentale.', escaped: 'La decisione è presa.', caught: 'La maledizione ha spezzato la tua mente.', resume: 'Continua', sanity: 'SANITÀ', menu: 'MENU', hide: 'Nascondersi', hint: 'WASD · mouse · E interagisci · F torcia · Shift corri · H nasconditi · Esc menu' },
+  'zh-CN': { title: '学生诅咒 · 3D', subtitle: '圣西尔维斯特学院 · 午夜', start: '进入学校', back: '主菜单', inspect: '互动', noTarget: '附近没有可互动的东西。', locked: '门锁着。寻找钥匙或解开谜题。', objective: '找到三枚封印和藏在五楼的出口钥匙，守住理智。', escaped: '你做出了选择。', caught: '诅咒击溃了你的心智。', resume: '继续', sanity: '理智', menu: '菜单', hide: '躲藏', hint: 'WASD移动 · 鼠标视角 · E互动 · F手电筒 · Shift奔跑 · H躲藏 · Esc菜单' },
 };
 
 function isDescendantOf(object: THREE.Object3D, parent: THREE.Object3D): boolean {
@@ -60,35 +58,6 @@ function propColor(type: string): number {
 }
 function readableProp(prop: WorldProp): string {
   return prop.type.replaceAll('_', ' ').replace(/\b\w/g, (s) => s.toUpperCase());
-}
-
-function buildNotebook(room: RoomDefinition, digit: number, collected: boolean): THREE.Group {
-  const group = new THREE.Group();
-  group.name = `notebook-${room.id}`;
-  group.userData.notebookDigit = digit;
-  group.visible = !collected;
-  const spot = THREE_D_MOD_NOTEBOOK_POSITIONS[room.id] ?? { x: room.spawnX + 1.4, y: room.spawnY - 2.2 };
-  const spawn = roomPoint(spot.x, spot.y, 0, 0, room);
-  group.position.set(spawn.x, 0, spawn.z);
-  const book = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.29), new THREE.MeshStandardMaterial({ color: 0x315a66, emissive: 0x0a2b35, emissiveIntensity: 0.8, roughness: 0.7 }));
-  book.position.y = 0.48;
-  book.userData.notebookDigit = digit;
-  group.add(book);
-  const pages = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.055, 0.24), new THREE.MeshStandardMaterial({ color: 0xc7bb9d, roughness: 0.95 }));
-  pages.position.set(0, 0.555, 0);
-  pages.userData.notebookDigit = digit;
-  group.add(pages);
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.025, 0.3), new THREE.MeshStandardMaterial({ color: 0x6b252d, roughness: 0.8 }));
-  cover.position.set(0, 0.6, 0);
-  cover.userData.notebookDigit = digit;
-  group.add(cover);
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.012, 5, 20), new THREE.MeshBasicMaterial({ color: 0x8ee8e1, transparent: true, opacity: 0.75 }));
-  halo.rotation.x = Math.PI / 2;
-  halo.position.y = 0.78;
-  halo.userData.notebookDigit = digit;
-  group.add(halo);
-  group.add(new THREE.PointLight(0x6edbd3, 0.72, 3.4));
-  return group;
 }
 
 function buildHunter(): THREE.Group {
@@ -124,17 +93,63 @@ function buildHunter(): THREE.Group {
   return hunter;
 }
 
+const FLOOR_TEXTURES = new Map<string, THREE.CanvasTexture>();
+function floorTexture(style: string, repeatX: number, repeatY: number): THREE.CanvasTexture {
+  let texture = FLOOR_TEXTURES.get(style);
+  if (!texture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const base = style === 'wood' ? '#382b27' : style === 'tile' || style === 'checker' ? '#424548' : style === 'stone' ? '#383338' : style === 'carpet_dots' ? '#392833' : '#4a403a';
+      ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
+      let seed = style.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 19);
+      const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      if (style === 'wood') {
+        for (let y = 0; y <= 256; y += 32) {
+          ctx.fillStyle = 'rgba(9,7,7,.32)'; ctx.fillRect(0, y, 256, 2);
+          const offset = (y / 32) % 2 ? 0 : 96;
+          for (let x = offset; x < 256; x += 192) {
+            ctx.fillRect(x, y, 2, 32);
+            ctx.strokeStyle = `rgba(115,81,58,${0.06 + random() * 0.1})`; ctx.lineWidth = 1;
+            for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + random() * 190, y + 4 + k * 8); ctx.lineTo(x + random() * 190, y + 4 + k * 8); ctx.stroke(); }
+          }
+        }
+      } else if (style === 'tile' || style === 'checker' || style === 'marble') {
+        for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) {
+          if (style === 'checker' && (x + y) % 128 === 0) { ctx.fillStyle = 'rgba(177,169,157,.07)'; ctx.fillRect(x, y, 64, 64); }
+          ctx.strokeStyle = 'rgba(12,12,14,.38)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, 62, 62);
+          ctx.fillStyle = 'rgba(191,186,170,.08)'; ctx.fillRect(x + 5, y + 5, 2, 2);
+        }
+      } else if (style === 'carpet_dots') {
+        for (let y = 8; y < 256; y += 18) for (let x = 8; x < 256; x += 18) { ctx.fillStyle = `rgba(168,139,124,${0.05 + random() * 0.08})`; ctx.fillRect(x, y, 2, 2); }
+      }
+      for (let i = 0; i < 1500; i++) { ctx.fillStyle = `rgba(${random() > 0.5 ? '255,238,210' : '5,5,7'},${random() * 0.05})`; ctx.fillRect(random() * 256, random() * 256, 2, 2); }
+    }
+    texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    FLOOR_TEXTURES.set(style, texture);
+  }
+  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeatX, repeatY);
+  return texture;
+}
+
 function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
   const group = new THREE.Group();
   const p = roomPoint(prop.x, prop.y, prop.w, prop.h, room);
   group.position.set(p.x, 0, p.z);
+  group.name = prop.id;
   group.userData.prop = prop;
   const width = Math.max(0.45, prop.w * SCALE * 0.78);
   const depth = Math.max(0.45, prop.h * SCALE * 0.78);
-  const height = /locker|bookshelf|portrait|clock|cabinet|skeleton|altar|mirror|tree|statue|guardian|fountain|trophy|door|gate|window|portrait|easel|painting|talisman|bell|theater|stage|bunk|bed|sword|telescope|sink|stall|sign|banner|organ/i.test(prop.type) ? 2.15 : 0.95;
-  const color = propColor(prop.type);
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: /metal|locker|cabinet|grate|vault/i.test(prop.type) ? 0.25 : 0.02 });
-  const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, mat = material) => {
+  const tall = Math.max(1.25, Math.min(2.65, (prop.w > prop.h ? prop.h : prop.w) * SCALE * 1.3));
+  const type = prop.type.toLowerCase();
+  const color = propColor(type);
+  const wood = new THREE.MeshStandardMaterial({ color: /desk|wood|book|piano|pew/.test(type) ? 0x48342b : color, roughness: 0.88 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x292d31, metalness: 0.38, roughness: 0.72 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x675848, roughness: 0.8 });
+  const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, mat = wood) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
@@ -143,54 +158,240 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
     group.add(mesh);
     return mesh;
   };
-  if (/blood|carpet|paper|scattered|circle|stain/i.test(prop.type)) {
-    const decal = new THREE.Mesh(new THREE.CircleGeometry(Math.max(0.28, Math.min(width, depth) * 0.34), 16), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
-    decal.rotation.x = -Math.PI / 2;
-    decal.position.y = 0.025;
-    group.add(decal);
-  } else if (/desk|table|reception|teacher|typewriter|map_table|council_safe/i.test(prop.type)) {
-    addBox(width, 0.15, depth, 0, 0.78, 0);
-    for (const x of [-width * 0.42, width * 0.42]) for (const z of [-depth * 0.38, depth * 0.38]) addBox(0.10, 0.76, 0.10, x, 0.38, z);
-  } else if (/bookshelf|shelf|library/i.test(prop.type)) {
-    addBox(width, height, Math.min(depth, 0.7), 0, height / 2, 0);
-    for (let i = 1; i < 4; i++) addBox(width * 0.94, 0.055, Math.min(depth, 0.7) * 1.06, 0, height * i / 4, 0);
-    const bookColors = [0x62353a, 0x7a6844, 0x3f5660, 0x67604c, 0x523c59];
-    for (let i = 0; i < 7; i++) addBox(width * 0.09, 0.42, 0.35, -width * 0.39 + i * width * 0.125, 0.5, 0.05, new THREE.MeshStandardMaterial({ color: bookColors[i % bookColors.length], roughness: 0.94 }));
-  } else if (/chair|seat|pew/i.test(prop.type)) {
-    addBox(width * 0.75, 0.12, depth * 0.72, 0, 0.55, 0);
-    addBox(width * 0.75, 0.62, 0.12, 0, 0.92, -depth * 0.28);
-    for (const x of [-width * 0.28, width * 0.28]) for (const z of [-depth * 0.25, depth * 0.25]) addBox(0.08, 0.52, 0.08, x, 0.27, z);
-  } else if (/window|mirror|portrait|photo|poster|board|painting|chart/i.test(prop.type)) {
-    const pane = new THREE.MeshStandardMaterial({ color: /window|mirror/i.test(prop.type) ? 0x223f4d : 0x3e2929, emissive: /window/i.test(prop.type) ? 0x091823 : 0x000000, roughness: 0.35, metalness: 0.12 });
-    addBox(width, height * 0.72, 0.12, 0, Math.max(1.25, height * 0.68), 0, pane);
-    const frame = new THREE.MeshStandardMaterial({ color: 0x201c1d, roughness: 0.96 });
-    addBox(width + 0.12, 0.09, 0.17, 0, Math.max(1.25, height * 0.68) + height * 0.36, 0, frame);
-  } else if (/lamp|light|candle|lantern|exit_sign|fire/i.test(prop.type)) {
-    addBox(width * 0.45, 0.18, depth * 0.45, 0, Math.max(2.5, height), 0, new THREE.MeshStandardMaterial({ color: 0x755b36, emissive: 0x6b3716, emissiveIntensity: 1.1 }));
+  const addSphere = (radius: number, x: number, y: number, z: number, mat: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 8), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.userData.prop = prop;
+    group.add(mesh);
+    return mesh;
+  };
+  const addCylinder = (rTop: number, rBottom: number, h: number, x: number, y: number, z: number, mat: THREE.Material, segments = 9) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, segments), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.userData.prop = prop;
+    group.add(mesh);
+    return mesh;
+  };
+
+  if (/blood|carpet|paper|scattered|circle|stain|handprint/.test(type)) {
+    const radius = Math.max(0.3, Math.min(width, depth) * 0.36);
+    if (/paper|scattered/.test(type)) {
+      const paperMat = new THREE.MeshStandardMaterial({ color: 0xb4a68e, roughness: 1, side: THREE.DoubleSide });
+      for (let i = 0; i < 5; i++) {
+        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.35 + (i % 2) * 0.12, 0.28), paperMat);
+        sheet.rotation.x = -Math.PI / 2;
+        sheet.rotation.z = (i - 2) * 0.31;
+        sheet.position.set((i % 3 - 1) * 0.24, 0.035 + i * 0.002, (Math.floor(i / 3) - 0.5) * 0.2);
+        sheet.userData.prop = prop;
+        group.add(sheet);
+      }
+    } else {
+      const decal = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), new THREE.MeshBasicMaterial({ color: /blood|stain|handprint/.test(type) ? 0x4b1119 : 0x34282a, transparent: true, opacity: 0.68, side: THREE.DoubleSide }));
+      decal.rotation.x = -Math.PI / 2;
+      decal.position.y = 0.026;
+      group.add(decal);
+      if (/carpet/.test(type)) {
+        const border = new THREE.Mesh(new THREE.RingGeometry(radius * 0.82, radius, 24), new THREE.MeshBasicMaterial({ color: 0x74604d, transparent: true, opacity: 0.65, side: THREE.DoubleSide }));
+        border.rotation.x = -Math.PI / 2;
+        border.position.y = 0.03;
+        group.add(border);
+      }
+    }
+  } else if (/window/.test(type)) {
+    const glass = new THREE.MeshStandardMaterial({ color: 0x18303c, emissive: 0x0c1e2b, emissiveIntensity: 0.55, roughness: 0.22, metalness: 0.14 });
+    const frame = new THREE.MeshStandardMaterial({ color: 0x393631, roughness: 0.9 });
+    addBox(width, 1.42, 0.08, 0, 2.25, 0, glass);
+    for (const x of [-width / 2, width / 2]) addBox(0.11, 1.62, 0.16, x, 2.25, 0, frame);
+    for (const y of [1.48, 3.03]) addBox(width + 0.12, 0.1, 0.18, 0, y, 0, frame);
+    addBox(0.075, 1.42, 0.17, 0, 2.25, 0, frame);
+    addBox(width, 0.07, 0.18, 0, 2.25, 0, frame);
+  } else if (/locker/.test(type)) {
+    const lockerWidth = Math.min(width, 0.72);
+    const count = Math.max(1, Math.min(6, Math.round(width / 0.78)));
+    for (let i = 0; i < count; i++) {
+      const x = (i - (count - 1) / 2) * (lockerWidth + 0.04);
+      addBox(lockerWidth, Math.min(2.2, tall), 0.72, x, Math.min(1.1, tall / 2), 0, darkMetal);
+      addBox(lockerWidth - 0.08, Math.min(2.02, tall - 0.16), 0.035, x, Math.min(1.1, tall / 2), 0.38, new THREE.MeshStandardMaterial({ color: i % 2 ? 0x45494b : 0x363a3d, roughness: 0.8, metalness: 0.2 }));
+      for (let vent = 0; vent < 4; vent++) addBox(lockerWidth * 0.46, 0.025, 0.045, x, Math.min(1.1, tall / 2) + 0.48 + vent * 0.08, 0.405, darkMetal);
+      addBox(0.035, 0.32, 0.045, x + lockerWidth * 0.27, Math.min(1.1, tall / 2) - 0.13, 0.42, trim);
+      addSphere(0.035, x + lockerWidth * 0.27, Math.min(1.1, tall / 2) - 0.22, 0.45, trim);
+    }
+  } else if (/desk|table|reception|teacher|typewriter|map_table|council_safe|lab_table|candle_table/.test(type)) {
+    const tabletop = /lab/.test(type) ? new THREE.MeshStandardMaterial({ color: 0x54685a, roughness: 0.5, metalness: 0.12 }) : wood;
+    const topHeight = /reception|council_safe/.test(type) ? 1.05 : 0.78;
+    addBox(width, 0.14, depth, 0, topHeight, 0, tabletop);
+    const legW = Math.max(0.08, Math.min(0.14, width * 0.08));
+    for (const x of [-width * 0.42, width * 0.42]) for (const z of [-depth * 0.38, depth * 0.38]) addBox(legW, topHeight - 0.07, legW, x, topHeight / 2, z, darkMetal);
+    addBox(width * 0.72, 0.24, Math.max(0.08, depth * 0.12), 0, topHeight - 0.24, -depth * 0.22, wood);
+    addBox(width * 0.22, 0.035, 0.035, 0, topHeight - 0.23, -depth * 0.13, trim);
+    if (/candle/.test(type)) {
+      addCylinder(0.045, 0.06, 0.32, -width * 0.2, topHeight + 0.22, 0, new THREE.MeshStandardMaterial({ color: 0xe5d6ad }));
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 7), new THREE.MeshBasicMaterial({ color: 0xffad56 }));
+      flame.position.set(-width * 0.2, topHeight + 0.45, 0);
+      group.add(flame);
+      const glow = new THREE.PointLight(0xff8a36, 0.7, 3.6);
+      glow.position.set(-width * 0.2, topHeight + 0.6, 0);
+      group.add(glow);
+    } else if (/desk|teacher/.test(type)) {
+      addBox(0.38, 0.045, 0.28, width * 0.22, topHeight + 0.095, 0.02, new THREE.MeshStandardMaterial({ color: 0x796d5a, roughness: 0.96 }));
+      addBox(0.035, 0.05, 0.22, -width * 0.2, topHeight + 0.09, 0.1, new THREE.MeshStandardMaterial({ color: 0x9a3130, roughness: 0.92 }));
+      addBox(0.045, 0.045, 0.18, -width * 0.12, topHeight + 0.09, 0.1, new THREE.MeshStandardMaterial({ color: 0x374a5e, roughness: 0.92 }));
+    } else if (/lab/.test(type)) {
+      for (let i = 0; i < 3; i++) {
+        const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.22, 10), new THREE.MeshPhysicalMaterial({ color: 0x9ab5a0, transparent: true, opacity: 0.45, roughness: 0.16 }));
+        jar.position.set(-width * 0.3 + i * width * 0.25, topHeight + 0.18, 0);
+        group.add(jar);
+        addCylinder(0.075, 0.075, 0.035, -width * 0.3 + i * width * 0.25, topHeight + 0.31, 0, darkMetal);
+      }
+    }
+  } else if (/chair|seat|pew/.test(type)) {
+    const seatW = Math.min(0.72, width * 0.8);
+    addBox(seatW, 0.12, Math.max(0.48, depth * 0.7), 0, 0.54, 0, wood);
+    addBox(seatW, 0.7, 0.12, 0, 0.88, -depth * 0.27, wood);
+    for (const x of [-seatW * 0.38, seatW * 0.38]) for (const z of [-depth * 0.24, depth * 0.24]) addBox(0.075, 0.52, 0.075, x, 0.27, z, darkMetal);
+  } else if (/bookshelf|shelf|library/.test(type)) {
+    const shelfDepth = Math.min(0.72, depth);
+    addBox(width, tall, shelfDepth, 0, tall / 2, 0, wood);
+    addBox(width + 0.1, 0.12, shelfDepth + 0.08, 0, 0.1, 0, trim);
+    for (let row = 1; row < 5; row++) addBox(width * 0.94, 0.055, shelfDepth * 1.05, 0, tall * row / 5, 0.02, trim);
+    const bookColors = [0x71353a, 0x978052, 0x425a64, 0x67604c, 0x523c59, 0x824a2d, 0x3e473c];
+    for (let row = 0; row < 4; row++) {
+      const count = Math.max(3, Math.floor(width / 0.19));
+      for (let i = 0; i < count; i++) {
+        const bookW = Math.min(0.17, width / count * 0.74);
+        const book = addBox(bookW, 0.3 + ((i * 7 + row) % 4) * 0.055, shelfDepth * 0.55, -width * 0.43 + (i + 0.5) * width * 0.86 / count, tall * (row + 1) / 5 + 0.18, 0.015, new THREE.MeshStandardMaterial({ color: bookColors[(i + row) % bookColors.length], roughness: 0.93 }));
+        book.rotation.z = (i % 7 === 0 ? 0.1 : 0);
+      }
+    }
+  } else if (/board|blackboard|chalkboard|poster|portrait|painting|photo|chart|mirror|talisman/.test(type)) {
+    const surface = /blackboard|chalkboard/.test(type) ? new THREE.MeshStandardMaterial({ color: 0x202c29, roughness: 0.9 }) : /mirror/.test(type) ? new THREE.MeshStandardMaterial({ color: 0x34414a, metalness: 0.62, roughness: 0.2 }) : new THREE.MeshStandardMaterial({ color: /photo|portrait/.test(type) ? 0x322b2a : 0x554334, roughness: 0.82 });
+    const boardHeight = Math.min(1.45, Math.max(0.68, depth * 0.85));
+    addBox(width + 0.13, boardHeight + 0.13, 0.14, 0, 2.05, 0, trim);
+    addBox(width, boardHeight, 0.07, 0, 2.05, 0.09, surface);
+    if (/board|poster|chart/.test(type)) {
+      for (let i = 0; i < 4; i++) {
+        const paper = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.16, boardHeight * 0.3), new THREE.MeshStandardMaterial({ color: [0xb39d79, 0xa7685b, 0x8c9c8a, 0xc2b58f][i], side: THREE.DoubleSide, roughness: 0.95 }));
+        paper.position.set(-width * 0.34 + i * width * 0.22, 2.05 + (i % 2 ? 0.14 : -0.12), 0.14);
+        group.add(paper);
+      }
+    } else if (/blackboard|chalkboard/.test(type)) {
+      const chalk = new THREE.Mesh(new THREE.BoxGeometry(width * 0.52, 0.018, 0.02), new THREE.MeshBasicMaterial({ color: 0xb4b7a3 }));
+      chalk.position.set(-width * 0.1, 2.26, 0.14);
+      group.add(chalk);
+      addBox(width * 0.26, 0.08, 0.2, 0, 1.25, 0.14, trim);
+    }
+  } else if (/plant|tree/.test(type)) {
+    addCylinder(0.22, 0.28, 0.3, 0, 0.15, 0, new THREE.MeshStandardMaterial({ color: 0x43352d, roughness: 0.98 }));
+    addCylinder(0.07, 0.1, 0.65, 0, 0.58, 0, new THREE.MeshStandardMaterial({ color: 0x49372a, roughness: 1 }));
+    const leafMat = new THREE.MeshStandardMaterial({ color: /dead/.test(type) ? 0x45423a : 0x334735, roughness: 0.94 });
+    for (let i = 0; i < 6; i++) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.3 + (i % 2) * 0.08, 8, 6), leafMat);
+      leaf.scale.set(0.7, 1.2, 0.7);
+      leaf.position.set(Math.cos(i * Math.PI / 3) * 0.28, 0.95 + (i % 3) * 0.25, Math.sin(i * Math.PI / 3) * 0.28);
+      leaf.castShadow = true;
+      group.add(leaf);
+    }
+  } else if (/clock/.test(type)) {
+    const body = addBox(Math.min(0.9, width), /grandfather/.test(type) ? 2.25 : 0.68, 0.32, 0, /grandfather/.test(type) ? 1.12 : 2.45, 0, wood);
+    body.rotation.y = 0.04;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(/grandfather/.test(type) ? 0.26 : 0.25, 20), new THREE.MeshStandardMaterial({ color: 0xb5aa91, roughness: 0.8 }));
+    face.position.set(0, /grandfather/.test(type) ? 1.8 : 2.45, 0.18);
+    group.add(face);
+    addBox(0.025, 0.19, 0.025, 0, /grandfather/.test(type) ? 1.82 : 2.47, 0.21, darkMetal);
+    addBox(0.15, 0.025, 0.025, 0.06, /grandfather/.test(type) ? 1.76 : 2.42, 0.21, darkMetal);
+    if (/grandfather/.test(type)) addBox(0.13, 0.38, 0.035, 0, 0.7, 0.18, trim);
+  } else if (/lamp|light|lantern|exit_sign|fire_cabinet/.test(type)) {
+    const emissive = /exit/.test(type) ? 0x103b25 : 0x352519;
+    addBox(Math.max(0.4, width * 0.45), 0.18, Math.max(0.3, depth * 0.45), 0, 2.8, 0, new THREE.MeshStandardMaterial({ color: 0x756447, emissive, emissiveIntensity: /exit/.test(type) ? 0.7 : 0.2, roughness: 0.6 }));
+    if (/fire/.test(type)) addBox(width * 0.7, 0.7, 0.12, 0, 1.45, 0.28, new THREE.MeshStandardMaterial({ color: 0x6d2523, roughness: 0.65 }));
+  } else if (/skeleton|corpse|stalker|guardian/.test(type)) {
+    const bone = new THREE.MeshStandardMaterial({ color: /skeleton/.test(type) ? 0xb9ae91 : 0x211a1e, roughness: 0.96 });
+    addSphere(0.2, 0, 1.62, 0, bone);
+    addCylinder(0.12, 0.17, 0.72, 0, 1.05, 0, bone, 8);
+    for (const side of [-1, 1]) {
+      const arm = addCylinder(0.055, 0.075, 0.62, side * 0.26, 1.1, 0, bone, 7);
+      arm.rotation.z = side * -0.34;
+      addCylinder(0.06, 0.09, 0.8, side * 0.1, 0.42, 0, bone, 7);
+    }
+    if (/skeleton/.test(type)) for (let i = 0; i < 4; i++) addBox(0.28, 0.025, 0.045, 0, 1.25 - i * 0.12, 0.12, bone);
+  } else if (/door|gate|vault|cabinet|chest|safe/.test(type)) {
+    addBox(width, tall, 0.18, 0, tall / 2, 0, darkMetal);
+    addBox(width * 0.82, tall * 0.82, 0.055, 0, tall / 2, 0.12, new THREE.MeshStandardMaterial({ color: /main_gate|gate/.test(type) ? 0x383638 : 0x433b38, roughness: 0.82, metalness: 0.18 }));
+    for (let y = 0.25; y < tall - 0.15; y += 0.24) addBox(width * 0.84, 0.028, 0.085, 0, y, 0.16, darkMetal);
+    const handle = addSphere(0.055, width * 0.3, tall * 0.48, 0.23, trim);
+    if (/vault|clock/.test(type)) {
+      const dial = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 7, 20), trim);
+      dial.position.set(0, tall * 0.58, 0.21);
+      group.add(dial);
+    }
+    void handle;
+  } else if (/jar|specimen|bottle/.test(type)) {
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x7f9a83, transparent: true, opacity: 0.42, roughness: 0.12, transmission: 0.3 });
+    addCylinder(0.13, 0.16, 0.48, 0, 0.28, 0, glass, 12);
+    addCylinder(0.09, 0.09, 0.06, 0, 0.55, 0, darkMetal, 10);
+    const fill = addCylinder(0.105, 0.12, 0.18, 0, 0.18, 0, new THREE.MeshStandardMaterial({ color: 0x5f7663, roughness: 0.3 }));
+    void fill;
   } else {
-    addBox(width, height, depth, 0, height / 2, 0);
-    if (/locker|cabinet|door|vault|altar|chest/i.test(prop.type)) {
-      addBox(width * 0.82, 0.045, 0.04, 0, height * 0.7, depth * 0.51, new THREE.MeshStandardMaterial({ color: 0x786348, roughness: 0.65 }));
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0x8c7955, metalness: 0.35, roughness: 0.55 }));
-      knob.position.set(width * 0.32, height * 0.48, depth * 0.53);
-      group.add(knob);
+    addBox(width, Math.min(tall, 1.3), Math.min(depth, 1.2), 0, Math.min(tall, 1.3) / 2, 0, wood);
+    if (/crate/.test(type)) {
+      for (let i = 0; i < 4; i++) addBox(0.06, 0.07, Math.min(depth, 1.2) + 0.03, -width * 0.36 + i * width * 0.24, 0.66, 0, trim);
     }
   }
-  if (prop.isSecretTrigger || prop.hasJumpscare || /secret|cursed|corpse|altar|summoning/i.test(prop.type)) {
-    const glow = new THREE.PointLight(0xa21d29, 0.45, 2.3);
-    glow.position.set(0, 1.2, 0);
+
+  if (prop.interactId && /seal|key|gear|exit/.test(prop.interactId)) {
+    const pickupColor = /bronze/.test(prop.interactId) ? 0xb8823e : /silver/.test(prop.interactId) ? 0xa5b4c5 : /gold/.test(prop.interactId) ? 0xd7b552 : 0x9a7471;
+    const pickup = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 18), new THREE.MeshStandardMaterial({ color: pickupColor, emissive: pickupColor, emissiveIntensity: 0.22, metalness: 0.62, roughness: 0.34 }));
+    pickup.position.set(0, 1.1, 0.18);
+    pickup.rotation.x = Math.PI / 2;
+    pickup.name = `story-pickup-${prop.interactId}`;
+    group.add(pickup);
+    const glow = new THREE.PointLight(pickupColor, 0.34, 2.1);
+    glow.position.set(0, 1.2, 0.2);
+    group.add(glow);
+  }
+  if (prop.isSecretTrigger || prop.hasJumpscare || /secret|cursed|altar|summoning/.test(type)) {
+    const glow = new THREE.PointLight(0xa21d29, 0.42, 2.8);
+    glow.position.set(0, 1.3, 0);
     group.add(glow);
   }
   target.add(group);
 }
 
-function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, collectedDigits: Set<number>): { group: THREE.Group; solids: WorldProp[] } {
+function buildYumo(): THREE.Group {
+  const npc = new THREE.Group();
+  npc.name = 'yumo-story-character';
+  const uniform = new THREE.MeshStandardMaterial({ color: 0x202a37, roughness: 0.85 });
+  const shirt = new THREE.MeshStandardMaterial({ color: 0xc6c4bd, roughness: 0.86 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xb58e7b, roughness: 0.92 });
+  const hair = new THREE.MeshStandardMaterial({ color: 0xbcbcb6, roughness: 0.94 });
+  const eyes = new THREE.MeshBasicMaterial({ color: 0x76f2bd });
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, scale?: [number, number, number]) => {
+    const mesh = new THREE.Mesh(geo, mat); mesh.position.set(x, y, z); if (scale) mesh.scale.set(...scale); mesh.castShadow = true; npc.add(mesh); return mesh;
+  };
+  add(new THREE.CylinderGeometry(0.22, 0.28, 0.78, 8), uniform, 0, 1.15, 0);
+  add(new THREE.BoxGeometry(0.16, 0.56, 0.08), shirt, 0, 1.18, 0.19);
+  add(new THREE.CylinderGeometry(0.075, 0.11, 0.88, 7), uniform, -0.3, 0.56, 0);
+  add(new THREE.CylinderGeometry(0.075, 0.11, 0.88, 7), uniform, 0.3, 0.56, 0);
+  add(new THREE.SphereGeometry(0.22, 12, 10), skin, 0, 1.77, 0.02);
+  add(new THREE.SphereGeometry(0.235, 12, 8), hair, 0, 1.89, -0.035, [1.02, 0.72, 0.9]);
+  add(new THREE.SphereGeometry(0.065, 8, 7), hair, -0.19, 1.68, 0.04, [0.7, 1.75, 0.8]);
+  for (const side of [-1, 1]) add(new THREE.SphereGeometry(0.024, 7, 6), eyes, side * 0.078, 1.79, 0.213);
+  const anchor = roomPoint(14, 7, 0, 0, ROOMS.f3_lounge);
+  npc.position.set(anchor.x, 0, anchor.z);
+  return npc;
+}
+
+function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { group: THREE.Group; solids: WorldProp[] } {
   const room = ROOMS[roomId];
   const group = new THREE.Group();
   group.name = `3d-room-${roomId}`;
   const width = room.width * SCALE;
   const depth = room.height * SCALE;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshStandardMaterial({ color: floorColor(room.floorStyle), roughness: 0.96, metalness: 0.01 }));
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(room.floorStyle, Math.max(1, room.width / 5), Math.max(1, room.height / 5)), roughness: 0.92, metalness: 0.01 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   group.add(floor);
@@ -226,6 +427,13 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, col
     };
     gaps.forEach((gap) => { createSegment(cursor, gap.start); cursor = Math.max(cursor, gap.end); });
     createSegment(cursor, length / 2);
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x45403a, roughness: 0.82, metalness: 0.04 });
+    const lowerTrim = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.44 : length, 0.18, vertical ? length : 0.44), trimMat);
+    lowerTrim.position.set(vertical ? wallPos : 0, 0.24, vertical ? 0 : wallPos);
+    group.add(lowerTrim);
+    const chairRail = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.44 : length, 0.075, vertical ? length : 0.44), new THREE.MeshStandardMaterial({ color: 0x574840, roughness: 0.86 }));
+    chairRail.position.set(vertical ? wallPos : 0, 1.22, vertical ? 0 : wallPos);
+    group.add(chairRail);
     // Lintel over each doorway keeps the opening framed and readable.
     portals.filter((p) => p.side === side).forEach((p) => {
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.46 : p.span, 0.55, vertical ? p.span : 0.46), new THREE.MeshStandardMaterial({ color: 0x392321, roughness: 0.9 }));
@@ -237,6 +445,18 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, col
         post.position.set(vertical ? wallPos : p.center.x + offset, 1.4, vertical ? p.center.z + offset : wallPos);
         group.add(post);
       }
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x394449, roughness: 0.75, metalness: 0.12 });
+      const doorLeaf = new THREE.Group();
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.12 : p.span * 0.62, 2.52, vertical ? p.span * 0.62 : 0.12), leafMat);
+      leaf.castShadow = true; leaf.receiveShadow = true; doorLeaf.add(leaf);
+      const windowPane = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.045 : p.span * 0.36, 0.58, vertical ? p.span * 0.36 : 0.045), new THREE.MeshStandardMaterial({ color: 0x52646a, emissive: 0x0b1215, roughness: 0.26, metalness: 0.16, transparent: true, opacity: 0.75 }));
+      windowPane.position.y = 0.72; doorLeaf.add(windowPane);
+      const pushPlate = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.045 : 0.16, 0.24, vertical ? 0.16 : 0.045), new THREE.MeshStandardMaterial({ color: 0x807455, metalness: 0.52, roughness: 0.4 }));
+      pushPlate.position.set(vertical ? 0.075 : 0, 1.02, vertical ? 0 : 0.075); doorLeaf.add(pushPlate);
+      const doorOffset = p.span * 0.29;
+      doorLeaf.position.set(vertical ? wallPos + (side === 'west' ? 0.2 : -0.2) : p.center.x - doorOffset, 0, vertical ? p.center.z - doorOffset : wallPos + (side === 'north' ? 0.2 : -0.2));
+      doorLeaf.rotation.y = side === 'north' || side === 'west' ? -0.28 : 0.28;
+      group.add(doorLeaf);
       const glow = new THREE.PointLight(0x7b2528, visited.has(p.door.targetRoom) ? 0.2 : 0.65, 4.8);
       glow.position.set(p.center.x, 2.15, p.center.z);
       group.add(glow);
@@ -245,16 +465,17 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, col
   // Low, broken-looking ceiling lamps and cool moonlit pools retain enough visibility to navigate.
   room.lights.forEach((light, i) => {
     const p = roomPoint(light.x, light.y, 0.3, 0.3, room);
-    const fixture = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.38), new THREE.MeshStandardMaterial({ color: 0x5a5046, emissive: i % 2 ? 0x241612 : 0x111a27, emissiveIntensity: 0.8 }));
-    fixture.position.set(p.x, WALL_HEIGHT - 0.12, p.z);
+    const fixture = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.72), new THREE.MeshStandardMaterial({ color: 0x403c39, roughness: 0.55, metalness: 0.18 }));
+    fixture.position.set(p.x, WALL_HEIGHT - 0.15, p.z);
     group.add(fixture);
+    const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.48), new THREE.MeshStandardMaterial({ color: 0x9b9b8d, emissive: i % 2 ? 0x8a4b24 : 0x53758d, emissiveIntensity: 0.3, roughness: 0.45 }));
+    diffuser.position.set(p.x, WALL_HEIGHT - 0.08, p.z); group.add(diffuser);
     const lamp = new THREE.PointLight(i % 2 ? 0xd18a53 : 0x89a9ca, 1.25, 7.4, 2.2);
     lamp.position.set(p.x, WALL_HEIGHT - 0.4, p.z);
     group.add(lamp);
   });
   room.props.forEach((prop) => buildProp(prop, room, group));
-  const notebookDigit = THREE_D_MOD_NOTEBOOK_ROOMS[roomId];
-  if (notebookDigit !== undefined) group.add(buildNotebook(room, notebookDigit, collectedDigits.has(notebookDigit)));
+  if (roomId === 'f3_lounge') group.add(buildYumo());
   group.add(buildHunter());
   // A few cracked ceiling beams add depth without hiding the broad view of the room.
   for (let x = -width / 2 + 2.4; x < width / 2; x += 5.4) {
@@ -266,7 +487,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, col
   return { group, solids: room.props.filter((prop) => prop.solid) };
 }
 
-export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlMode, onBack }) => {
+export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlMode, onBack, playerName }) => {
   const t = UI[language] ?? UI.en;
   const mountRef = useRef<HTMLDivElement>(null);
   const keyRef = useRef(new Set<string>());
@@ -275,24 +496,22 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const touchSprintRef = useRef(false);
   const touchCrouchRef = useRef(false);
   const joyOriginRef = useRef<{ id: number; x: number; y: number } | null>(null);
-  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, mapOpen: false, inventoryOpen: false, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), notebooks: new Set<number>(), hunterActive: false, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', health: 100, stamina: 100, battery: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, codeOpen: false, escaped: false, caught: false });
+  const storyLineIndexRef = useRef(-1);
+  const storyLinesRef = useRef<string[]>([]);
+  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), hunterActive: false, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
   const [roomId, setRoomId] = useState<RoomId>('atrium');
   const [torchOn, setTorchOn] = useState(true);
-  const [mapOpen, setMapOpen] = useState(false);
-  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [status, setStatus] = useState('');
-  const [visitedCount, setVisitedCount] = useState(1);
-  const [foundCount, setFoundCount] = useState(0);
-  const [health, setHealth] = useState(100);
-  const [stamina, setStamina] = useState(100);
-  const [battery, setBattery] = useState(100);
-  const [notebooks, setNotebooks] = useState(0);
+  const [sanity, setSanity] = useState(100);
+  const [endingChoice, setEndingChoice] = useState(false);
+  const [safeCodeOpen, setSafeCodeOpen] = useState(false);
+  const [safeCode, setSafeCode] = useState('');
+  const [storyLines, setStoryLines] = useState<string[]>([]);
+  const [storyLineIndex, setStoryLineIndex] = useState(-1);
+  const [endingText, setEndingText] = useState('');
   const [hidden, setHidden] = useState(false);
-  const [hunterMood, setHunterMood] = useState<'stalking' | 'searching' | 'chasing'>('stalking');
-  const [gateCodeOpen, setGateCodeOpen] = useState(false);
-  const [gateCode, setGateCode] = useState('');
   const [escaped, setEscaped] = useState(false);
   const [caught, setCaught] = useState(false);
   const [damageFlash, setDamageFlash] = useState(false);
@@ -305,24 +524,69 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   }, []);
 
   const toggleTorch = useCallback(() => {
-    if (stateRef.current.battery < 2 && stateRef.current.torchOn) {
-      showStatus(language === 'en' ? 'Flashlight battery is empty.' : 'A pilha da lanterna está descarregada.');
-      return;
-    }
     stateRef.current.torchOn = !stateRef.current.torchOn;
     setTorchOn(stateRef.current.torchOn);
   }, [language, showStatus]);
 
   const openGate = useCallback(() => {
     const game = stateRef.current;
-    if (game.notebooks.size < 4) { showStatus(t.needNotes); return; }
-    game.codeOpen = true;
+    const seals = ['bronze_seal', 'silver_seal', 'gold_seal'].filter((id) => game.items.has(id)).length;
+    const story = TRANSLATIONS[language].story;
+    if (seals < 3) {
+      showStatus(story.need_seals.replace('{count}', String(seals)));
+      return;
+    }
+    if (!game.items.has('exit_key')) {
+      showStatus(story.need_exit_key);
+      return;
+    }
     game.paused = true;
-    setGateCode('');
-    setGateCodeOpen(true);
     setPaused(true);
+    setEndingChoice(true);
+    showStatus(story.final_decision_prompt.replace('{name}', playerName || ''));
     if (document.pointerLockElement) document.exitPointerLock();
-  }, [showStatus, t.needNotes]);
+  }, [language, playerName, showStatus]);
+
+  const startStoryLines = useCallback((lines: string[]) => {
+    stateRef.current.paused = true;
+    setPaused(true);
+    storyLinesRef.current = lines;
+    storyLineIndexRef.current = 0;
+    setStoryLines(lines);
+    setStoryLineIndex(0);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }, []);
+
+  const advanceStoryLine = useCallback(() => {
+    const currentLine = storyLineIndexRef.current;
+    if (currentLine < 0) return;
+    if (currentLine + 1 < storyLinesRef.current.length) {
+      storyLineIndexRef.current = currentLine + 1;
+      setStoryLineIndex(currentLine + 1);
+      return;
+    }
+    storyLineIndexRef.current = -1;
+    storyLinesRef.current = [];
+    setStoryLineIndex(-1);
+    setStoryLines([]);
+    stateRef.current.paused = false;
+    setPaused(false);
+    if (controlMode !== 'touch') mountRef.current?.querySelector('canvas')?.requestPointerLock?.();
+  }, [controlMode]);
+
+  const finishEnding = useCallback((ending: 'selfish' | 'sacrifice' | 'truth') => {
+    const endingId = ending === 'selfish' ? 'good' : ending === 'sacrifice' ? 'sacrifice' : 'secret';
+    const originalEnding = TRANSLATIONS[language].endings[endingId];
+    stateRef.current.escaped = true;
+    stateRef.current.active = false;
+    stateRef.current.paused = true;
+    setEndingText(`${originalEnding.title}\n\n${originalEnding.epilogue}`);
+    setEndingChoice(false);
+    setActive(false);
+    setPaused(false);
+    setEscaped(true);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }, [language, playerName]);
 
   const toggleHide = useCallback(() => {
     const game = stateRef.current;
@@ -351,28 +615,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     showStatus(language === 'en' ? 'Hidden. Stay quiet.' : 'Escondido. Mantém o silêncio.');
   }, [language, showStatus]);
 
-  const submitGateCode = useCallback((event: React.FormEvent) => {
-    event.preventDefault();
-    const game = stateRef.current;
-    if (gateCode === THREE_D_MOD_EXIT_CODE) {
-      game.escaped = true;
-      game.active = false;
-      game.codeOpen = false;
-      setGateCodeOpen(false);
-      setActive(false);
-      setPaused(false);
-      setEscaped(true);
-      return;
-    }
-    game.codeOpen = false;
-    game.paused = false;
-    game.noiseTimer = 7;
-    if (cameraState.current) { game.noiseX = cameraState.current.position.x; game.noiseZ = cameraState.current.position.z; }
-    setGateCodeOpen(false);
-    setPaused(false);
-    setGateCode('');
-    showStatus(t.wrongCode);
-  }, [gateCode, showStatus, t.wrongCode]);
 
   const interact = useCallback(() => {
     const game = stateRef.current;
@@ -388,6 +630,13 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     }
     if (closestDoor) {
       const { door } = closestDoor;
+      if (door.lockedBy && !game.items.has(door.lockedBy)) {
+        const lockKeys: Record<string, string> = { lab_key: 'locked_lab', music_key: 'locked_infirmary', floor2_key: 'locked_floor2', council_sigil: 'locked_council', floor4_key: 'locked_floor4', floor5_key: 'locked_floor5', attic_key: 'locked_attic' };
+        const lockText = (TRANSLATIONS[language].story as Record<string, string>)[lockKeys[door.lockedBy] ?? `locked_${door.lockedBy}`];
+        showStatus(lockText || t.locked);
+        return;
+      }
+      if (door.secretFlag && !game.items.has(door.secretFlag)) { showStatus(t.locked); return; }
       const targetRoom = ROOMS[door.targetRoom];
       const target = roomPoint(door.targetX, door.targetY, 0, 0, targetRoom);
       game.roomId = door.targetRoom;
@@ -397,69 +646,136 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       game.noiseX = target.x;
       game.noiseZ = target.z;
       setRoomId(door.targetRoom);
-      setVisitedCount(game.visited.size);
       const camera = cameraState.current;
       if (camera) { camera.position.set(target.x, PLAYER_HEIGHT, target.z); }
-      showStatus(`${t.room}: ${TRANSLATIONS[language].rooms[door.targetRoom] ?? door.targetRoom}`);
+      showStatus(TRANSLATIONS[language].rooms[door.targetRoom] ?? door.targetRoom);
+      if (door.targetRoom === 'f3_lounge' && !game.items.has('yumo_intro_done')) {
+        game.items.add('yumo_intro_done');
+        startStoryLines([TRANSLATIONS[language].story.yumo_intro_1, TRANSLATIONS[language].story.yumo_intro_2, TRANSLATIONS[language].story.yumo_intro_3, TRANSLATIONS[language].story.yumo_intro_4]);
+      }
       return;
     }
     const camera = cameraState.current;
     if (!camera || !rayState.current) return;
     rayState.current.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const hit = rayState.current.intersectObjects(roomGroupState.current?.children ?? [], true).find((h) => h.distance < 3.4 && (h.object.userData.prop || typeof h.object.userData.notebookDigit === 'number'));
-    if (typeof hit?.object.userData.notebookDigit === 'number') {
-      const digit = hit.object.userData.notebookDigit as number;
-      if (!game.notebooks.has(digit)) {
-        game.notebooks.add(digit);
-        game.hunterActive = true;
-        game.hunterRoom = game.roomId;
-        game.noiseTimer = 8;
-        game.noiseX = playerX;
-        game.noiseZ = playerZ;
-        setNotebooks(game.notebooks.size);
-        roomGroupState.current?.getObjectByName(`notebook-${game.roomId}`) && (roomGroupState.current.getObjectByName(`notebook-${game.roomId}`)!.visible = false);
-        const hunter = roomGroupState.current?.getObjectByName('3d-hunter');
-        if (hunter) hunter.visible = true;
-        soundEngine.playThunderFlash();
-        showStatus(`${t.notes} ${game.notebooks.size}/4 · cifra ${digit}. A presença acordou.`);
-      }
-      return;
-    }
+    const hit = rayState.current.intersectObjects(roomGroupState.current?.children ?? [], true).find((h) => h.distance < 3.4 && h.object.userData.prop);
     const prop = hit?.object.userData.prop as WorldProp | undefined;
     if (!prop) { showStatus(t.noTarget); return; }
     if (prop.type === 'main_gate') { openGate(); return; }
     const key = `${game.roomId}:${prop.id}`;
-    if (/medicine_cabinet|medkit|water_fountain|first_aid/i.test(`${prop.type} ${prop.interactId ?? ''}`) && !game.records.has(key)) {
-      game.records.add(key);
-      game.health = Math.min(100, game.health + 35);
-      game.battery = Math.min(100, game.battery + 45);
-      setHealth(game.health);
-      setBattery(game.battery);
-      setFoundCount(game.records.size);
-      showStatus(language === 'en' ? 'Supplies found: health and flashlight restored.' : 'Encontraste provisões: saúde e lanterna recuperadas.');
+    const action = prop.interactId ?? '';
+    const storyItems: Record<string, string> = {
+      classroom_teacher_desk: 'music_key',
+      infirmary_piano: 'lab_key',
+      library_bronze_seal: 'bronze_seal',
+      lab_silver_seal: 'silver_seal',
+      director_gold_seal: 'gold_seal',
+      director_floor2_key: 'floor2_key',
+      f3_dorm_sigil: 'council_sigil',
+      f5_arch_gear1: 'clock_gear_1',
+      f5_arch_yumo_file: 'attic_key',
+      f6_belfry_bell: 'clock_gear_2',
+      secret_11_ribbon: 'yumo_ribbon',
+    };
+    if (storyItems[action]) {
+      const item = storyItems[action];
+      if (!game.items.has(item)) {
+        game.items.add(item);
+        const seals = ['bronze_seal', 'silver_seal', 'gold_seal'].filter((id) => game.items.has(id)).length;
+        const itemName = TRANSLATIONS[language].items[item as keyof typeof TRANSLATIONS[typeof language]['items']]?.name ?? item.replaceAll('_', ' ');
+        showStatus(`${itemName} · ${seals}/3 ${language === 'en' ? 'Seals' : 'Selos'}`);
+        if (item === 'bronze_seal' || item === 'silver_seal' || item === 'gold_seal') {
+          game.hunterActive = true;
+          game.hunterRoom = game.roomId;
+          game.noiseTimer = 7;
+          game.noiseX = playerX;
+          game.noiseZ = playerZ;
+          soundEngine.playThunderFlash();
+        } else {
+          soundEngine.playItemPickup();
+        }
+        roomGroupState.current?.getObjectByName(prop.id) && (roomGroupState.current.getObjectByName(prop.id)!.visible = false);
+      }
       return;
     }
-    const wasNew = !game.records.has(key);
+    if (action === 'f4_obs_puzzle') {
+      game.items.add('stage_fuse');
+      showStatus(TRANSLATIONS[language].story.f4_obs_puzzle_solved);
+      return;
+    }
+    if (action === 'f4_theater_fuse') {
+      if (!game.items.has('stage_fuse')) { showStatus(TRANSLATIONS[language].story.f4_fuse_no_item); return; }
+      game.items.add('f4_power_on');
+      showStatus(TRANSLATIONS[language].story.f4_fuse_installed);
+      soundEngine.playItemPickup();
+      return;
+    }
+    if (action === 'f4_theater_key') {
+      if (!game.items.has('f4_power_on')) { showStatus(TRANSLATIONS[language].story.f4_theater_no_power); return; }
+      game.items.add('floor5_key');
+      showStatus(TRANSLATIONS[language].story.f4_theater_key_ambush);
+      game.hunterActive = true;
+      game.hunterRoom = game.roomId;
+      game.noiseTimer = 8;
+      soundEngine.playChaseSting();
+      return;
+    }
+    if (action === 'f5_clock_vault_interact') {
+      if (!game.items.has('clock_gear_1') || !game.items.has('clock_gear_2')) {
+        showStatus(TRANSLATIONS[language].story.f5_clock_vault_need_gears);
+        return;
+      }
+      game.items.add('exit_key');
+      roomGroupState.current?.getObjectByName(prop.id) && (roomGroupState.current.getObjectByName(prop.id)!.visible = false);
+      showStatus(TRANSLATIONS[language].story.f5_clock_vault_solved);
+      soundEngine.playSecretPassage();
+      soundEngine.playBellToll();
+      return;
+    }
+    if (action === 'f3_council_safe_puzzle') {
+      game.paused = true;
+      setPaused(true);
+      setSafeCode('');
+      setSafeCodeOpen(true);
+      if (document.pointerLockElement) document.exitPointerLock();
+      showStatus(TRANSLATIONS[language].story.f3_council_safe_prompt);
+      return;
+    }
+    if (action.startsWith('trigger_secret_')) {
+      const flag = action.replace('trigger_', '');
+      game.items.add(flag);
+      showStatus(language === 'en' ? 'A hidden mechanism clicks somewhere nearby.' : 'Um mecanismo secreto range atrás da parede.');
+      soundEngine.playSecretPassage();
+      return;
+    }
+    if (/medicine_cabinet|medkit|water_fountain|first_aid/i.test(`${prop.type} ${action}`) && !game.records.has(key)) {
+      game.records.add(key);
+      game.sanity = Math.min(100, game.sanity + 24);
+      game.stamina = Math.min(100, game.stamina + 35);
+      setSanity(game.sanity);
+      showStatus(language === 'en' ? 'The water steadies your thoughts.' : 'A água ajuda-te a recuperar a lucidez.');
+      soundEngine.playItemPickup();
+      return;
+    }
     game.records.add(key);
-    if (wasNew) setFoundCount(game.records.size);
     const label = readableProp(prop);
     const extra = prop.isSecretTrigger ? ' · SECRET' : prop.isHideSpot ? ' · HIDE SPOT' : prop.hasJumpscare ? ' · ...' : '';
     showStatus(`${label}${extra}`);
-    setInventoryOpen(true);
-    window.setTimeout(() => setInventoryOpen(false), 2400);
-  }, [language, openGate, showStatus, t.noTarget, t.notes, t.room]);
+  }, [language, openGate, showStatus, t.noTarget, t.locked]);
 
   const cameraState = useRef<THREE.PerspectiveCamera | null>(null);
   const rayState = useRef<THREE.Raycaster | null>(null);
   const roomGroupState = useRef<THREE.Group | null>(null);
   const startGame = useCallback(() => {
     stateRef.current.active = true;
-    stateRef.current.paused = false;
+    stateRef.current.paused = true;
+    stateRef.current.hunterActive = true;
+    stateRef.current.hunterRoom = 'atrium';
     setActive(true);
-    setPaused(false);
     soundEngine.startAmbientDrone(false);
-    if (controlMode !== 'touch') mountRef.current?.querySelector('canvas')?.requestPointerLock?.();
-  }, [controlMode]);
+    const story = TRANSLATIONS[language].story;
+    startStoryLines([story.intro_1, story.intro_2.replace('{name}', playerName || ''), story.intro_3]);
+  }, [language, playerName, startStoryLines]);
   const resumeGame = useCallback(() => {
     stateRef.current.paused = false;
     setPaused(false);
@@ -470,11 +786,35 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     setPaused(true);
     if (document.pointerLockElement) document.exitPointerLock();
   }, []);
+  const submitCouncilCode = useCallback((event: React.FormEvent) => {
+    event.preventDefault();
+    const game = stateRef.current;
+    if (safeCode === '1984') {
+      game.items.add('floor4_key');
+      game.records.add(`${game.roomId}:f3_council_safe_puzzle`);
+      showStatus(TRANSLATIONS[language].story.f3_council_safe_solved);
+      soundEngine.playThunderFlash();
+      soundEngine.playItemPickup();
+    } else {
+      game.sanity = Math.max(0, game.sanity - 10);
+      game.noiseTimer = 5;
+      if (cameraState.current) { game.noiseX = cameraState.current.position.x; game.noiseZ = cameraState.current.position.z; }
+      setSanity(game.sanity);
+      showStatus(TRANSLATIONS[language].story.f3_council_safe_wrong);
+      soundEngine.playHitDamage();
+    }
+    game.paused = false;
+    setPaused(false);
+    setSafeCodeOpen(false);
+    setSafeCode('');
+    if (controlMode !== 'touch') mountRef.current?.querySelector('canvas')?.requestPointerLock?.();
+  }, [controlMode, language, safeCode, showStatus]);
+
   const restartRun = useCallback(() => {
     soundEngine.stopAmbientDrone();
-    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, mapOpen: false, inventoryOpen: false, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), notebooks: new Set<number>(), hunterActive: false, hunterRoom: 'atrium', hunterMood: 'stalking', health: 100, stamina: 100, battery: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, codeOpen: false, escaped: false, caught: false });
+    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), hunterActive: false, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
     keyRef.current.clear();
-    setActive(false); setPaused(false); setRoomId('atrium'); setTorchOn(true); setMapOpen(false); setInventoryOpen(false); setStatus(''); setVisitedCount(1); setFoundCount(0); setHealth(100); setStamina(100); setBattery(100); setNotebooks(0); setHidden(false); setHunterMood('stalking'); setGateCodeOpen(false); setGateCode(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
+    setActive(false); setPaused(false); setRoomId('atrium'); setTorchOn(true); setStatus(''); setSanity(100); setHidden(false); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); storyLineIndexRef.current = -1; setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
   }, []);
 
   useEffect(() => {
@@ -482,7 +822,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     if (!mount) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x09090d);
-    scene.fog = new THREE.FogExp2(0x09090d, 0.019);
+    scene.fog = new THREE.FogExp2(0x09090d, 0.014);
     scene.add(new THREE.HemisphereLight(0x8797b0, 0x170d0e, 0.44));
     const camera = new THREE.PerspectiveCamera(74, 1, 0.06, 90);
     const initialRoom = ROOMS.atrium;
@@ -546,7 +886,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((m) => m.dispose()); else object.material.dispose(); }
         });
       }
-      const built = buildRoom(scene, id, stateRef.current.visited, stateRef.current.notebooks);
+      const built = buildRoom(scene, id, stateRef.current.visited);
       group = built.group;
       const hunter = group.getObjectByName('3d-hunter');
       const room = ROOMS[id];
@@ -602,11 +942,11 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       const pads = navigator.getGamepads?.() ?? [];
       const pad = [...pads].find(Boolean);
       const startPressed = Boolean(pad?.buttons[0]?.pressed);
-      if (!state.active && startPressed && !gamepadInteractDown) { state.active = true; state.paused = false; gamepadInteractDown = true; setActive(true); setPaused(false); soundEngine.startAmbientDrone(false); }
-      if (state.active && state.paused && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; resumeGame(); }
+      if (!state.active && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; startGame(); }
+      if (state.active && state.paused && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; if (storyLineIndexRef.current >= 0) advanceStoryLine(); else resumeGame(); }
       if (!startPressed) gamepadInteractDown = false;
-      flashlight.intensity = state.torchOn ? 32 + Math.sin(now / 210) * 0.65 : 0;
-      fill.intensity = state.torchOn ? 1.15 : 0.08;
+      flashlight.intensity = state.torchOn ? 32 + Math.sin(now / 210) * 0.65 - (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 18 : 0) : 0;
+      fill.intensity = state.torchOn ? (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 0.15 : 1.15) : 0.08;
       if (state.active && !state.paused) {
         if (state.roomId !== roomIdNow) loadRoom(state.roomId);
         let moveX = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -641,8 +981,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         const sprinting = wantsSprint && !state.crouched && state.stamina > 1 && (moveX !== 0 || moveY !== 0);
         if (sprinting) state.stamina = Math.max(0, state.stamina - dt * 24);
         else state.stamina = Math.min(100, state.stamina + dt * (state.crouched ? 10 : 18));
-        state.battery = state.torchOn ? Math.max(0, state.battery - dt * 0.55) : Math.min(100, state.battery + dt * 2.4);
-        if (state.battery <= 0 && state.torchOn) { state.torchOn = false; setTorchOn(false); showStatus(language === 'en' ? 'Flashlight battery depleted.' : 'A pilha da lanterna descarregou.'); }
         const speed = state.hidden ? 0 : sprinting ? 5.15 : state.crouched ? 1.55 : 3.05;
         if (Math.abs(moveX) + Math.abs(moveY) > 0.05 && !state.hidden) {
           soundEngine.playFootstep(sprinting);
@@ -672,6 +1010,13 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const gap = Math.max(1.35, (door.x <= 0.25 || door.x + door.w >= room.width - 0.25 ? door.h : door.w) * SCALE / 2);
           const nearPortal = Math.abs((door.x <= 0.25 || door.x + door.w >= room.width - 0.25 ? nextZ : nextX) - (door.x <= 0.25 || door.x + door.w >= room.width - 0.25 ? portal.z : portal.x)) < gap - 0.18;
           if (nearPortal) {
+            const blockedByKey = Boolean(door.lockedBy && !state.items.has(door.lockedBy));
+            const blockedSecret = Boolean(door.secretFlag && !state.items.has(door.secretFlag));
+            if (blockedByKey || blockedSecret) {
+              if (door.x <= 0.25 || door.x + door.w >= room.width - 0.25) allowX = false;
+              if (door.y <= 0.25 || door.y + door.h >= room.height - 0.25) allowZ = false;
+              return;
+            }
             if (door.x <= 0.25) allowX = nextX > -halfW - 0.2;
             if (door.x + door.w >= room.width - 0.25) allowX = nextX < halfW + 0.2;
             if (door.y <= 0.25) allowZ = nextZ > -halfD - 0.2;
@@ -694,7 +1039,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         });
         camera.position.y = PLAYER_HEIGHT;
         camera.rotation.order = 'YXZ';
-        camera.rotation.set(state.pitch, state.yaw, 0);
+        camera.rotation.set(state.pitch, state.yaw, state.sanity < 45 ? Math.sin(now / 95) * (45 - state.sanity) * 0.00055 : 0);
         if (state.roomId !== roomIdNow) loadRoom(state.roomId);
         state.noiseTimer = Math.max(0, state.noiseTimer - dt);
         state.attackCooldown = Math.max(0, state.attackCooldown - dt);
@@ -715,14 +1060,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const seesPlayer = hunterHasSight && !state.hidden && distance < (state.crouched ? 5.5 : sprinting ? 17 : 11);
           const heardPlayer = state.noiseTimer > 0;
           const nextMood = seesPlayer ? 'chasing' : heardPlayer ? 'searching' : 'stalking';
-          if (state.hunterMood !== nextMood) { state.hunterMood = nextMood; setHunterMood(nextMood); }
+          if (state.hunterMood !== nextMood) state.hunterMood = nextMood;
           const beamDirection = camera.getWorldDirection(playerFacing);
           hunterToPlayer.normalize();
-          const litByFlashlight = hunterHasSight && state.torchOn && state.battery > 0 && distance < 14 && beamDirection.dot(hunterToPlayer) > 0.91;
+          const litByFlashlight = hunterHasSight && state.torchOn && distance < 14 && beamDirection.dot(hunterToPlayer) > 0.91;
           if (seesPlayer || heardPlayer) {
             if (seesPlayer) hunterTarget.set(camera.position.x, 0, camera.position.z);
             else hunterTarget.set(state.noiseX, 0, state.noiseZ);
-            const speed = state.hunterMood === 'chasing' ? 2.65 + state.notebooks.size * 0.32 : 0.82;
+            const speed = state.hunterMood === 'chasing' ? 2.65 + state.items.size * 0.08 : 0.82;
             if (!litByFlashlight) {
               const stepX = hunterTarget.x - hunter.position.x;
               const stepZ = hunterTarget.z - hunter.position.z;
@@ -735,8 +1080,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             const stepX = hunterTarget.x - hunter.position.x;
             const stepZ = hunterTarget.z - hunter.position.z;
             const stepLen = Math.hypot(stepX, stepZ) || 1;
-            hunter.position.x += (stepX / stepLen) * (0.42 + state.notebooks.size * 0.12) * dt;
-            hunter.position.z += (stepZ / stepLen) * (0.42 + state.notebooks.size * 0.12) * dt;
+            hunter.position.x += (stepX / stepLen) * (0.42 + state.items.size * 0.04) * dt;
+            hunter.position.z += (stepZ / stepLen) * (0.42 + state.items.size * 0.04) * dt;
           }
           hunter.lookAt(camera.position.x, 1.15, camera.position.z);
           const currentDistance = Math.hypot(camera.position.x - hunter.position.x, camera.position.z - hunter.position.z);
@@ -744,14 +1089,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           soundEngine.playStalkerFootstep(state.hunterMood === 'chasing', currentDistance * 48);
           soundEngine.updateMusicState(state.hunterMood === 'chasing', false);
           if (currentDistance < 1.2 && !state.hidden && state.attackCooldown <= 0) {
-            state.health = Math.max(0, state.health - 28);
+            state.sanity = Math.max(0, state.sanity - 24);
             state.attackCooldown = 1.45;
             state.damageFlash = 0.45;
             setDamageFlash(true);
             window.setTimeout(() => setDamageFlash(false), 300);
             soundEngine.playThunderFlash();
-            showStatus(language === 'en' ? 'The presence struck you. Break its line of sight!' : 'A presença atingiu-te. Quebra a linha de visão!');
-            if (state.health <= 0) {
+            showStatus(language === 'en' ? 'The faceless presence is breaking your mind. Lose its trail!' : 'A presença sem rosto está a quebrar-te a mente. Perde-a de vista!');
+            if (state.sanity <= 0) {
               state.caught = true;
               state.active = false;
               state.paused = true;
@@ -764,10 +1109,16 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           soundEngine.updateHeartbeat(10000, false);
           soundEngine.updateMusicState(false, false);
         }
+        const roomFear = ROOMS[roomIdNow].isSafeRoom ? -1.6 : 0.12;
+        const fearDrain = roomFear + (state.hunterMood === 'chasing' ? 2.3 : state.hunterMood === 'searching' ? 0.8 : 0) + (!state.torchOn ? 0.7 : 0);
+        state.sanity = clamp(state.sanity - fearDrain * dt, 0, 100);
+        if (state.sanity <= 0 && !state.caught) {
+          state.caught = true; state.active = false; state.paused = true;
+          setActive(false); setCaught(true);
+          if (document.pointerLockElement) document.exitPointerLock();
+        }
         if (now - lastHudUpdate > 140) {
-          setStamina(state.stamina);
-          setBattery(state.battery);
-          setHealth(state.health);
+          setSanity(state.sanity);
           lastHudUpdate = now;
         }
         // Proximity hint for doors / props that can be examined.
@@ -781,7 +1132,11 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     };
     animationId = requestAnimationFrame(animate);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (stateRef.current.codeOpen) return;
+      if (storyLineIndexRef.current >= 0) {
+        if (['Enter', 'Space', 'KeyE'].includes(event.code)) advanceStoryLine();
+        event.preventDefault();
+        return;
+      }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault();
       keys.add(event.code);
       if (event.repeat) return;
@@ -790,8 +1145,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       else if (event.code === 'KeyE') interact();
       if (event.code === 'KeyF') toggleTorch();
       if (event.code === 'KeyH') toggleHide();
-      if (event.code === 'KeyM') { stateRef.current.mapOpen = !stateRef.current.mapOpen; setMapOpen(stateRef.current.mapOpen); }
-      if (event.code === 'KeyI') { stateRef.current.inventoryOpen = !stateRef.current.inventoryOpen; setInventoryOpen(stateRef.current.inventoryOpen); }
       if (event.code === 'Escape' && stateRef.current.active) pauseGame();
     };
     const onKeyUp = (event: KeyboardEvent) => keys.delete(event.code);
@@ -854,93 +1207,58 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       renderer.domElement.remove();
       cameraState.current = null; roomGroupState.current = null; rayState.current = null;
     };
-  }, [controlMode, interact, language, pauseGame, resumeGame, runEpoch, showStatus, startGame, toggleHide, toggleTorch]);
+  }, [advanceStoryLine, controlMode, interact, language, pauseGame, resumeGame, runEpoch, showStatus, startGame, toggleHide, toggleTorch]);
 
-  const allRooms = Object.keys(ROOMS) as RoomId[];
-  const currentRoom = ROOMS[roomId];
-  const roomName = TRANSLATIONS[language].rooms[roomId] ?? roomId;
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-[#08090d] text-white select-none" style={{ touchAction: 'none' }}>
-      <div ref={mountRef} className="absolute inset-0" onClick={() => { if (active && !paused && controlMode !== 'touch' && !document.pointerLockElement) mountRef.current?.querySelector('canvas')?.requestPointerLock?.(); }} />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(0,0,0,.62)_100%)]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/75 to-transparent" />
-      <div className="absolute left-3 right-3 top-3 flex items-start justify-between gap-3 sm:left-6 sm:right-6 sm:top-5">
-        <div className="max-w-[56%] min-w-0 sm:max-w-[68%]">
-          <div className="flex items-center gap-2 text-[10px] tracking-[.26em] text-red-200/90 sm:text-xs"><Eye className="h-4 w-4" /> 3D · FPS · {t.hide}</div>
-          <h1 className="mt-1 font-display text-xl font-bold tracking-wide text-[#eee8e0] drop-shadow sm:text-3xl">{roomName}</h1>
-          <div className="mt-1 flex items-center gap-1.5 text-[10px] text-zinc-400 sm:text-xs"><Compass className="h-3.5 w-3.5" />{visitedCount}/{allRooms.length} {t.roomCount}</div>
-          <div className="mt-2 w-40 space-y-1.5 sm:w-52">
-            <div className="flex justify-between text-[9px] uppercase tracking-wider text-zinc-400"><span>{t.notes}</span><span className="text-cyan-100">{notebooks}/4</span></div>
-            <div className="h-1.5 bg-zinc-800"><div className="h-full bg-cyan-300 transition-all" style={{ width: `${notebooks * 25}%` }} /></div>
-            <div className="flex justify-between text-[8px] text-zinc-400"><span>{t.health}</span><span>{Math.round(health)}%</span></div>
-            <div className="h-1 bg-zinc-800"><div className="h-full bg-red-500 transition-all" style={{ width: `${health}%` }} /></div>
-            <div className="flex justify-between text-[8px] text-zinc-500"><span>{t.stamina}</span><span>{Math.round(stamina)}%</span></div>
-            <div className="h-1 bg-zinc-800"><div className="h-full bg-emerald-400 transition-all" style={{ width: `${stamina}%` }} /></div>
-            <div className="flex justify-between text-[8px] text-zinc-500"><span>{t.battery}</span><span>{Math.round(battery)}%</span></div>
-            <div className="h-1 bg-zinc-800"><div className="h-full bg-amber-300 transition-all" style={{ width: `${battery}%` }} /></div>
-          </div>
+      <div ref={mountRef} className="absolute inset-0" onClick={() => { if (active && !paused && storyLineIndex < 0 && controlMode !== 'touch' && !document.pointerLockElement) mountRef.current?.querySelector('canvas')?.requestPointerLock?.(); }} />
+      <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent 34%, rgba(32,0,5,${0.24 + (100 - sanity) / 165}) 100%)` }} />
+      {active && !paused && <>
+        <div className="pointer-events-none absolute left-4 top-4 w-44 sm:left-7 sm:top-6 sm:w-56">
+          <div className="mb-1 flex justify-between text-[9px] font-semibold tracking-[.24em] text-red-100/75"><span>{t.sanity}</span><span>{Math.round(sanity)}</span></div>
+          <div className="h-1 overflow-hidden bg-black/70"><div className={`h-full transition-[width] duration-300 ${sanity < 30 ? 'bg-red-500' : sanity < 60 ? 'bg-amber-300' : 'bg-stone-200'}`} style={{ width: `${sanity}%` }} /></div>
         </div>
-        <div className="flex items-center gap-2 pointer-events-auto">
-          <button aria-label={t.map} onClick={() => { stateRef.current.mapOpen = !mapOpen; setMapOpen(!mapOpen); }} className="flex min-h-10 items-center gap-2 border border-white/15 bg-black/55 px-3 text-xs text-zinc-200 backdrop-blur hover:bg-black/80"><Map className="h-4 w-4" /><span className="hidden sm:inline">{t.map}</span></button>
-          <button aria-label={t.torch} onClick={toggleTorch} className={`flex min-h-10 items-center gap-2 border px-3 text-xs backdrop-blur ${torchOn ? 'border-amber-300/40 bg-amber-950/65 text-amber-100' : 'border-white/15 bg-black/55 text-zinc-400'}`}><Flashlight className="h-4 w-4" /><span className="hidden sm:inline">{t.torch}</span></button>
-          <button aria-label={t.leave} onClick={pauseGame} className="flex min-h-10 w-10 items-center justify-center border border-white/15 bg-black/55 text-zinc-200 backdrop-blur hover:bg-red-950/80"><Pause className="h-4 w-4" /></button>
-          {notebooks > 0 && <span className={`hidden border px-2 py-2 text-[9px] tracking-widest sm:block ${hunterMood === 'chasing' ? 'border-red-500/50 bg-red-950/60 text-red-200 animate-pulse' : 'border-zinc-700 bg-black/55 text-zinc-300'}`}>{t.threat} · {hunterMood === 'chasing' ? '!' : hunterMood === 'searching' ? '…' : '◌'}</span>}
-        </div>
-      </div>
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2"><i className="absolute left-1/2 top-0 h-3 w-px -translate-x-1/2 bg-white/65"/><i className="absolute left-0 top-1/2 h-px w-3 -translate-y-1/2 bg-white/65"/></div>
-      <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-white/10 bg-black/65 px-4 py-2 text-xs text-zinc-200 backdrop-blur sm:bottom-6 sm:text-sm" style={{ opacity: status ? 1 : 0.72 }}>{status || (hidden ? t.hideAction : `${t.noteGoal} · E ${t.inspect}`)}</div>
-      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[70%] text-[9px] text-zinc-500 sm:bottom-5 sm:left-6 sm:text-[11px]">{t.help}</div>
-      <div className="pointer-events-none absolute bottom-3 right-3 text-[9px] uppercase tracking-widest text-zinc-500/80 sm:bottom-5 sm:right-6">{t.title} · {visitedCount}/{allRooms.length}</div>
+        <button aria-label={t.menu} title={t.menu} onClick={pauseGame} className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center border border-white/20 bg-black/55 text-white/85 backdrop-blur hover:bg-red-950/80 sm:right-7 sm:top-6"><Pause className="h-4 w-4" /></button>
+        <div className="pointer-events-none absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2"><i className="absolute left-1/2 top-0 h-2.5 w-px -translate-x-1/2 bg-white/70"/><i className="absolute left-0 top-1/2 h-px w-2.5 -translate-y-1/2 bg-white/70"/></div>
+        {status && <div className="pointer-events-none absolute bottom-16 left-1/2 max-w-[88vw] -translate-x-1/2 border border-white/10 bg-black/60 px-4 py-2 text-center text-xs text-zinc-100 shadow-lg backdrop-blur">{status}</div>}
+      </>}
 
-      {/* Touch movement pad and interaction controls */}
-      {controlMode === 'touch' && active && !paused && <div className="absolute inset-0 pointer-events-none">
-        <div className="pointer-events-none absolute bottom-12 left-7 flex h-28 w-28 items-center justify-center rounded-full border border-white/20 bg-black/25 sm:bottom-16 sm:left-12 sm:h-36 sm:w-36"><div className="h-10 w-10 rounded-full border border-white/20 bg-white/10" /></div>
-        <div className="pointer-events-auto absolute bottom-12 right-5 flex flex-col gap-3 sm:bottom-16 sm:right-10">
-          <button onPointerDown={(e) => { e.preventDefault(); interact(); }} className="flex h-14 w-14 items-center justify-center rounded-full border border-red-200/40 bg-red-950/75 text-[10px] font-bold shadow-lg">E</button>
-          <button onPointerDown={(e) => { e.preventDefault(); toggleHide(); }} className="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-100/20 bg-zinc-900/80 text-xs font-bold">H</button>
-          <button onPointerDown={(e) => { e.preventDefault(); touchCrouchRef.current = !touchCrouchRef.current; }} className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-100/20 bg-emerald-950/75 text-xs font-bold">C</button>
-          <button onPointerDown={(e) => { e.preventDefault(); touchSprintRef.current = true; }} onPointerUp={() => { touchSprintRef.current = false; }} onPointerCancel={() => { touchSprintRef.current = false; }} className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-100/20 bg-amber-950/75 text-[9px] font-bold">RUN</button>
-          <button onPointerDown={(e) => { e.preventDefault(); toggleTorch(); }} className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-100/30 bg-amber-950/75"><Flashlight className="h-5 w-5" /></button>
+      {controlMode === 'touch' && active && !paused && storyLineIndex < 0 && <div className="absolute inset-0 pointer-events-none">
+        <div className="pointer-events-none absolute bottom-10 left-7 flex h-28 w-28 items-center justify-center rounded-full border border-white/20 bg-black/25 sm:bottom-14 sm:left-12 sm:h-36 sm:w-36"><div className="h-9 w-9 rounded-full border border-white/20 bg-white/10" /></div>
+        <div className="pointer-events-auto absolute bottom-10 right-5 flex flex-col gap-2 sm:bottom-14 sm:right-10">
+          <button aria-label={t.inspect} onPointerDown={(e) => { e.preventDefault(); interact(); }} className="flex h-12 w-12 items-center justify-center rounded-full border border-red-200/40 bg-red-950/75 text-xs font-bold shadow-lg">E</button>
+          <button aria-label={t.hide} onPointerDown={(e) => { e.preventDefault(); toggleHide(); }} className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-100/20 bg-zinc-900/80 text-xs font-bold">H</button>
+          <button aria-label={t.inspect} onPointerDown={(e) => { e.preventDefault(); toggleTorch(); }} className={`flex h-11 w-11 items-center justify-center rounded-full border ${torchOn ? 'border-amber-100/30 bg-amber-950/75' : 'border-zinc-100/15 bg-zinc-950/75'}`}><Flashlight className="h-4 w-4" /></button>
         </div>
       </div>}
 
-      {mapOpen && <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setMapOpen(false)}>
-        <div className="max-h-[86dvh] w-full max-w-3xl overflow-auto border border-zinc-700 bg-[#111116] p-4 shadow-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
-          <div className="mb-4 flex items-start justify-between"><div><h2 className="font-display text-xl text-zinc-100 sm:text-2xl">{t.allRooms}</h2><p className="mt-1 text-xs text-zinc-400">{visitedCount} / {allRooms.length} · {roomName}</p></div><button onClick={() => setMapOpen(false)} className="border border-zinc-700 px-3 py-2 text-sm text-zinc-300">×</button></div>
-          <div className="mx-auto max-h-[58vh] max-w-3xl overflow-y-auto border border-zinc-700 bg-[#09090c] p-2">
-            <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 md:grid-cols-7">
-              {allRooms.map((id) => {
-                const room = ROOMS[id];
-                const isCurrent = id === roomId;
-                const seen = stateRef.current.visited.has(id);
-                return <button key={id} onClick={() => { if (!seen) { stateRef.current.visited.add(id); setVisitedCount(stateRef.current.visited.size); } setRoomId(id); stateRef.current.roomId = id; if (stateRef.current.hunterActive) stateRef.current.hunterRoom = id; const r = ROOMS[id]; const p = roomPoint(r.spawnX, r.spawnY, 0, 0, r); cameraState.current?.position.set(p.x, PLAYER_HEIGHT, p.z); setMapOpen(false); }} className={`flex min-h-14 flex-col items-center justify-center border px-1 py-1 text-center text-[9px] leading-tight sm:text-[10px] ${isCurrent ? 'border-red-300 bg-red-950/80 text-red-100' : seen ? 'border-emerald-900 bg-emerald-950/40 text-emerald-100 hover:bg-emerald-900/60' : 'border-zinc-800 bg-zinc-950 text-zinc-600'}`}><span className="line-clamp-2">{TRANSLATIONS[language].rooms[id] ?? id}</span><span className="mt-1 text-[8px] opacity-65">{seen ? `${room.props.length} props` : '· · ·'}</span></button>;
-              })}
-            </div>
-          </div>
-          <p className="mt-3 text-[10px] text-zinc-500">{foundCount} {t.notebook} · {allRooms.length} salas da base de dados original.</p>
+      {!active && !escaped && !caught && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[1px]">
+        <div className="w-full max-w-sm border border-red-950/70 bg-[#09090cf0] px-6 py-7 text-center shadow-[0_25px_90px_rgba(0,0,0,.8)]">
+          <p className="text-[9px] tracking-[.32em] text-red-300">MALDIÇÃO ESTUDANTIL</p>
+          <h1 className="mt-3 font-display text-2xl font-bold tracking-wide text-[#eee8e0]">{t.title}</h1>
+          <p className="mt-2 text-xs text-zinc-400">{t.subtitle}</p>
+          <p className="mt-4 text-xs leading-relaxed text-zinc-300">{t.objective}</p>
+          <button onClick={startGame} className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 border border-red-500/65 bg-red-950 px-5 text-sm font-semibold text-red-50 transition hover:bg-red-900"><Play className="h-4 w-4" />{t.start}</button>
+          <button onClick={onBack} className="mt-2 min-h-9 px-4 text-xs text-zinc-400 hover:text-white">{t.back}</button>
         </div>
       </div>}
 
-      {inventoryOpen && <div className="pointer-events-none absolute right-4 top-20 z-10 border border-red-900/50 bg-black/75 px-4 py-3 text-xs text-red-100 backdrop-blur"><div className="mb-1 flex items-center gap-2 text-[10px] uppercase tracking-[.2em] text-red-300"><RotateCcw className="h-3 w-3" />{t.notebook}</div>{status || `${currentRoom.props.length} props`}</div>}
-      {hidden && active && <div className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 border border-emerald-500/30 bg-emerald-950/75 px-4 py-2 text-[10px] font-bold tracking-[.25em] text-emerald-100">{language === 'en' ? 'HIDDEN · STAY QUIET' : 'ESCONDIDO · MANTÉM O SILÊNCIO'}</div>}
-      {damageFlash && <div className="pointer-events-none absolute inset-0 z-20 bg-red-800/35 transition-opacity" />}
+      {safeCodeOpen && <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"><form onSubmit={submitCouncilCode} className="w-full max-w-[17rem] border border-red-900/60 bg-[#100d10] p-4 text-center shadow-xl"><p className="text-[9px] tracking-[.24em] text-red-300">{TRANSLATIONS[language].rooms.f3_council_room}</p><p className="mt-2 text-xs leading-relaxed text-zinc-200">{TRANSLATIONS[language].story.f3_council_safe_prompt}</p><input autoFocus autoComplete="off" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={safeCode} onChange={(event) => setSafeCode(event.target.value.replace(/\D/g, '').slice(0, 4))} className="mt-3 w-full border border-zinc-700 bg-black px-3 py-2 text-center font-mono text-2xl tracking-[.4em] text-amber-100 outline-none focus:border-red-500" aria-label="1984"/><div className="mt-3 flex gap-2"><button type="submit" className="min-h-9 flex-1 bg-red-900 text-xs font-semibold">{language === 'en' ? 'Try' : 'Tentar'}</button><button type="button" onClick={() => { setSafeCodeOpen(false); stateRef.current.paused = false; setPaused(false); }} className="min-h-9 border border-zinc-700 px-3 text-xs text-zinc-400">{t.back}</button></div></form></div>}
 
-      {gateCodeOpen && <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/80 p-5 backdrop-blur-sm"><form onSubmit={submitGateCode} className="w-full max-w-sm border border-red-800/70 bg-[#100d10] p-6 text-center shadow-2xl"><div className="text-[10px] tracking-[.3em] text-red-300">MALDIÇÃO ESTUDANTIL</div><h2 className="mt-2 font-display text-2xl text-zinc-100">{t.enterCode}</h2><p className="mt-2 text-xs text-zinc-400">{notebooks}/4 · {Object.entries(THREE_D_MOD_NOTEBOOK_ROOMS).map(([room, digit]) => stateRef.current.notebooks.has(digit as number) ? digit : '＿').join(' · ')}</p><input autoFocus autoComplete="off" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={gateCode} onChange={(e) => setGateCode(e.target.value.replace(/\D/g, '').slice(0, 4))} className="mt-5 w-full border border-zinc-600 bg-black px-4 py-3 text-center font-mono text-3xl tracking-[.5em] text-amber-100 outline-none focus:border-red-400" aria-label={t.enterCode} /><div className="mt-4 flex gap-2"><button type="submit" className="min-h-11 flex-1 bg-red-900 px-4 text-sm font-semibold text-white">{language === 'en' ? 'Unlock' : language === 'es' ? 'Abrir' : language === 'fr' ? 'Ouvrir' : 'Abrir'}</button><button type="button" onClick={() => { stateRef.current.codeOpen = false; stateRef.current.paused = false; setGateCodeOpen(false); setPaused(false); }} className="min-h-11 border border-zinc-700 px-4 text-sm text-zinc-300">{t.back}</button></div></form></div>}
+      {storyLineIndex >= 0 && <button type="button" onClick={advanceStoryLine} className="absolute bottom-5 left-1/2 z-40 w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 border-l-2 border-red-500/80 bg-black/80 px-5 py-4 text-left shadow-2xl backdrop-blur-sm sm:bottom-8 sm:px-7 sm:py-5">
+        <span className="mb-1 block text-[9px] tracking-[.25em] text-red-300">{TRANSLATIONS[language].rooms[stateRef.current.roomId] ?? stateRef.current.roomId}</span>
+        <span className="text-sm leading-relaxed text-zinc-100 sm:text-base">{storyLines[storyLineIndex]}</span>
+        <span className="mt-2 block text-right text-[9px] tracking-wider text-zinc-500">{language === 'en' ? 'E / ENTER' : 'E / ENTER'} · {storyLineIndex + 1}/{storyLines.length}</span>
+      </button>}
 
-      {!active && !escaped && !caught && <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#050509]/50 p-5 backdrop-blur-[2px]">
-        <div className="w-full max-w-xl border border-red-950/80 bg-[#09090cf0] p-6 text-center shadow-[0_25px_100px_rgba(0,0,0,.8)] sm:p-10">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-red-800/60 bg-red-950/30 text-red-200"><Eye className="h-6 w-6" /></div>
-          <p className="text-[10px] tracking-[.34em] text-red-300">MALDIÇÃO ESTUDANTIL</p>
-          <h2 className="mt-2 font-display text-4xl font-bold tracking-widest text-[#ece4dc] sm:text-6xl">{t.title}</h2>
-          <p className="mt-4 text-sm text-red-200/80">{t.subtitle}</p>
-          <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-zinc-400">{t.objective} {allRooms.length} salas, todos os objetos, passagens secretas e espaços da escola original foram reconstruídos em 3D.</p>
-          <button onClick={startGame} className="mt-7 inline-flex min-h-12 items-center justify-center gap-3 border border-red-500/70 bg-red-950 px-7 text-sm font-bold tracking-[.15em] text-red-50 transition hover:bg-red-900"><Play className="h-4 w-4" />{t.start}</button>
-          <div><button onClick={onBack} className="mt-4 inline-flex min-h-10 items-center gap-2 px-4 text-xs text-zinc-400 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />{t.back}</button></div>
-        </div>
-      </div>}
-      {(caught || escaped) && <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/85 p-5 backdrop-blur-sm"><div className="w-full max-w-md border border-red-800/70 bg-[#100d10] p-7 text-center shadow-2xl"><div className="text-[10px] tracking-[.3em] text-red-300">MALDIÇÃO ESTUDANTIL · 3D MOD</div><h2 className="mt-3 font-display text-3xl text-white">{escaped ? t.escaped : t.caught}</h2><p className="mt-3 text-sm text-zinc-400">{escaped ? t.notes : `${t.health}: 0%`}</p><div className="mt-6 flex flex-col gap-2"><button onClick={restartRun} className="min-h-11 bg-red-900 px-4 text-sm font-semibold">{t.start}</button><button onClick={onBack} className="min-h-11 border border-zinc-700 px-4 text-sm text-zinc-300">{t.back}</button></div></div></div>}
-      {paused && active && !gateCodeOpen && !caught && !escaped && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-5 backdrop-blur-sm"><div className="w-full max-w-sm border border-zinc-700 bg-[#101014] p-7 text-center"><Pause className="mx-auto h-7 w-7 text-red-300"/><h2 className="mt-3 font-display text-2xl text-white">{t.title} · PAUSA</h2><p className="mt-2 text-sm text-zinc-400">{roomName}</p><div className="mt-6 flex flex-col gap-2"><button onClick={resumeGame} className="flex min-h-11 items-center justify-center gap-2 bg-red-900 px-4 text-sm font-semibold"><Play className="h-4 w-4"/>{t.resume}</button><button onClick={() => { stateRef.current.active = false; setActive(false); setPaused(false); onBack(); }} className="min-h-11 border border-zinc-700 px-4 text-sm text-zinc-300">{t.back}</button><button onClick={restartRun} className="min-h-10 text-xs text-zinc-500 hover:text-zinc-200">{language === 'en' ? 'Restart run' : language === 'es' ? 'Reiniciar partida' : language === 'fr' ? 'Recommencer' : language === 'it' ? 'Ricomincia' : 'Reiniciar partida'}</button></div></div></div>}
+            {damageFlash && <div className="pointer-events-none absolute inset-0 z-20 bg-red-800/30 transition-opacity" />}
+
+      {endingChoice && <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><div className="w-full max-w-sm border border-red-900/60 bg-[#100d10] p-5 text-center shadow-2xl"><h2 className="text-sm font-semibold text-zinc-100">{TRANSLATIONS[language].story.final_decision_prompt.replace('{name}', playerName || '')}</h2><div className="mt-4 grid gap-2"><button onClick={() => finishEnding('selfish')} className="min-h-10 border border-zinc-700 bg-black/40 px-3 text-xs text-zinc-100">{TRANSLATIONS[language].choices.open_main_gate_selfish}</button><button onClick={() => finishEnding('sacrifice')} className="min-h-10 border border-red-900/60 bg-red-950/35 px-3 text-xs text-zinc-100">{TRANSLATIONS[language].choices.open_main_gate_sacrifice}</button>{(stateRef.current.items.has('yumo_ribbon') || stateRef.current.items.has('altar_purified')) && <button onClick={() => finishEnding('truth')} className="min-h-10 border border-amber-800/50 bg-amber-950/25 px-3 text-xs text-amber-100">{TRANSLATIONS[language].choices.open_main_gate_truth}</button>}<button onClick={() => { setEndingChoice(false); stateRef.current.paused = false; setPaused(false); if (controlMode !== 'touch') mountRef.current?.querySelector('canvas')?.requestPointerLock?.(); }} className="min-h-9 px-3 text-xs text-zinc-500">{TRANSLATIONS[language].choices.stay_explore}</button></div></div></div>}
+
+      {paused && active && storyLineIndex < 0 && !safeCodeOpen && !endingChoice && !caught && !escaped && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"><div className="w-full max-w-xs border border-zinc-700/80 bg-[#101014] p-5 text-center"><h2 className="font-display text-xl text-white">{t.menu}</h2><button onClick={resumeGame} className="mt-4 flex min-h-10 w-full items-center justify-center gap-2 bg-red-900 px-4 text-sm font-semibold"><Play className="h-4 w-4" />{t.resume}</button><button onClick={() => { stateRef.current.active = false; setActive(false); setPaused(false); onBack(); }} className="mt-1 min-h-10 w-full text-xs text-zinc-400 hover:text-white">{t.back}</button></div></div>}
+
+      {(caught || escaped) && <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"><div className="w-full max-w-sm border border-red-800/70 bg-[#100d10] p-6 text-center shadow-2xl"><h2 className="font-display text-2xl text-white">{escaped ? t.escaped : t.caught}</h2><p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-400">{escaped ? endingText : `${t.sanity}: 0`}</p><button onClick={restartRun} className="mt-5 min-h-10 w-full bg-red-900 px-4 text-sm font-semibold">{t.start}</button><button onClick={onBack} className="mt-1 min-h-9 px-4 text-xs text-zinc-500 hover:text-white">{t.back}</button></div></div>}
     </div>
   );
 };

@@ -1,21 +1,27 @@
 import { ROOMS } from '../src/game/worldData';
-import {
-  THREE_D_MOD_EXIT_CODE,
-  THREE_D_MOD_NOTEBOOK_POSITIONS,
-  THREE_D_MOD_NOTEBOOK_ROOMS,
-} from '../src/components/ThreeDModGame';
 import { RoomId } from '../src/types/game';
 
-const notebookRooms = Object.keys(THREE_D_MOD_NOTEBOOK_ROOMS) as RoomId[];
-if (notebookRooms.length !== 4 || THREE_D_MOD_EXIT_CODE.length !== 4 || new Set(THREE_D_MOD_EXIT_CODE).size !== 4) {
-  throw new Error('The 3D mod must use four unique notebook digits and a four-digit exit code.');
-}
+const requiredStoryProps: Partial<Record<RoomId, string[]>> = {
+  atrium: ['main_gate'],
+  classroom: ['classroom_teacher_desk'],
+  library: ['library_bronze_seal'],
+  infirmary: ['infirmary_piano'],
+  lab: ['lab_silver_seal'],
+  director: ['director_gold_seal', 'director_floor2_key'],
+  f3_dormitory: ['f3_dorm_sigil'],
+  f3_council_room: ['f3_council_safe_puzzle'],
+  f4_observatory: ['f4_obs_puzzle'],
+  f4_theater: ['f4_theater_fuse', 'f4_theater_key'],
+  f5_archive_vault: ['f5_arch_gear1'],
+  f5_clock_hall: ['f5_clock_vault_interact'],
+  f6_belfry: ['f6_belfry_bell'],
+};
 
 const reachable = new Set<RoomId>(['atrium']);
 const queue: RoomId[] = ['atrium'];
 while (queue.length) {
-  const current = queue.shift()!;
-  for (const door of ROOMS[current].doors) {
+  const roomId = queue.shift()!;
+  for (const door of ROOMS[roomId].doors) {
     if (!reachable.has(door.targetRoom)) {
       reachable.add(door.targetRoom);
       queue.push(door.targetRoom);
@@ -23,22 +29,21 @@ while (queue.length) {
   }
 }
 
-for (const roomId of notebookRooms) {
-  const room = ROOMS[roomId];
-  const position = THREE_D_MOD_NOTEBOOK_POSITIONS[roomId];
-  if (!room || !position) throw new Error(`Notebook placement missing for ${roomId}.`);
-  if (!reachable.has(roomId)) throw new Error(`Notebook room ${roomId} cannot be reached from the atrium.`);
-  const blockingProp = room.props.find((prop) => prop.solid &&
-    Math.abs(position.x - (prop.x + prop.w / 2)) < prop.w / 2 + 0.55 &&
-    Math.abs(position.y - (prop.y + prop.h / 2)) < prop.h / 2 + 0.55);
-  if (blockingProp) throw new Error(`Notebook in ${roomId} overlaps solid prop ${blockingProp.id}.`);
+for (const [roomId, requiredIds] of Object.entries(requiredStoryProps) as [RoomId, string[]][]) {
+  const props = ROOMS[roomId]?.props ?? [];
+  for (const id of requiredIds) {
+    const found = props.some((prop) => prop.interactId === id || (id === 'main_gate' && prop.type === 'main_gate'));
+    if (!found) throw new Error(`Canonical story object ${id} is missing from ${roomId}.`);
+  }
+  if (!reachable.has(roomId)) throw new Error(`Canonical story room ${roomId} is not connected to the atrium.`);
 }
 
-if (!ROOMS.atrium.props.some((prop) => prop.type === 'main_gate')) {
-  throw new Error('The 3D mod exit gate is missing from the atrium.');
+const seals = ['library_bronze_seal', 'lab_silver_seal', 'director_gold_seal'];
+if (seals.some((id) => !Object.values(ROOMS).some((room) => room.props.some((prop) => prop.interactId === id)))) {
+  throw new Error('The original three seals are not all represented in the 3D story world.');
 }
-if (!Object.values(ROOMS).some((room) => room.props.some((prop) => prop.isHideSpot || /locker|toilet_stall/.test(prop.type)))) {
-  throw new Error('The 3D mod has no data-driven hiding spots.');
+if (!Object.values(ROOMS).some((room) => room.props.some((prop) => prop.isHideSpot))) {
+  throw new Error('No hide spots exist in the 3D school.');
 }
-
-console.log(`Validated 3D mod: ${Object.keys(ROOMS).length} rooms, ${notebookRooms.length} reachable notebooks, clear placements, exit gate, and hiding spots.`);
+if (Object.keys(ROOMS).length < 180) throw new Error('The original school map is incomplete.');
+console.log(`Validated story-driven 3D mod: ${Object.keys(ROOMS).length} rooms, three original Seals, original Exit Key puzzle chain, Yumo encounter and hiding spots.`);

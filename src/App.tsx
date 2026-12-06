@@ -3671,6 +3671,7 @@ function MainGameApp() {
       <ThreeDModGame
         language={settings.language}
         controlMode={settings.controlMode}
+        playerName={profile.name}
         onBack={() => setScreen('MAIN_MENU')}
       />
     );
