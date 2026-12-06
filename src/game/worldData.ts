@@ -2137,6 +2137,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'ls19_board', type: 'bulletin_board', x: 5, y: 1, w: 2, h: 1, solid: true, interactId: 'inspect_bulletin' },
       { id: 'ls19_candle', type: 'candle_table', x: 10, y: 3, w: 2, h: 1, solid: true, interactId: 'ls_f19_pill' },
       { id: 'ls19_locker_hide', type: 'locker_hide', x: 16, y: 11, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'ls19_portrait', type: 'portrait', x: 3, y: 1, w: 1, h: 2, solid: false },
+      { id: 'ls19_wall_clock', type: 'wall_clock', x: 18, y: 1, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
     ],
   },
 
@@ -3301,6 +3303,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'es4f4_stairs', type: 'stairs_down', x: 15, y: 2, w: 2, h: 1, solid: false },
       { id: 'es4f4_locker', type: 'locker_hide', x: 3, y: 10, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'es4f4_blood', type: 'bloodstain', x: 12, y: 8, w: 2, h: 1, solid: false, hasJumpscare: true },
+      { id: 'es4f4_portrait', type: 'portrait', x: 3, y: 1, w: 1, h: 2, solid: false },
+      { id: 'es4f4_clock', type: 'wall_clock', x: 12, y: 1, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
     ],
   },
 
@@ -3981,6 +3985,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'fgjl_tv', type: 'fg_puppet_tv', x: 7, y: 2, w: 2, h: 2, solid: true },
       { id: 'fgjl_cart', type: 'janitor_cart', x: 4, y: 4, w: 2, h: 2, solid: true },
       { id: 'fgjl_altar', type: 'director_desk', x: 10, y: 4, w: 3, h: 2, solid: true, interactId: 'fg_confront_killer' },
+      { id: 'fgjl_blood', type: 'bloodstain', x: 3, y: 8, w: 2, h: 1, solid: false },
+      { id: 'fgjl_portrait', type: 'portrait', x: 2, y: 1, w: 1, h: 2, solid: false },
     ],
   },
 
@@ -4083,6 +4089,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'wls_earth_shrine', type: 'wl_talisman_shrine', x: 9, y: 5, w: 2, h: 2, solid: true, interactId: 'wl_earth_puzzle' },
       { id: 'wls_statue', type: 'statue_secret', x: 5, y: 3, w: 1, h: 2, solid: true },
       { id: 'wls_locker', type: 'locker_hide', x: 17, y: 11, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'wls_poster', type: 'wall_poster', x: 3, y: 1, w: 1, h: 2, solid: false },
+      { id: 'wls_blood', type: 'bloodstain', x: 12, y: 10, w: 2, h: 1, solid: false },
     ],
   },
 
@@ -4129,6 +4137,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     props: [
       { id: 'wlw2_med', type: 'medicine_cabinet', x: 5, y: 1, w: 1, h: 1, solid: true, interactId: 'wl_wing2_bandage' },
       { id: 'wlw2_locker', type: 'locker_hide', x: 16, y: 11, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'wlw2_clock', type: 'wall_clock', x: 8, y: 0, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
+      { id: 'wlw2_poster', type: 'wall_poster', x: 14, y: 0, w: 1, h: 2, solid: false },
     ],
   },
 
@@ -4191,6 +4201,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     props: [
       { id: 'wlfp_water_shrine', type: 'wl_talisman_shrine', x: 9, y: 5, w: 2, h: 2, solid: true, interactId: 'wl_water_puzzle' },
       { id: 'wlfp_locker', type: 'locker_hide', x: 3, y: 11, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'wlfp_wall_clock', type: 'wall_clock', x: 3, y: 1, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
+      { id: 'wlfp_poster', type: 'wall_poster', x: 15, y: 1, w: 1, h: 2, solid: false },
     ],
   },
 
@@ -4213,6 +4225,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'wlaud_grate_sec', type: 'grate_secret', x: 17, y: 1, w: 2, h: 1, solid: true, isSecretTrigger: true, interactId: 'wl_trigger_secret_3' },
       { id: 'wlaud_piano', type: 'piano', x: 4, y: 6, w: 2, h: 2, solid: true, interactId: 'wl_auditorium_boiler_key' },
       { id: 'wlaud_locker', type: 'locker_hide', x: 2, y: 12, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'wlaud_portrait', type: 'portrait', x: 3, y: 2, w: 1, h: 2, solid: false },
+      { id: 'wlaud_blood', type: 'bloodstain', x: 14, y: 9, w: 2, h: 1, solid: false },
     ],
   },
 
@@ -4253,6 +4267,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'wlbb_fire_shrine', type: 'wl_talisman_shrine', x: 9, y: 8, w: 2, h: 2, solid: true, interactId: 'wl_fire_puzzle' },
       { id: 'wlbb_boiler', type: 'boiler', x: 3, y: 5, w: 3, h: 2, solid: true },
       { id: 'wlbb_locker', type: 'locker_hide', x: 16, y: 11, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
+      { id: 'wlbb_pipe', type: 'pipe_rack', x: 13, y: 4, w: 2, h: 1, solid: false },
+      { id: 'wlbb_stain', type: 'bloodstain', x: 12, y: 10, w: 2, h: 1, solid: false },
     ],
   },
 
@@ -4273,6 +4289,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     props: [
       { id: 'wlsanc_carpet', type: 'carpet', x: 6, y: 5, w: 6, h: 5, solid: false },
       { id: 'wlsanc_altar', type: 'wl_talisman_shrine', x: 8, y: 7, w: 2, h: 2, solid: true, interactId: 'wl_final_diary_ritual' },
+      { id: 'wlsanc_portrait', type: 'portrait', x: 3, y: 2, w: 1, h: 2, solid: false },
+      { id: 'wlsanc_wall_clock', type: 'wall_clock', x: 14, y: 2, w: 1, h: 1, solid: false, interactId: 'inspect_clock' },
     ],
   },
 });

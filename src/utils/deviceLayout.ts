@@ -13,6 +13,7 @@ import {
   subscribePresentationAvailability,
 } from './dualScreenBridge';
 import { detectPlatformOS, getPlatformOSLabel, PlatformOS } from './usePWA';
+import { getLayoutFromAvailableViewport } from './viewportSizeClass';
 
 export type ScreenOrientation = 'portrait' | 'landscape';
 
@@ -337,14 +338,6 @@ export function getDeviceLayout(width: number, height: number): DeviceLayout {
     !isAndroid &&
     !isIPhone &&
     (/iPad/i.test(sig.ua) || (/Macintosh/i.test(sig.ua) && sig.maxTouchPoints > 1));
-  const isDesktopOS =
-    !isAndroid &&
-    !isIPhone &&
-    !isIPad &&
-    (sig.uaPlatform === 'windows' ||
-      sig.uaPlatform === 'macos' ||
-      sig.uaPlatform === 'linux' ||
-      /Windows NT|Macintosh|X11|Linux x86_64|CrOS/i.test(sig.ua));
   const isAndroidTablet = isAndroid && !sig.uaMobile && !/Mobile/i.test(sig.ua);
   const isExplicitTablet =
     isIPad || isAndroidTablet || /Tablet|PlayBook|Silk|Kindle/i.test(sig.ua);
@@ -382,24 +375,9 @@ export function getDeviceLayout(width: number, height: number): DeviceLayout {
     return 'pc';
   }
 
-  // Desktop / Laptop / PC (Windows, macOS, Linux, ChromeOS)
-  if (isDesktopOS || sig.finePrimary) {
-    if (width < 580 || (height < 480 && width < 920)) {
-      return 'smartphone';
-    }
-    if (width < 920) {
-      return 'tablet';
-    }
-    return 'pc';
-  }
-
-  if (width < 580 || (height < 480 && width < 920)) {
-    return 'smartphone';
-  }
-  if (width < 920) {
-    return 'tablet';
-  }
-  return 'pc';
+  // Use the available CSS viewport rather than the monitor's native resolution.
+  // This preserves dynamic compact / medium / expanded layouts when resized.
+  return getLayoutFromAvailableViewport(width, height);
 }
 
 export function detectDeviceMetrics(): ViewportMetrics {
