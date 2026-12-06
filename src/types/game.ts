@@ -713,8 +713,6 @@ export type DualScreenDeviceProfile =
   | 'surface_duo'
   | 'custom_2screen';
 
-export type CameraPerspective = '2d' | '3d_first_person';
-
 export interface GameSettings {
   language: Language;
   difficulty: Difficulty;
@@ -723,7 +721,6 @@ export interface GameSettings {
   inputBindings?: InputBindings;
   dualScreenMode?: DualScreenMode;
   dualScreenDevice?: DualScreenDeviceProfile;
-  cameraPerspective?: CameraPerspective;
   muted: boolean;
   volume: number;
   voiceEnabled?: boolean;

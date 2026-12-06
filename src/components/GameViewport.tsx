@@ -76,10 +76,6 @@ import { SmartphoneCheatModal } from './SmartphoneCheatModal';
 import { TouchControls } from './TouchControls';
 import { WhiteDayPuzzleModal, WhiteDayTrialId } from './WhiteDayPuzzleModal';
 
-const FirstPerson3DView = React.lazy(() =>
-  import('./FirstPerson3DView').then((module) => ({ default: module.FirstPerson3DView }))
-);
-
 interface GameViewportProps {
   profile: PlayerProfile;
   settings: GameSettings;
@@ -859,7 +855,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     ];
   });
   const [smartphoneOpen, setSmartphoneOpen] = useState(false);
-  const [firstPerson3D, setFirstPerson3D] = useState(false);
   const [redDiaryOpen, setRedDiaryOpen] = useState(false);
   const [redLoopFlash, setRedLoopFlash] = useState(false);
   const [rcDeathCount, setRcDeathCount] = useState<number>(savedInit?.rcDeathCount ?? 0);
@@ -6547,11 +6542,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         return;
       }
 
-      if (firstPerson3D && e.key === 'Escape') {
-        e.preventDefault();
-        setFirstPerson3D(false);
-        return;
-      }
       if (simRef.current.ended) return;
 
       const binds = inputBindingsRef.current.keyboard;
@@ -6666,9 +6656,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       }
 
       if (pausedRef.current || dialogueOpenRef.current || modalOpenRef.current) return;
-      // In 3D, movement and interaction are handled by the first-person controller.
-      if (firstPerson3D) return;
-
       if (keyMatchesCode(e, binds.shoot)) {
         e.preventDefault();
         fireInfinitePistol();
@@ -6721,7 +6708,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [dlcChapter, es4CodeModalOpen, es5RpgBattleOpen, esCodeModalOpen, fireInfinitePistol, firstPerson3D, fountainCodeOpen, handleAction, handleTrapTap, hasItem, inventoryOpen, lockerCodeModal, lsCodeModalOpen, onPause, onSetInventoryOpen, redDiaryOpen, sawFighterOpen, sawPuzzleTrial, smartphoneOpen, whiteDayPuzzleTrial]);
+  }, [dlcChapter, es4CodeModalOpen, es5RpgBattleOpen, esCodeModalOpen, fireInfinitePistol, fountainCodeOpen, handleAction, handleTrapTap, hasItem, inventoryOpen, lockerCodeModal, lsCodeModalOpen, onPause, onSetInventoryOpen, redDiaryOpen, sawFighterOpen, sawPuzzleTrial, smartphoneOpen, whiteDayPuzzleTrial]);
 
   useEffect(() => {
     let rafId = 0;
@@ -6759,7 +6746,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         let gpConnected = false;
 
         const pad = getActiveGamepad();
-        if (pad && !firstPerson3D) {
+        if (pad) {
           gpConnected = true;
           const moveVec = readGamepadMoveVector(pad, 0.2);
           const rx = pad.axes[2] ?? 0;
@@ -7416,7 +7403,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             const hasTearStone = hasItem('es_tear_stone') || cGodAura;
 
             let isSprinting = false;
-            if (!firstPerson3D) {
             const kb = inputBindingsRef.current.keyboard;
             const codeActive = (code: string) =>
               sim.keyCodes.has(code) ||
@@ -7519,7 +7505,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               const pScreenX = (sim.playerX - sim.camX) * aimZoom;
               const pScreenY = (sim.playerY - sim.camY) * aimZoom;
               sim.playerAngle = Math.atan2(sim.mouseScreenY - pScreenY, sim.mouseScreenX - pScreenX);
-            }
             }
 
             // Extra Story Ch. 4: approaching Yumo's spirit on Floor 2 delivers the Purifying Sword and opens RPG duel
@@ -8668,7 +8653,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     extraChapter,
     findNearbyTarget,
     fireInfinitePistol,
-    firstPerson3D,
     handleAction,
     handleFatalPlayerHit,
     handleTrapTap,
@@ -9201,14 +9185,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             : 'relative shrink-0 overflow-hidden flex items-center justify-center bg-[#050507] border border-[#1d1822]'
         }
         onMouseMove={(e) => {
-          if (firstPerson3D || settings.controlMode !== 'keyboard') return;
+          if (settings.controlMode !== 'keyboard') return;
           const rect = e.currentTarget.getBoundingClientRect();
           simRef.current.mouseAimActive = true;
           simRef.current.mouseScreenX = e.clientX - rect.left;
           simRef.current.mouseScreenY = e.clientY - rect.top;
         }}
         onClick={(e) => {
-          if (firstPerson3D) return;
           const sim = simRef.current;
           if (dialogueOpenRef.current || modalOpenRef.current || isPaused || sim.ended) return;
           if (extraChapter === 'extra_the_move' && sim.roomId === 'es5_home_downstairs') {
@@ -9255,31 +9238,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       >
         <canvas
           ref={canvasRef}
-          style={{ imageRendering: 'pixelated', visibility: firstPerson3D ? 'hidden' : 'visible' }}
+          style={{ imageRendering: 'pixelated' }}
           className="block mx-auto w-full h-full"
         />
-
-        {firstPerson3D && (
-          <React.Suspense
-            fallback={<div className="absolute inset-0 z-30 bg-black" aria-label="A carregar modo 3D" />}
-          >
-            <FirstPerson3DView
-              key={hud.roomId}
-              simRef={simRef}
-              roomId={hud.roomId}
-              settings={settings}
-              t={t}
-              hp={hud.hp}
-              sanity={hud.sanity}
-              stalkerDistance={hud.stalkerDistance}
-              stalkerVisible={hud.stalkerDistance < 999}
-              onClose={() => setFirstPerson3D(false)}
-              onPause={() => { setFirstPerson3D(false); onPause(); }}
-              onAction={handleAction}
-              isBlocked={isBlocked}
-            />
-          </React.Suspense>
-        )}
 
         {/* Dual-Screen Top-Screen Compact Alert Badges (clean uncluttered viewport) */}
         {ds.active && (
@@ -9306,25 +9267,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 {t.hudDanger}
               </div>
             ) : null}
-            {!firstPerson3D && !isPaused && dialogueQueue.length === 0 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  simRef.current.keys.clear();
-                  simRef.current.keyCodes.clear();
-                  simRef.current.touchMove = { x: 0, y: 0 };
-                  simRef.current.touchSprint = false;
-                  simRef.current.mouseAimActive = false;
-                  soundEngine.playUiClick();
-                  setFirstPerson3D(true);
-                }}
-                className="pointer-events-auto min-h-9 border border-rose-800 bg-[#100c12]/95 px-2 text-[10px] font-bold text-rose-100"
-                aria-label="Ativar modo 3D em primeira pessoa"
-              >
-                3D
-              </button>
-            )}
+
           </div>
         )}
 
@@ -9447,26 +9390,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
             {/* Top-Right: Clean Backpack & Contextual Actions */}
             <div className="flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto min-w-0">
-              {!firstPerson3D && !isPaused && dialogueQueue.length === 0 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    simRef.current.keys.clear();
-                    simRef.current.keyCodes.clear();
-                    simRef.current.touchMove = { x: 0, y: 0 };
-                    simRef.current.touchSprint = false;
-                    simRef.current.mouseAimActive = false;
-                    soundEngine.playUiClick();
-                    setFirstPerson3D(true);
-                  }}
-                  className="min-w-[44px] min-h-[44px] px-2 bg-[#100c12]/95 hover:bg-[#21151b] border border-rose-900/80 text-rose-100 text-[10px] sm:text-xs font-bold tracking-wide shadow-lg"
-                  aria-label="Ativar modo 3D em primeira pessoa"
-                  title="Ativar modo 3D em primeira pessoa"
-                >
-                  3D
-                </button>
-              )}
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -9648,7 +9571,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
         {/* Single-Screen Touch Controls */}
         {!ds.active &&
-          !firstPerson3D &&
           settings.controlMode === 'touch' &&
           !hud.gamepadConnected &&
           dialogueQueue.length === 0 &&
