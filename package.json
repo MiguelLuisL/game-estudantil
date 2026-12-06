@@ -20,6 +20,7 @@
     "clean": "rm -rf dist server.js release android/app/build android/app/src/main/assets/www",
     "lint": "tsc --noEmit",
     "validate:room-collisions": "tsx scripts/validate-room-collisions.ts",
+    "validate:lily-3d": "tsx scripts/validate-lily-3d.ts",
     "validate:3d-mod": "tsx scripts/validate-3d-mod.ts",
     "validate:3d-geometry": "tsx scripts/validate-3d-geometry.ts"
   },

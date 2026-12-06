@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ArrowLeft, Eye, Flashlight, Pause, Play, RotateCcw } from 'lucide-react';
 import { ROOMS } from '../game/worldData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, LILY_BATTERY_ROOMS, LILY_BOOK_ROOMS, LILY_BOOK_TOTAL } from '../game/lily3dData';
 import { soundEngine } from '../audio/soundEngine';
 import { ControlMode, Language, RoomDefinition, RoomId, WorldProp } from '../types/game';
 import { TRANSLATIONS } from '../i18n/translations';
@@ -18,7 +19,6 @@ const SCALE = 0.62;
 const WALL_HEIGHT = 3.25;
 const PLAYER_HEIGHT = 1.68;
 const doorStateId = (roomId: RoomId, doorId: string) => `${roomId}:${doorId}`;
-const LILY_BOOK_ROOMS: RoomId[] = ['atrium', 'classroom', 'library', 'infirmary', 'director', 'f2_corridor', 'cafeteria', 'locker_hall', 'lab', 'courtyard', 'f2_art_room', 'f2_music_archive', 'f3_lounge', 'computer_lab'];
 const STORY_PICKUP_ITEMS: Readonly<Record<string, string>> = {
   classroom_teacher_desk: 'music_key', infirmary_piano: 'lab_key',
   library_bronze_seal: 'bronze_seal', lab_silver_seal: 'silver_seal',
@@ -71,11 +71,7 @@ function intersectsFloorCutout(room: RoomDefinition, x: number, z: number, radiu
   return Boolean(room.cutoutBlocks?.some((hole) => minX < hole.x + hole.w && maxX > hole.x && minY < hole.y + hole.h && maxY > hole.y));
 }
 function canHunterOccupy(room: RoomDefinition, solids: WorldProp[], x: number, z: number): boolean {
-  if (Math.abs(x) > room.width * SCALE / 2 - 0.34 || Math.abs(z) > room.height * SCALE / 2 - 0.34 || intersectsFloorCutout(room, x, z, 0.24)) return false;
-  return !solids.some((prop) => {
-    const center = roomPoint(prop.x, prop.y, prop.w, prop.h, room);
-    return Math.abs(x - center.x) < Math.max(0.33, prop.w * SCALE * 0.39) + 0.25 && Math.abs(z - center.z) < Math.max(0.33, prop.h * SCALE * 0.39) + 0.25;
-  });
+  return canLilyBookOccupy(room, solids, x, z);
 }
 type HunterStateForWakeup = {
   hunterActive: boolean; hunterWarmup: number; hunterRoom: RoomId;
@@ -113,22 +109,11 @@ function findHunterArrivalSpot(room: RoomDefinition, solids: WorldProp[], fromX:
   }
   return nearest ?? findHunterSpawn(room, solids, fromX, fromZ);
 }
-function findLilyBookSpot(room: RoomDefinition, solids: WorldProp[], index: number) {
-  const candidates: Array<{ x: number; y: number; distance: number }> = [];
-  for (let y = 1.25; y < room.height - 1; y += 1.35) {
-    for (let x = 1.25; x < room.width - 1; x += 1.35) {
-      const point = roomPoint(x, y, 0, 0, room);
-      if (!canHunterOccupy(room, solids, point.x, point.z)) continue;
-      candidates.push({ x, y, distance: Math.hypot(point.x - roomPoint(room.spawnX, room.spawnY, 0, 0, room).x, point.z - roomPoint(room.spawnX, room.spawnY, 0, 0, room).z) });
-    }
-  }
-  candidates.sort((a, b) => b.distance - a.distance);
-  return candidates.length ? candidates[index % Math.min(candidates.length, 4)] : { x: room.width / 2, y: room.height / 2, distance: 0 };
-}
 function buildLilyBook(prop: WorldProp, room: RoomDefinition, index: number): THREE.Group {
   const pickup = new THREE.Group();
   pickup.name = prop.id;
   pickup.userData.prop = prop;
+  pickup.userData.lilyBook = true;
   const point = roomPoint(prop.x, prop.y, 0, 0, room);
   pickup.position.set(point.x, 0.42, point.z);
   pickup.rotation.y = (index % 5 - 2) * 0.16;
@@ -151,8 +136,29 @@ function buildLilyBook(prop: WorldProp, room: RoomDefinition, index: number): TH
     mesh.receiveShadow = true;
     pickup.add(mesh);
   });
-  const glow = new THREE.PointLight(0xe6bd73, 0.24, 2.1);
+  const glow = new THREE.PointLight(0xe6bd73, 0.62, 3.6);
   glow.position.y = 0.32;
+  pickup.add(glow);
+  return pickup;
+}
+function buildLilyBattery(prop: WorldProp, room: RoomDefinition, index: number): THREE.Group {
+  const pickup = new THREE.Group();
+  pickup.name = prop.id;
+  pickup.userData.prop = prop;
+  pickup.userData.lilyBattery = true;
+  const point = roomPoint(prop.x, prop.y, 0, 0, room);
+  pickup.position.set(point.x, 0.38, point.z);
+  const body = new THREE.MeshStandardMaterial({ color: 0xc5b66d, emissive: 0x8a641e, emissiveIntensity: 0.75, metalness: 0.32, roughness: 0.38 });
+  const cap = new THREE.MeshStandardMaterial({ color: 0x7c8583, metalness: 0.7, roughness: 0.32 });
+  const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.34, 10), body);
+  cell.rotation.z = Math.PI / 2;
+  const positive = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.065, 8), cap);
+  positive.rotation.z = Math.PI / 2; positive.position.x = 0.2;
+  const negative = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.035, 8), cap);
+  negative.rotation.z = Math.PI / 2; negative.position.x = -0.185;
+  [cell, positive, negative].forEach((mesh) => { mesh.userData.prop = prop; mesh.castShadow = true; pickup.add(mesh); });
+  const glow = new THREE.PointLight(0xf0c762, 0.55, 2.8);
+  glow.position.y = 0.2 + (index % 2) * 0.04;
   pickup.add(glow);
   return pickup;
 }
@@ -976,7 +982,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const joyOriginRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const storyLineIndexRef = useRef(-1);
   const storyLinesRef = useRef<string[]>([]);
-  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
+  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, scavengerSpots: new Map<RoomId, { x: number; y: number }>(), hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
   const [roomId, setRoomId] = useState<RoomId>('atrium');
@@ -1169,27 +1175,38 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const key = `${game.roomId}:${prop.id}`;
     const action = prop.interactId ?? '';
     if (action.startsWith('lily_book_')) {
-      if (game.items.has(action)) return;
-      game.items.add(action);
-      game.booksCollected = Math.min(14, game.booksCollected + 1);
+      const collection = collectLilyBook(game.items, action, game.booksCollected);
+      if (!collection.added) return;
+      game.booksCollected = collection.count;
       setBookCount(game.booksCollected);
       soundEngine.playItemPickup();
       const pickup = roomGroupState.current?.getObjectByName(prop.id);
       if (pickup) pickup.visible = false;
-      if (game.booksCollected >= 14) {
+      if (collection.complete) {
         game.escaped = true; game.active = false; game.paused = true; game.hunterActive = false;
         setEndingText(storyCopy.escapedMessage); setActive(false); setPaused(true); setEscaped(true);
         showStatus(storyCopy.escapedTitle);
         soundEngine.stopAmbientDrone(); soundEngine.playCertificateFanfare();
         if (document.pointerLockElement) document.exitPointerLock();
       } else {
-        showStatus(`${storyCopy.bookFound} · ${game.booksCollected}/14`);
+        showStatus(`${storyCopy.bookFound} · ${game.booksCollected}/${LILY_BOOK_TOTAL}`);
         game.noiseTimer = Math.max(game.noiseTimer, 2.4);
         if (cameraState.current) { game.noiseX = cameraState.current.position.x; game.noiseZ = cameraState.current.position.z; }
       }
       return;
     }
     if (prop.type === 'main_gate') { showStatus(storyCopy.objective); return; }
+    if (action.startsWith('lily_battery_')) {
+      if (game.items.has(action)) return;
+      game.items.add(action);
+      game.battery = Math.min(100, game.battery + 42);
+      setBattery(game.battery);
+      const pickup = roomGroupState.current?.getObjectByName(prop.id);
+      if (pickup) pickup.visible = false;
+      showStatus(`${storyCopy.batteryFound} · ${Math.round(game.battery)}%`);
+      soundEngine.playItemPickup();
+      return;
+    }
     if (action === 'hide_locker') { toggleHide(); return; }
     // This is a standalone Lily story: legacy seals, keys and chapter puzzles are scenery only.
     if (action) { showStatus(t.noTarget); return; }
@@ -1445,7 +1462,19 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     game.paused = true;
     game.roomId = startRoom;
     game.visited.clear(); game.visited.add(startRoom);
-    game.items.clear(); game.records.clear(); game.openDoors.clear(); game.battery = 100; game.booksCollected = 0;
+    game.items.clear(); game.records.clear(); game.openDoors.clear(); game.scavengerSpots.clear(); game.battery = 100; game.booksCollected = 0;
+    [...LILY_BOOK_ROOMS, ...LILY_BATTERY_ROOMS].forEach((pickupRoomId) => {
+      const pickupRoom = ROOMS[pickupRoomId];
+      game.scavengerSpots.set(pickupRoomId, findLilyBookSpot(pickupRoom, pickupRoom.props.filter((prop) => prop.solid)));
+    });
+    const firstBookId = `lily_book_${String(LILY_BOOK_ROOMS.indexOf(startRoom) + 1).padStart(2, '0')}`;
+    const firstBook = roomGroupState.current?.getObjectByName(firstBookId);
+    const firstBookSpot = game.scavengerSpots.get(startRoom);
+    if (firstBook && firstBookSpot) {
+      const point = roomPoint(firstBookSpot.x, firstBookSpot.y, 0, 0, ROOMS[startRoom]);
+      firstBook.position.set(point.x, 0.42, point.z);
+      firstBook.visible = true;
+    }
     game.hunterActive = false; game.hunterWarmup = 24; game.hunterArrivalDelay = 0;
     game.hunterRoom = startRoom; game.hunterMood = 'stalking'; game.noiseTimer = 0; game.attackCooldown = 0;
     game.sanity = 100; game.stamina = 100; game.hidden = false; game.crouched = false; game.caught = false; game.escaped = false;
@@ -1545,7 +1574,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
   const restartRun = useCallback(() => {
     soundEngine.stopAmbientDrone();
-    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
+    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, scavengerSpots: new Map<RoomId, { x: number; y: number }>(), hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
     keyRef.current.clear();
     setActive(false); setPaused(false); setRoomId('atrium'); setTorchOn(true); setStatus(''); setSanity(100); setStamina(100); setBattery(100); setBookCount(0); setCanInteract(false); setHidden(false); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); storyLineIndexRef.current = -1; setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
   }, []);
@@ -1642,9 +1671,22 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       if (lilyBookIndex >= 0) {
         const bookId = `lily_book_${String(lilyBookIndex + 1).padStart(2, '0')}`;
         if (!stateRef.current.items.has(bookId)) {
-          const spot = findLilyBookSpot(room, built.solids, lilyBookIndex);
+          const existingSpot = stateRef.current.scavengerSpots.get(id);
+          const spot = existingSpot ?? findLilyBookSpot(room, built.solids);
+          if (!existingSpot) stateRef.current.scavengerSpots.set(id, spot);
           const pickup = buildLilyBook({ id: bookId, type: 'desk', x: spot.x, y: spot.y, w: 0.5, h: 0.5, solid: false, interactId: bookId }, room, lilyBookIndex);
           group.add(pickup);
+        }
+      }
+      const lilyBatteryIndex = LILY_BATTERY_ROOMS.indexOf(id);
+      if (lilyBatteryIndex >= 0) {
+        const batteryId = `lily_battery_${String(lilyBatteryIndex + 1).padStart(2, '0')}`;
+        if (!stateRef.current.items.has(batteryId)) {
+          const existingSpot = stateRef.current.scavengerSpots.get(id);
+          const spot = existingSpot ?? findLilyBookSpot(room, built.solids);
+          if (!existingSpot) stateRef.current.scavengerSpots.set(id, spot);
+          const battery = buildLilyBattery({ id: batteryId, type: 'desk', x: spot.x, y: spot.y, w: 0.36, h: 0.36, solid: false, interactId: batteryId }, room, lilyBatteryIndex);
+          group.add(battery);
         }
       }
       const hunter = group.getObjectByName('3d-hunter');
@@ -1725,6 +1767,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const briefDrop = Math.sin(now * 0.005 + phase * 3) > 0.992 ? 0.18 : 1;
           object.intensity = baseIntensity * flutter * briefDrop;
         }
+        if (object.userData.lilyBook) object.position.y = 0.42 + Math.sin(now / 360 + object.position.x) * 0.07;
+        if (object.userData.lilyBattery) object.position.y = 0.38 + Math.sin(now / 310 + object.position.z) * 0.055;
         if (object.name.startsWith('door-leaf:') && Number.isFinite(object.userData.targetAngle)) {
           const targetAngle = Number(object.userData.targetAngle);
           const angleDelta = targetAngle - object.rotation.y;
@@ -1951,11 +1995,12 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             hunterHasSight = !sightRay.intersectObjects(group?.children ?? [], true).some((hit) => hit.distance < lineDistance - 0.55 && !isDescendantOf(hit.object, hunter));
             lastSightCheck = now;
           }
-          const visibilityRange = state.crouched
+          const baseVisibilityRange = state.crouched
             ? (state.torchOn ? 4.5 : 3.2)
             : sprinting
               ? (state.torchOn ? 13 : 10)
               : (state.torchOn ? 9 : 6.5);
+          const visibilityRange = baseVisibilityRange + state.booksCollected * 0.12;
           const seesPlayer = hunterHasSight && !state.hidden && distance < visibilityRange;
           const heardPlayer = state.noiseTimer > 0;
           const nextMood = seesPlayer ? 'chasing' : heardPlayer ? 'searching' : 'stalking';
@@ -1964,7 +2009,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (seesPlayer || heardPlayer) {
             if (seesPlayer) hunterTarget.set(camera.position.x, 0, camera.position.z);
             else hunterTarget.set(state.noiseX, 0, state.noiseZ);
-            const speed = state.hunterMood === 'chasing' ? 2.05 + Math.min(state.items.size, 8) * 0.025 : 0.68;
+            const speed = state.hunterMood === 'chasing' ? 2.05 + Math.min(state.booksCollected, 13) * 0.085 : 0.68;
             walkHunterToward(hunterTarget.x, hunterTarget.z, speed);
           } else {
             // Quietly patrol this room's existing door route instead of homing in through walls.
@@ -2103,8 +2148,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       {active && !paused && <>
         <div className="pointer-events-none absolute left-4 top-4 w-44 space-y-2 sm:left-7 sm:top-6 sm:w-52">
           <div className="border border-amber-200/15 bg-black/50 px-3 py-2 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-[9px] font-semibold tracking-[.2em] text-amber-100"><span>{storyCopy.bookProgress}</span><span>{bookCount}/14</span></div>
-            <div className="mt-1 h-1 overflow-hidden bg-black/80"><div className="h-full bg-gradient-to-r from-amber-700 to-amber-200 transition-[width] duration-300" style={{ width: `${bookCount / 14 * 100}%` }} /></div>
+            <div className="flex items-center justify-between text-[9px] font-semibold tracking-[.2em] text-amber-100"><span>{storyCopy.bookProgress}</span><span>{bookCount}/{LILY_BOOK_TOTAL}</span></div>
+            <div className="mt-1 h-1 overflow-hidden bg-black/80"><div className="h-full bg-gradient-to-r from-amber-700 to-amber-200 transition-[width] duration-300" style={{ width: `${bookCount / LILY_BOOK_TOTAL * 100}%` }} /></div>
           </div>
           <div>
             <div className="mb-1 flex justify-between text-[9px] font-semibold tracking-[.24em] text-red-100/75"><span>{t.sanity}</span><span>{Math.round(sanity)}</span></div>
@@ -2142,7 +2187,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
       {!active && !escaped && !caught && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
         <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto border border-red-950/80 bg-[#08080cf2] px-6 py-7 text-center shadow-[0_25px_90px_rgba(0,0,0,.9)] sm:px-9 sm:py-9">
-          <p className="text-[9px] tracking-[.38em] text-red-300">HISTÓRIA EXTRA · 3D</p>
+          <p className="text-[9px] tracking-[.38em] text-red-300">DLC JOGÁVEL · SOBREVIVÊNCIA 3D</p>
           <h1 className="mt-3 font-display text-3xl font-bold tracking-[.12em] text-[#eee8e0] sm:text-4xl">{storyCopy.title}</h1>
           <p className="mt-2 text-xs uppercase tracking-[.18em] text-zinc-500">{storyCopy.subtitle}</p>
           <div className="my-5 h-px bg-gradient-to-r from-transparent via-red-900 to-transparent" />
@@ -2174,7 +2219,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         <p className={`text-[9px] tracking-[.35em] ${escaped ? 'text-emerald-300' : 'text-red-300'}`}>{escaped ? 'LILY · FUGA CONCLUÍDA' : 'SÃO SILVESTRE · 00:00'}</p>
         <h2 className="mt-3 font-display text-2xl font-bold text-white sm:text-3xl">{escaped ? storyCopy.escapedTitle : storyCopy.gameOverTitle}</h2>
         <p className="mt-3 text-sm leading-relaxed text-zinc-300">{escaped ? storyCopy.escapedMessage : storyCopy.gameOverMessage}</p>
-        {!escaped && <p className="mt-3 text-xs text-zinc-500">{storyCopy.bookProgress}: {bookCount}/14</p>}
+        {!escaped && <p className="mt-3 text-xs text-zinc-500">{storyCopy.bookProgress}: {bookCount}/{LILY_BOOK_TOTAL}</p>}
         <button onClick={() => { restartRun(); window.setTimeout(() => startGame(), 80); }} className="mt-6 min-h-11 w-full border border-red-500/70 bg-red-900 px-4 text-sm font-semibold text-white transition hover:bg-red-800"><RotateCcw className="mr-2 inline h-4 w-4" />{storyCopy.restart}</button>
         <button onClick={onBack} className="mt-2 min-h-10 w-full text-xs text-zinc-400 transition hover:text-white">{storyCopy.quit}</button>
       </div></div>}
