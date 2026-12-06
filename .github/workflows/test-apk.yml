@@ -32,6 +32,9 @@ jobs:
       - name: Validar e criar build do jogo
         run: |
           npm run lint
+          npm run validate:3d-mod
+          npm run validate:room-collisions
+          npm run validate:3d-geometry
           npm run build
           npm run android:sync
 

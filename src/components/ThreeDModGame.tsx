@@ -13,8 +13,8 @@ interface ThreeDModGameProps {
   playerName: string;
 }
 
-const SCALE = 1.35;
-const WALL_HEIGHT = 4.4;
+const SCALE = 0.62;
+const WALL_HEIGHT = 3.25;
 const PLAYER_HEIGHT = 1.68;
 const doorStateId = (roomId: RoomId, doorId: string) => `${roomId}:${doorId}`;
 const START_LOCATIONS: RoomId[] = ['atrium', 'ls_entrance', 'es_f3_lounge', 'es2_atrium', 'es4_atrium', 'es5_f2_hall', 'es5_home_upstairs', 'rc_chapel', 'fg_foyer', 'wl_main_foyer'];
@@ -31,6 +31,7 @@ const STORY_PICKUP_ITEMS: Readonly<Record<string, string>> = {
   rc_pool_key_spot: 'rc_pool_key', rc_rooftop_key_spot: 'rc_rooftop_key',
   wl_auditorium_boiler_key: 'wl_auditorium_key',
   secret_11_ribbon: 'yumo_ribbon',
+  secret_3_flashlight: 'flashlight_battery', es_sec1_flashlight: 'flashlight_battery_2',
 };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const roomPoint = (x: number, y: number, w: number, h: number, room: RoomDefinition) => ({
@@ -38,7 +39,7 @@ const roomPoint = (x: number, y: number, w: number, h: number, room: RoomDefinit
   z: (y + h / 2 - room.height / 2) * SCALE,
 });
 type DoorSide = 'west' | 'east' | 'north' | 'south' | 'inner';
-function doorSide(door: RoomDefinition['doors'][number], room: RoomDefinition): DoorSide {
+function doorSide(door: Pick<RoomDefinition['doors'][number], 'x' | 'y' | 'w' | 'h'>, room: RoomDefinition): DoorSide {
   const west = door.x;
   const east = room.width - door.x - door.w;
   const north = door.y;
@@ -52,7 +53,7 @@ function doorSide(door: RoomDefinition['doors'][number], room: RoomDefinition): 
   }
   return horizontal < vertical ? (west < east ? 'west' : 'east') : (north < south ? 'north' : 'south');
 }
-function doorPoint(door: RoomDefinition['doors'][number], room: RoomDefinition) {
+function doorPoint(door: Pick<RoomDefinition['doors'][number], 'x' | 'y' | 'w' | 'h'>, room: RoomDefinition) {
   const point = roomPoint(door.x, door.y, door.w, door.h, room);
   const side = doorSide(door, room);
   if (side === 'west') point.x = -room.width * SCALE / 2;
@@ -60,6 +61,20 @@ function doorPoint(door: RoomDefinition['doors'][number], room: RoomDefinition) 
   else if (side === 'north') point.z = -room.height * SCALE / 2;
   else if (side === 'south') point.z = room.height * SCALE / 2;
   return point;
+}
+function intersectsFloorCutout(room: RoomDefinition, x: number, z: number, radius = 0.26): boolean {
+  const minX = x / SCALE + room.width / 2 - radius / SCALE;
+  const maxX = x / SCALE + room.width / 2 + radius / SCALE;
+  const minY = z / SCALE + room.height / 2 - radius / SCALE;
+  const maxY = z / SCALE + room.height / 2 + radius / SCALE;
+  return Boolean(room.cutoutBlocks?.some((hole) => minX < hole.x + hole.w && maxX > hole.x && minY < hole.y + hole.h && maxY > hole.y));
+}
+function canHunterOccupy(room: RoomDefinition, solids: WorldProp[], x: number, z: number): boolean {
+  if (Math.abs(x) > room.width * SCALE / 2 - 0.34 || Math.abs(z) > room.height * SCALE / 2 - 0.34 || intersectsFloorCutout(room, x, z, 0.24)) return false;
+  return !solids.some((prop) => {
+    const center = roomPoint(prop.x, prop.y, prop.w, prop.h, room);
+    return Math.abs(x - center.x) < Math.max(0.33, prop.w * SCALE * 0.39) + 0.25 && Math.abs(z - center.z) < Math.max(0.33, prop.h * SCALE * 0.39) + 0.25;
+  });
 }
 
 const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; inspect: string; hide: string; run: string; crouch: string; noTarget: string; locked: string; objective: string; escaped: string; caught: string; resume: string; sanity: string; menu: string; hint: string }> = {
@@ -116,10 +131,11 @@ function buildHunter(): THREE.Group {
     return mesh;
   };
 
-  // Work boots and straight-legged trousers give a grounded adult silhouette.
+  // Pivot limbs make the caretaker walk instead of sliding as one rigid mannequin.
   for (const side of [-1, 1]) {
-    add(new THREE.CapsuleGeometry(0.105, 0.52, 4, 8), trousers, side * 0.15, 0.48, 0);
-    add(new THREE.BoxGeometry(0.23, 0.13, 0.37), leather, side * 0.15, 0.09, 0.055);
+    const leg = new THREE.Group(); leg.name = side < 0 ? 'hunter-leg-left' : 'hunter-leg-right'; leg.position.set(side * 0.15, 0.79, 0); hunter.add(leg);
+    const trouserMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.48, 4, 8), trousers); trouserMesh.position.y = -0.29; trouserMesh.castShadow = true; leg.add(trouserMesh);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.13, 0.37), leather); boot.position.set(0, -0.68, 0.07); boot.castShadow = true; leg.add(boot);
   }
   // Slightly stooped, broad-shouldered work coat—not a flared or ink-like costume.
   add(new THREE.CylinderGeometry(0.31, 0.34, 0.76, 14), coat, 0, 1.17, 0);
@@ -129,11 +145,11 @@ function buildHunter(): THREE.Group {
   add(new THREE.BoxGeometry(0.62, 0.09, 0.36), leather, 0, 0.8, 0.015);
   add(new THREE.BoxGeometry(0.13, 0.11, 0.04), brass, 0, 0.8, 0.21);
 
-  // Work sleeves hang naturally at his sides; hands remain pale and visibly human.
+  // Sleeves pivot at the shoulder, keeping hands low and loose while the gait runs.
   for (const side of [-1, 1]) {
-    const sleeve = add(new THREE.CapsuleGeometry(0.082, 0.46, 4, 8), coat, side * 0.39, 1.18, 0);
-    sleeve.rotation.z = side * -0.2;
-    add(new THREE.SphereGeometry(0.085, 10, 8), skin, side * 0.47, 0.83, 0.045);
+    const arm = new THREE.Group(); arm.name = side < 0 ? 'hunter-arm-left' : 'hunter-arm-right'; arm.position.set(side * 0.37, 1.47, 0); arm.rotation.z = side * -0.14; hunter.add(arm);
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.44, 4, 8), coat); sleeve.position.set(side * 0.045, -0.3, 0); sleeve.castShadow = true; arm.add(sleeve);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.078, 10, 8), skin); hand.position.set(side * 0.065, -0.61, 0.045); hand.castShadow = true; arm.add(hand);
   }
   // Older male face: temples, nose, subtle grey moustache and shadowed sockets—no mascot eyes.
   add(new THREE.SphereGeometry(0.205, 16, 12), skin, 0, 1.79, 0.005, [0.88, 1.12, 0.88]);
@@ -178,7 +194,8 @@ function buildHunter(): THREE.Group {
 
 const FLOOR_TEXTURES = new Map<string, THREE.CanvasTexture>();
 function floorTexture(style: string, repeatX: number, repeatY: number): THREE.CanvasTexture {
-  let texture = FLOOR_TEXTURES.get(style);
+  const cacheKey = `${style}:${repeatX.toFixed(2)}:${repeatY.toFixed(2)}`;
+  let texture = FLOOR_TEXTURES.get(cacheKey);
   if (!texture) {
     const canvas = document.createElement('canvas');
     canvas.width = 256; canvas.height = 256;
@@ -211,7 +228,7 @@ function floorTexture(style: string, repeatX: number, repeatY: number): THREE.Ca
     }
     texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    FLOOR_TEXTURES.set(style, texture);
+    FLOOR_TEXTURES.set(cacheKey, texture);
   }
   texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX, repeatY);
@@ -219,8 +236,26 @@ function floorTexture(style: string, repeatX: number, repeatY: number): THREE.Ca
 }
 
 const WALL_TEXTURES = new Map<string, THREE.CanvasTexture>();
+const SIGN_TEXTURES = new Map<string, THREE.CanvasTexture>();
+function signTexture(label: string, language: Language): THREE.CanvasTexture {
+  const key = `${language}:${label}`;
+  const cached = SIGN_TEXTURES.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#26302a'; ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = '#a28a59'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, 248, 56);
+    ctx.fillStyle = '#ded1b3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    let fontSize = 26; ctx.font = `600 ${fontSize}px sans-serif`;
+    while (ctx.measureText(label.toLocaleUpperCase()).width > 230 && fontSize > 11) { fontSize -= 1; ctx.font = `600 ${fontSize}px sans-serif`; }
+    ctx.fillText(label.toLocaleUpperCase(), 128, 32, 230);
+  }
+  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; SIGN_TEXTURES.set(key, texture); return texture;
+}
 function wallTexture(style: string, repeatX: number, repeatY: number): THREE.CanvasTexture {
-  let texture = WALL_TEXTURES.get(style);
+  const cacheKey = `${style}:${repeatX.toFixed(2)}:${repeatY.toFixed(2)}`;
+  let texture = WALL_TEXTURES.get(cacheKey);
   if (!texture) {
     const canvas = document.createElement('canvas');
     canvas.width = 256; canvas.height = 256;
@@ -248,7 +283,7 @@ function wallTexture(style: string, repeatX: number, repeatY: number): THREE.Can
     }
     texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    WALL_TEXTURES.set(style, texture);
+    WALL_TEXTURES.set(cacheKey, texture);
   }
   texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX, repeatY);
@@ -263,8 +298,11 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
   group.userData.prop = prop;
   const width = Math.max(0.45, prop.w * SCALE * 0.78);
   const depth = Math.max(0.45, prop.h * SCALE * 0.78);
-  const tall = Math.max(1.25, Math.min(2.65, (prop.w > prop.h ? prop.h : prop.w) * SCALE * 1.3));
   const type = prop.type.toLowerCase();
+  const tall = /locker|bookshelf|shelf|wardrobe|cabinet/.test(type) ? 1.88
+    : /desk|table|counter|bed/.test(type) ? 0.78
+      : /chair|seat/.test(type) ? 0.9
+        : /safe|vault/.test(type) ? 1.22 : 1.05;
   const color = propColor(type);
   const wood = new THREE.MeshStandardMaterial({ color: /desk|wood|book|piano|pew/.test(type) ? 0x48342b : color, roughness: 0.88 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x292d31, metalness: 0.38, roughness: 0.72 });
@@ -593,17 +631,66 @@ function buildYumo(): THREE.Group {
   return npc;
 }
 
-function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, openDoors: ReadonlySet<string>): { group: THREE.Group; solids: WorldProp[] } {
+function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, openDoors: ReadonlySet<string>, language: Language): { group: THREE.Group; solids: WorldProp[] } {
   const room = ROOMS[roomId];
   const group = new THREE.Group();
   group.name = `3d-room-${roomId}`;
   const width = room.width * SCALE;
   const depth = room.height * SCALE;
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(room.floorStyle, Math.max(1, room.width / 5), Math.max(1, room.height / 5)), roughness: 0.92, metalness: 0.01 });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  group.add(floor);
+  const floorShapeFor = (rect: { x: number; y: number; w: number; h: number }, holes: Array<{ x: number; y: number; w: number; h: number }> = []) => {
+    const x0 = (rect.x - room.width / 2) * SCALE;
+    const x1 = (rect.x + rect.w - room.width / 2) * SCALE;
+    const z0 = (rect.y - room.height / 2) * SCALE;
+    const z1 = (rect.y + rect.h - room.height / 2) * SCALE;
+    const shape = new THREE.Shape();
+    shape.moveTo(x0, -z0); shape.lineTo(x1, -z0); shape.lineTo(x1, -z1); shape.lineTo(x0, -z1); shape.closePath();
+    holes.forEach((hole) => {
+      const hx0 = Math.max(rect.x, hole.x);
+      const hx1 = Math.min(rect.x + rect.w, hole.x + hole.w);
+      const hy0 = Math.max(rect.y, hole.y);
+      const hy1 = Math.min(rect.y + rect.h, hole.y + hole.h);
+      if (hx1 <= hx0 || hy1 <= hy0) return;
+      const xA = (hx0 - room.width / 2) * SCALE; const xB = (hx1 - room.width / 2) * SCALE;
+      const yA = -(hy0 - room.height / 2) * SCALE; const yB = -(hy1 - room.height / 2) * SCALE;
+      const path = new THREE.Path();
+      path.moveTo(xA, yA); path.lineTo(xA, yB); path.lineTo(xB, yB); path.lineTo(xB, yA); path.closePath();
+      shape.holes.push(path);
+    });
+    return new THREE.ShapeGeometry(shape);
+  };
+  const fullFloorRect = { x: 0, y: 0, w: room.width, h: room.height };
+  const baseFloor = new THREE.Mesh(floorShapeFor(fullFloorRect, room.cutoutBlocks ?? []), new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(room.floorStyle, Math.max(1, room.width / 5), Math.max(1, room.height / 5)), roughness: room.floorStyle === 'marble' ? 0.72 : 0.94, metalness: room.floorStyle === 'marble' ? 0.08 : 0.01 }));
+  baseFloor.rotation.x = -Math.PI / 2; baseFloor.position.y = 0.005; baseFloor.receiveShadow = true; group.add(baseFloor);
+  room.floorZones?.forEach((zone, index) => {
+    const material = new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(zone.style, Math.max(1, zone.w / 4), Math.max(1, zone.h / 4)), roughness: zone.style === 'marble' ? 0.72 : 0.94, metalness: zone.style === 'marble' ? 0.08 : 0.01 });
+    const floor = new THREE.Mesh(floorShapeFor(zone, room.cutoutBlocks ?? []), material);
+    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.012 + index * 0.001; floor.receiveShadow = true; group.add(floor);
+  });
+  // Open stairwells are real voids, with a visible lower darkness and guard rails.
+  room.cutoutBlocks?.forEach((cutout) => {
+    const x0 = (cutout.x - room.width / 2) * SCALE; const x1 = (cutout.x + cutout.w - room.width / 2) * SCALE;
+    const z0 = (cutout.y - room.height / 2) * SCALE; const z1 = (cutout.y + cutout.h - room.height / 2) * SCALE;
+    const voidFloor = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: 0x07080b, roughness: 1, side: THREE.DoubleSide }));
+    voidFloor.rotation.x = -Math.PI / 2; voidFloor.position.set((x0 + x1) / 2, -2.8, (z0 + z1) / 2); group.add(voidFloor);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x353b3c, metalness: 0.58, roughness: 0.46 });
+    const railHeight = 0.96; const railY = 0.86;
+    const edges = [
+      { length: x1 - x0, x: (x0 + x1) / 2, z: z0, alongX: true }, { length: x1 - x0, x: (x0 + x1) / 2, z: z1, alongX: true },
+      { length: z1 - z0, x: x0, z: (z0 + z1) / 2, alongX: false }, { length: z1 - z0, x: x1, z: (z0 + z1) / 2, alongX: false },
+    ];
+    edges.forEach((edge) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(edge.alongX ? edge.length : 0.055, 0.055, edge.alongX ? 0.055 : edge.length), railMat);
+      rail.position.set(edge.x, railY + railHeight / 2, edge.z); group.add(rail);
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(edge.alongX ? edge.length : 0.035, 0.035, edge.alongX ? 0.035 : edge.length), railMat);
+      lower.position.set(edge.x, railY + 0.2, edge.z); group.add(lower);
+      const postCount = Math.max(2, Math.ceil(edge.length / 0.9));
+      for (let i = 0; i <= postCount; i++) {
+        const along = (i / postCount - 0.5) * edge.length;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, railHeight, 0.045), railMat);
+        post.position.set(edge.x + (edge.alongX ? along : 0), railY + railHeight / 2, edge.z + (edge.alongX ? 0 : along)); group.add(post);
+      }
+    });
+  });
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshStandardMaterial({ color: 0x17171b, roughness: 1, side: THREE.DoubleSide }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = WALL_HEIGHT;
@@ -619,91 +706,152 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     const side = doorSide(door, room);
     const center = doorPoint(door, room);
     const vertical = side === 'west' || side === 'east' || (side === 'inner' && door.h > door.w);
-    return { door, side, center, vertical, span: Math.max(1.35, (vertical ? door.h : door.w) * SCALE) };
+    return { door, side, center, vertical, span: Math.max(1.02, (vertical ? door.h : door.w) * SCALE) };
   });
-  // Four continuous walls are built as segments, leaving real passable doorways.
+  const architecturalWindows = room.props.flatMap((prop) => {
+    if (!/window/.test(prop.type.toLowerCase())) return [];
+    const side = doorSide(prop, room);
+    if (side === 'inner') return [];
+    const center = doorPoint(prop, room);
+    const vertical = side === 'west' || side === 'east';
+    return [{ prop, side, center, vertical, span: Math.max(0.9, (vertical ? prop.h : prop.w) * SCALE) }];
+  });
+  // Build metric school walls around real apertures instead of drawing a flat box behind each door/window.
   for (const side of ['north', 'south', 'east', 'west'] as const) {
     const vertical = side === 'east' || side === 'west';
     const length = vertical ? depth : width;
     const wallPos = side === 'north' ? -depth / 2 : side === 'south' ? depth / 2 : side === 'west' ? -width / 2 : width / 2;
-    const gaps = portals.filter((p) => p.side === side).map((p) => ({ start: (vertical ? p.center.z : p.center.x) - p.span / 2, end: (vertical ? p.center.z : p.center.x) + p.span / 2 })).sort((a, b) => a.start - b.start);
-    let cursor = -length / 2;
-    const createSegment = (start: number, end: number) => {
-      if (end - start < 0.12) return;
-      const mid = (start + end) / 2;
-      if (vertical) addWall(0.38, WALL_HEIGHT, end - start, wallPos, WALL_HEIGHT / 2, mid);
-      else addWall(end - start, WALL_HEIGHT, 0.38, mid, WALL_HEIGHT / 2, wallPos);
+    const sideDoors = portals.filter((p) => p.side === side);
+    const sideWindows = architecturalWindows.filter((p) => p.side === side);
+    const openings = [
+      ...sideDoors.map((p) => ({ kind: 'door' as const, start: (vertical ? p.center.z : p.center.x) - p.span / 2, end: (vertical ? p.center.z : p.center.x) + p.span / 2 })),
+      ...sideWindows.map((p) => ({ kind: 'window' as const, start: (vertical ? p.center.z : p.center.x) - p.span / 2, end: (vertical ? p.center.z : p.center.x) + p.span / 2 })),
+    ].sort((a, b) => a.start - b.start);
+    const breaks = [...new Set([-length / 2, length / 2, ...openings.flatMap((opening) => [clamp(opening.start, -length / 2, length / 2), clamp(opening.end, -length / 2, length / 2)])])].sort((a, b) => a - b);
+    const makeBand = (start: number, end: number, bottom: number, top: number, material = wallMat) => {
+      if (end - start < 0.035 || top - bottom < 0.035) return;
+      const isTrim = material !== wallMat;
+      const thickness = isTrim ? 0.035 : 0.34;
+      const faceOffset = isTrim ? -Math.sign(wallPos || 1) * 0.19 : 0;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(vertical ? thickness : end - start, top - bottom, vertical ? end - start : thickness), material);
+      mesh.position.set(vertical ? wallPos + faceOffset : (start + end) / 2, (bottom + top) / 2, vertical ? (start + end) / 2 : wallPos + faceOffset);
+      mesh.receiveShadow = true; group.add(mesh);
     };
-    gaps.forEach((gap) => { createSegment(cursor, gap.start); cursor = Math.max(cursor, gap.end); });
-    createSegment(cursor, length / 2);
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x45403a, roughness: 0.82, metalness: 0.04 });
-    const lowerTrim = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.44 : length, 0.18, vertical ? length : 0.44), trimMat);
-    lowerTrim.position.set(vertical ? wallPos : 0, 0.24, vertical ? 0 : wallPos);
-    group.add(lowerTrim);
-    const chairRail = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.44 : length, 0.075, vertical ? length : 0.44), new THREE.MeshStandardMaterial({ color: 0x574840, roughness: 0.86 }));
-    chairRail.position.set(vertical ? wallPos : 0, 1.22, vertical ? 0 : wallPos);
-    group.add(chairRail);
+    for (let i = 0; i < breaks.length - 1; i++) {
+      const a = breaks[i]; const b = breaks[i + 1]; const midpoint = (a + b) / 2;
+      const opening = openings.find((candidate) => midpoint >= candidate.start && midpoint < candidate.end);
+      if (!opening) {
+        makeBand(a, b, 0, WALL_HEIGHT);
+        makeBand(a, b, 0.14, 0.23, new THREE.MeshStandardMaterial({ color: 0x45403a, roughness: 0.82 }));
+        makeBand(a, b, 1.16, 1.2, new THREE.MeshStandardMaterial({ color: 0x574840, roughness: 0.86 }));
+      } else if (opening.kind === 'door') {
+        makeBand(a, b, 2.52, WALL_HEIGHT);
+      } else {
+        makeBand(a, b, 0, 1.02);
+        makeBand(a, b, 2.42, WALL_HEIGHT);
+      }
+    }
+    // Window glazing and wooden sill are built into the opening, not pasted over solid plaster.
+    sideWindows.forEach((windowOpening) => {
+      const frame = new THREE.MeshStandardMaterial({ color: 0x49392f, roughness: 0.88 });
+      const glass = new THREE.MeshPhysicalMaterial({ color: 0x718b98, emissive: 0x1d3540, emissiveIntensity: 0.28, roughness: 0.12, metalness: 0.22, transparent: true, opacity: 0.42, transmission: 0.32, thickness: 0.06, side: THREE.DoubleSide });
+      const { center, span } = windowOpening;
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.035 : span - 0.12, 1.28, vertical ? span - 0.12 : 0.035), glass);
+      pane.position.set(center.x, 1.72, center.z); group.add(pane);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.42 : span, 0.11, vertical ? span : 0.42), frame);
+      sill.position.set(center.x, 1.04, center.z); group.add(sill);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.42 : span, 0.1, vertical ? span : 0.42), frame);
+      head.position.set(center.x, 2.39, center.z); group.add(head);
+      for (const offset of [-span / 2 + 0.045, span / 2 - 0.045]) {
+        const jamb = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.42 : 0.09, 1.4, vertical ? 0.09 : 0.42), frame);
+        jamb.position.set(vertical ? center.x : center.x + offset, 1.72, vertical ? center.z + offset : center.z); group.add(jamb);
+      }
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.045 : 0.045, 1.28, vertical ? 0.045 : 0.045), frame);
+      mullion.position.set(center.x, 1.72, center.z); group.add(mullion);
+    });
     // Lintel over each doorway keeps the opening framed and readable.
     portals.filter((p) => p.side === side).forEach((p) => {
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.46 : p.span, 0.55, vertical ? p.span : 0.46), new THREE.MeshStandardMaterial({ color: 0x392321, roughness: 0.9 }));
-      lintel.position.set(vertical ? wallPos : p.center.x, WALL_HEIGHT - 0.275, vertical ? p.center.z : wallPos);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.46 : p.span, 0.3, vertical ? p.span : 0.46), new THREE.MeshStandardMaterial({ color: 0x392321, roughness: 0.9 }));
+      lintel.position.set(vertical ? wallPos : p.center.x, 2.55, vertical ? p.center.z : wallPos);
       group.add(lintel);
       const frameMat = new THREE.MeshStandardMaterial({ color: 0x674c3b, roughness: 0.82 });
       for (const offset of [-p.span / 2 + 0.08, p.span / 2 - 0.08]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.5 : 0.16, 2.8, vertical ? 0.16 : 0.5), frameMat);
-        post.position.set(vertical ? wallPos : p.center.x + offset, 1.4, vertical ? p.center.z + offset : wallPos);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.5 : 0.16, 2.4, vertical ? 0.16 : 0.5), frameMat);
+        post.position.set(vertical ? wallPos : p.center.x + offset, 1.2, vertical ? p.center.z + offset : wallPos);
         group.add(post);
       }
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x394449, roughness: 0.75, metalness: 0.12 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x49372d, roughness: 0.88, metalness: 0.04 });
       const doorLeaf = new THREE.Group();
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.12 : p.span * 0.62, 2.52, vertical ? p.span * 0.62 : 0.12), leafMat);
-      leaf.castShadow = true; leaf.receiveShadow = true; doorLeaf.add(leaf);
-      const windowPane = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.045 : p.span * 0.36, 0.58, vertical ? p.span * 0.36 : 0.045), new THREE.MeshStandardMaterial({ color: 0x52646a, emissive: 0x0b1215, roughness: 0.26, metalness: 0.16, transparent: true, opacity: 0.75 }));
-      windowPane.position.y = 0.72; doorLeaf.add(windowPane);
-      const pushPlate = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.045 : 0.16, 0.24, vertical ? 0.16 : 0.045), new THREE.MeshStandardMaterial({ color: 0x807455, metalness: 0.52, roughness: 0.4 }));
-      pushPlate.position.set(vertical ? 0.075 : 0, 1.02, vertical ? 0 : 0.075); doorLeaf.add(pushPlate);
-      const doorOffset = p.span * 0.29;
-      doorLeaf.position.set(vertical ? wallPos + (side === 'west' ? 0.2 : -0.2) : p.center.x - doorOffset, 0, vertical ? p.center.z - doorOffset : wallPos + (side === 'north' ? 0.2 : -0.2));
-      const closedAngle = side === 'north' || side === 'west' ? -0.28 : 0.28;
+      const leafWidth = p.span * 0.9;
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.075 : leafWidth, 2.18, vertical ? leafWidth : 0.075), leafMat);
+      leaf.castShadow = true; leaf.receiveShadow = true; leaf.position.set(vertical ? 0 : leafWidth / 2, 1.12, vertical ? leafWidth / 2 : 0); doorLeaf.add(leaf);
+      const insetMat = new THREE.MeshStandardMaterial({ color: 0x332720, roughness: 0.92 });
+      for (const panelY of [0.62, 1.54]) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.025 : leafWidth * 0.66, 0.58, vertical ? leafWidth * 0.66 : 0.025), insetMat);
+        panel.position.set(vertical ? 0.045 : leafWidth / 2, panelY, vertical ? leafWidth / 2 : 0.045); doorLeaf.add(panel);
+      }
+      const handle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshStandardMaterial({ color: 0xa58b55, metalness: 0.7, roughness: 0.28 }));
+      handle.position.set(vertical ? 0.09 : leafWidth * 0.78, 1.04, vertical ? leafWidth * 0.78 : 0.09); doorLeaf.add(handle);
+      const pushPlate = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.025 : 0.12, 0.2, vertical ? 0.12 : 0.025), new THREE.MeshStandardMaterial({ color: 0x71664f, metalness: 0.5, roughness: 0.42 }));
+      pushPlate.position.set(vertical ? 0.045 : leafWidth * 0.78, 1.04, vertical ? leafWidth * 0.78 : 0.045); doorLeaf.add(pushPlate);
+      const hinge = p.span * 0.05;
+      doorLeaf.position.set(vertical ? wallPos + (side === 'west' ? 0.17 : -0.17) : p.center.x - p.span * 0.45, 0, vertical ? p.center.z - p.span * 0.45 : wallPos + (side === 'north' ? 0.17 : -0.17));
+      const closedAngle = side === 'north' || side === 'west' ? -0.03 : 0.03;
       const openAngle = closedAngle + (side === 'north' || side === 'west' ? -1 : 1) * 1.42;
       doorLeaf.name = `door-leaf:${p.door.id}`;
+      doorLeaf.userData.hingeOffset = hinge;
       doorLeaf.userData.closedAngle = closedAngle;
       doorLeaf.userData.openAngle = openAngle;
-      doorLeaf.rotation.y = openDoors.has(doorStateId(roomId, p.door.id)) ? openAngle : closedAngle;
+      const initialDoorAngle = openDoors.has(doorStateId(roomId, p.door.id)) ? openAngle : closedAngle;
+      doorLeaf.rotation.y = initialDoorAngle; doorLeaf.userData.targetAngle = initialDoorAngle;
       group.add(doorLeaf);
-      const glow = new THREE.PointLight(0x7b2528, visited.has(p.door.targetRoom) ? 0.2 : 0.65, 4.8);
-      glow.position.set(p.center.x, 2.15, p.center.z);
-      group.add(glow);
+      const roomPlate = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.035 : 0.46, 0.13, vertical ? 0.46 : 0.035), new THREE.MeshStandardMaterial({ color: visited.has(p.door.targetRoom) ? 0x3c4742 : 0x655c46, metalness: 0.34, roughness: 0.48, emissive: visited.has(p.door.targetRoom) ? 0x0b120e : 0x181208, emissiveIntensity: 0.08 }));
+      roomPlate.position.set(p.center.x, 2.77, p.center.z); group.add(roomPlate);
+      const roomName = TRANSLATIONS[language].rooms[p.door.targetRoom] ?? p.door.labelKey.replaceAll('_', ' ');
+      const signFace = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.09), new THREE.MeshBasicMaterial({ map: signTexture(roomName, language), side: THREE.DoubleSide, toneMapped: false }));
+      signFace.position.set(vertical ? wallPos + (side === 'west' ? 0.215 : -0.215) : p.center.x, 2.77, vertical ? p.center.z : wallPos + (side === 'north' ? 0.215 : -0.215));
+      if (vertical) signFace.rotation.y = side === 'west' ? Math.PI / 2 : -Math.PI / 2;
+      group.add(signFace);
     });
   }
   portals.filter((portal) => portal.side === 'inner').forEach((portal) => {
     const { door, center, vertical, span } = portal;
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x674c3b, roughness: 0.82 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x394449, roughness: 0.75, metalness: 0.12 });
-    const postSize = 0.16;
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x49372d, roughness: 0.88, metalness: 0.04 });
+    const postSize = 0.12;
     for (const offset of [-span / 2 + postSize / 2, span / 2 - postSize / 2]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.5 : postSize, 2.8, vertical ? postSize : 0.5), frameMat);
-      post.position.set(vertical ? center.x : center.x + offset, 1.4, vertical ? center.z + offset : center.z);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.34 : postSize, 2.4, vertical ? postSize : 0.34), frameMat);
+      post.position.set(vertical ? center.x : center.x + offset, 1.2, vertical ? center.z + offset : center.z);
       group.add(post);
     }
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.5 : span, 0.28, vertical ? span : 0.5), frameMat);
-    lintel.position.set(center.x, 2.72, center.z); group.add(lintel);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.34 : span, 0.28, vertical ? span : 0.34), frameMat);
+    lintel.position.set(center.x, 2.55, center.z); group.add(lintel);
     const leafGroup = new THREE.Group();
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.12 : span * 0.62, 2.52, vertical ? span * 0.62 : 0.12), leafMat);
-    leaf.castShadow = true; leaf.receiveShadow = true; leafGroup.add(leaf);
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.045 : span * 0.34, 0.58, vertical ? span * 0.34 : 0.045), new THREE.MeshStandardMaterial({ color: 0x52646a, emissive: 0x0b1215, roughness: 0.26, metalness: 0.16, transparent: true, opacity: 0.72 }));
-    pane.position.y = 0.72; leafGroup.add(pane);
-    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshStandardMaterial({ color: 0x9a8256, metalness: 0.55, roughness: 0.42 }));
-    handle.position.set(vertical ? 0.11 : span * 0.22, 1.02, vertical ? span * 0.22 : 0.11); leafGroup.add(handle);
-    leafGroup.position.set(center.x, 0, center.z);
+    const leafWidth = span * 0.9;
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.075 : leafWidth, 2.18, vertical ? leafWidth : 0.075), leafMat);
+    leaf.castShadow = true; leaf.receiveShadow = true; leaf.position.set(vertical ? 0 : leafWidth / 2, 1.12, vertical ? leafWidth / 2 : 0); leafGroup.add(leaf);
+    const inset = new THREE.MeshStandardMaterial({ color: 0x332720, roughness: 0.92 });
+    for (const panelY of [0.62, 1.54]) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.025 : leafWidth * 0.66, 0.58, vertical ? leafWidth * 0.66 : 0.025), inset);
+      panel.position.set(vertical ? 0.045 : leafWidth / 2, panelY, vertical ? leafWidth / 2 : 0.045); leafGroup.add(panel);
+    }
+    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshStandardMaterial({ color: 0xa58b55, metalness: 0.7, roughness: 0.28 }));
+    handle.position.set(vertical ? 0.09 : leafWidth * 0.78, 1.04, vertical ? leafWidth * 0.78 : 0.09); leafGroup.add(handle);
+    leafGroup.position.set(vertical ? center.x : center.x - span * 0.45, 0, vertical ? center.z - span * 0.45 : center.z);
     const closedAngle = -0.04;
     const openAngle = closedAngle + (door.x >= room.width / 2 ? 1 : -1) * 1.42;
     leafGroup.name = `door-leaf:${door.id}`;
     leafGroup.userData.closedAngle = closedAngle; leafGroup.userData.openAngle = openAngle;
-    leafGroup.rotation.y = openDoors.has(doorStateId(roomId, door.id)) ? openAngle : closedAngle;
+    const initialDoorAngle = openDoors.has(doorStateId(roomId, door.id)) ? openAngle : closedAngle;
+    leafGroup.rotation.y = initialDoorAngle; leafGroup.userData.targetAngle = initialDoorAngle;
     group.add(leafGroup);
-    const glow = new THREE.PointLight(0x7b2528, visited.has(door.targetRoom) ? 0.16 : 0.48, 3.4);
-    glow.position.set(center.x, 2.05, center.z); group.add(glow);
+    const roomPlate = new THREE.Mesh(new THREE.BoxGeometry(vertical ? 0.035 : 0.4, 0.12, vertical ? 0.4 : 0.035), new THREE.MeshStandardMaterial({ color: visited.has(door.targetRoom) ? 0x3c4742 : 0x655c46, metalness: 0.34, roughness: 0.48 }));
+    roomPlate.position.set(center.x, 2.77, center.z); group.add(roomPlate);
+    const roomName = TRANSLATIONS[language].rooms[door.targetRoom] ?? door.labelKey.replaceAll('_', ' ');
+    const signFace = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.085), new THREE.MeshBasicMaterial({ map: signTexture(roomName, language), side: THREE.DoubleSide, toneMapped: false }));
+    signFace.position.set(center.x, 2.77, center.z + 0.19);
+    if (vertical) signFace.rotation.y = Math.PI / 2;
+    group.add(signFace);
   });
   // Low, broken-looking ceiling lamps and cool moonlit pools retain enough visibility to navigate.
   room.lights.forEach((light, i) => {
@@ -720,7 +868,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     lamp.userData.phase = i * 1.71 + roomId.length * 0.11;
     group.add(lamp);
   });
-  room.props.forEach((prop) => buildProp(prop, room, group));
+  room.props.forEach((prop) => { if (!architecturalWindows.some((windowOpening) => windowOpening.prop.id === prop.id)) buildProp(prop, room, group); });
   if (roomId === 'f3_lounge') group.add(buildYumo());
   group.add(buildHunter());
   // A few cracked ceiling beams add depth without hiding the broad view of the room.
@@ -730,7 +878,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     group.add(beam);
   }
   scene.add(group);
-  const solids = room.props.filter((prop) => prop.solid && !room.doors.some((door) =>
+  const solids = room.props.filter((prop) => prop.solid && !architecturalWindows.some((windowOpening) => windowOpening.prop.id === prop.id) && !room.doors.some((door) =>
     prop.x < door.x + door.w && prop.x + prop.w > door.x && prop.y < door.y + door.h && prop.y + prop.h > door.y,
   ));
   return { group, solids };
@@ -747,12 +895,15 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const joyOriginRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const storyLineIndexRef = useRef(-1);
   const storyLinesRef = useRef<string[]>([]);
-  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), hunterActive: false, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
+  const stateRef = useRef({ active: false, paused: false, roomId: 'atrium' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, hunterActive: false, hunterRoom: 'atrium' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
   const [roomId, setRoomId] = useState<RoomId>('atrium');
   const [selectedStart, setSelectedStart] = useState<RoomId>('atrium');
   const [torchOn, setTorchOn] = useState(true);
+  const [stamina, setStamina] = useState(100);
+  const [battery, setBattery] = useState(100);
+  const [canInteract, setCanInteract] = useState(false);
   const [status, setStatus] = useState('');
   const [sanity, setSanity] = useState(100);
   const [endingChoice, setEndingChoice] = useState(false);
@@ -775,8 +926,13 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   }, []);
 
   const toggleTorch = useCallback(() => {
-    stateRef.current.torchOn = !stateRef.current.torchOn;
-    setTorchOn(stateRef.current.torchOn);
+    const game = stateRef.current;
+    if (!game.torchOn && game.battery <= 0) {
+      showStatus(language === 'en' ? 'The flashlight battery is empty.' : 'A pilha da lanterna acabou. Procura uma bateria.');
+      return;
+    }
+    game.torchOn = !game.torchOn;
+    setTorchOn(game.torchOn);
   }, [language, showStatus]);
 
   const openGate = useCallback(() => {
@@ -926,7 +1082,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       if (isOpen) game.openDoors.delete(key);
       else game.openDoors.add(key);
       const leaf = roomGroupState.current?.getObjectByName(`door-leaf:${door.id}`);
-      if (leaf) leaf.rotation.y = isOpen ? leaf.userData.closedAngle : leaf.userData.openAngle;
+      if (leaf) leaf.userData.targetAngle = isOpen ? leaf.userData.closedAngle : leaf.userData.openAngle;
       game.noiseTimer = isOpen ? 0.5 : 1.6;
       game.noiseX = playerX; game.noiseZ = playerZ;
       soundEngine.playDoorCreak();
@@ -943,6 +1099,10 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       const item = STORY_PICKUP_ITEMS[action];
       if (!game.items.has(item)) {
         game.items.add(item);
+        if (item.startsWith('flashlight_battery')) {
+          game.battery = Math.min(100, game.battery + 55);
+          setBattery(game.battery);
+        }
         const seals = ['bronze_seal', 'silver_seal', 'gold_seal'].filter((id) => game.items.has(id)).length;
         const itemName = TRANSLATIONS[language].items[item as keyof typeof TRANSLATIONS[typeof language]['items']]?.name ?? item.replaceAll('_', ' ');
         showStatus(`${itemName} · ${seals}/3 ${language === 'en' ? 'Seals' : 'Selos'}`);
@@ -1189,15 +1349,24 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     game.paused = selectedStart === 'atrium';
     game.roomId = selectedStart;
     game.visited.clear(); game.visited.add(selectedStart);
-    game.items.clear(); game.records.clear(); game.openDoors.clear();
+    game.items.clear(); game.records.clear(); game.openDoors.clear(); game.battery = 100;
     game.hunterActive = true;
     game.hunterRoom = selectedStart;
     game.sanity = 100; game.stamina = 100; game.hidden = false; game.caught = false; game.escaped = false;
-    setRoomId(selectedStart); setSanity(100); setHidden(false); setCaught(false); setEscaped(false);
+    setRoomId(selectedStart); setSanity(100); setStamina(100); setBattery(100); setCanInteract(false); setHidden(false); setCaught(false); setEscaped(false);
     setActive(true); setPaused(game.paused);
     const spawn = roomPoint(startRoom.spawnX, startRoom.spawnY, 0, 0, startRoom);
     cameraState.current?.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
-    if (cameraState.current) { cameraState.current.rotation.set(0, 0, 0); game.yaw = Math.PI; game.pitch = 0; }
+    const firstDoor = startRoom.doors.reduce<RoomDefinition['doors'][number] | null>((closest, door) => {
+      const point = doorPoint(door, startRoom);
+      return !closest || Math.hypot(point.x - spawn.x, point.z - spawn.z) < Math.hypot(doorPoint(closest, startRoom).x - spawn.x, doorPoint(closest, startRoom).z - spawn.z) ? door : closest;
+    }, null);
+    if (firstDoor) {
+      const point = doorPoint(firstDoor, startRoom);
+      game.yaw = Math.atan2(-(point.x - spawn.x), -(point.z - spawn.z));
+    } else game.yaw = 0;
+    game.pitch = 0;
+    if (cameraState.current) cameraState.current.rotation.set(0, game.yaw, 0);
     soundEngine.startAmbientDrone(false);
     if (selectedStart === 'atrium') {
       const story = TRANSLATIONS[language].story;
@@ -1284,9 +1453,9 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
   const restartRun = useCallback(() => {
     soundEngine.stopAmbientDrone();
-    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), hunterActive: false, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
+    Object.assign(stateRef.current, { active: false, paused: false, roomId: 'atrium', yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['atrium']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, hunterActive: false, hunterRoom: 'atrium', hunterMood: 'stalking', sanity: 100, stamina: 100, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, damageFlash: 0, escaped: false, caught: false });
     keyRef.current.clear();
-    setActive(false); setPaused(false); setRoomId('atrium'); setTorchOn(true); setStatus(''); setSanity(100); setHidden(false); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); storyLineIndexRef.current = -1; setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
+    setActive(false); setPaused(false); setRoomId('atrium'); setTorchOn(true); setStatus(''); setSanity(100); setStamina(100); setBattery(100); setCanInteract(false); setHidden(false); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); storyLineIndexRef.current = -1; setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
   }, []);
 
   useEffect(() => {
@@ -1301,8 +1470,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const spawn = roomPoint(initialRoom.spawnX, initialRoom.spawnY, 0, 0, initialRoom);
     camera.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
     cameraState.current = camera;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    const renderer = new THREE.WebGLRenderer({ antialias: controlMode !== 'touch', alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, controlMode === 'touch' ? 1.1 : 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -1311,12 +1480,12 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     renderer.domElement.className = 'block h-full w-full outline-none';
     renderer.domElement.setAttribute('aria-label', '3D Mod first-person school exploration');
     mount.appendChild(renderer.domElement);
-    const flashlight = new THREE.SpotLight(0xffe7c4, 34, 25, Math.PI / 6.2, 0.78, 1.55);
+    const flashlight = new THREE.SpotLight(0xffe7c4, 34, 18, Math.PI / 6.2, 0.78, 1.55);
     flashlight.position.set(0.2, -0.17, -0.02);
     flashlight.castShadow = true;
-    flashlight.shadow.mapSize.set(512, 512);
+    flashlight.shadow.mapSize.set(controlMode === 'touch' ? 256 : 512, controlMode === 'touch' ? 256 : 512);
     flashlight.shadow.camera.near = 0.3;
-    flashlight.shadow.camera.far = 24;
+    flashlight.shadow.camera.far = 18;
     const beamTarget = new THREE.Object3D();
     beamTarget.position.set(0, -0.25, -1);
     camera.add(flashlight, beamTarget);
@@ -1340,10 +1509,17 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     torchBody.rotation.z = -0.18;
     torchBody.position.set(0.39, -0.26, -0.83);
     hand.add(torchBody);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.043, 10), new THREE.MeshStandardMaterial({ color: 0xffdfa0, emissive: 0xffb74d, emissiveIntensity: 0.85, side: THREE.DoubleSide }));
+    const lensMaterial = new THREE.MeshStandardMaterial({ color: 0xffdfa0, emissive: 0xffb74d, emissiveIntensity: 0.85, side: THREE.DoubleSide });
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.043, 10), lensMaterial);
     lens.position.set(0.39, -0.26, -0.96);
     hand.add(lens);
     camera.add(hand);
+    const freeHand = new THREE.Group();
+    const freeSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.083, 0.3, 7), new THREE.MeshStandardMaterial({ color: 0x25212a, roughness: 0.96 }));
+    freeSleeve.rotation.z = 0.2; freeSleeve.position.set(-0.31, -0.42, -0.68); freeHand.add(freeSleeve);
+    const freePalm = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: 0x9b7261, roughness: 0.9 }));
+    freePalm.scale.set(1.1, 0.68, 0.82); freePalm.position.set(-0.31, -0.29, -0.72); freeHand.add(freePalm);
+    camera.add(freeHand);
     const raycaster = new THREE.Raycaster();
     rayState.current = raycaster;
     const ambient = new THREE.AmbientLight(0x828b99, 0.34);
@@ -1360,7 +1536,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((m) => m.dispose()); else object.material.dispose(); }
         });
       }
-      const built = buildRoom(scene, id, stateRef.current.visited, stateRef.current.openDoors);
+      const built = buildRoom(scene, id, stateRef.current.visited, stateRef.current.openDoors, language);
       group = built.group;
       ROOMS[id].props.forEach((prop) => {
         const item = prop.interactId ? STORY_PICKUP_ITEMS[prop.interactId] : undefined;
@@ -1372,8 +1548,23 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       const hunter = group.getObjectByName('3d-hunter');
       const room = ROOMS[id];
       if (hunter) {
-        hunter.visible = stateRef.current.hunterActive && stateRef.current.hunterRoom === id;
+        const state = stateRef.current;
+        const hunterInRoom = state.hunterActive && state.hunterRoom === id && !room.isSafeRoom;
+        hunter.visible = hunterInRoom;
         hunter.position.set(room.width * SCALE * 0.34, 0, -room.height * SCALE * 0.34);
+        if (hunterInRoom && state.active && cameraState.current) {
+          const entry = cameraState.current.position;
+          let chosen: { x: number; z: number } | null = null;
+          for (const radius of [1.7, 2.3, 3.0, 3.7]) {
+            for (let i = 0; i < 12; i++) {
+              const angle = i * Math.PI / 6;
+              const candidate = { x: entry.x + Math.cos(angle) * radius, z: entry.z + Math.sin(angle) * radius };
+              if (canHunterOccupy(room, built.solids, candidate.x, candidate.z)) { chosen = candidate; break; }
+            }
+            if (chosen) break;
+          }
+          if (chosen) hunter.position.set(chosen.x, 0, chosen.z);
+        }
       }
       roomGroupState.current = group;
       solids = built.solids;
@@ -1401,6 +1592,10 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     let gamepadHideDown = false;
     let gamepadPauseDown = false;
     let lastHudUpdate = 0;
+    let lastInteractionUpdate = 0;
+    let eyeHeight = PLAYER_HEIGHT;
+    let playerIsMoving = false;
+    let playerIsSprinting = false;
     let lastNoiseTime = 0;
     let running = true;
     const direction = new THREE.Vector3();
@@ -1422,22 +1617,36 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       const dt = Math.min(0.045, Math.max(0.001, (now - last) / 1000));
       last = now;
       const state = stateRef.current;
+      if (!state.active || state.paused) { playerIsMoving = false; playerIsSprinting = false; }
       const pads = navigator.getGamepads?.() ?? [];
       const pad = [...pads].find(Boolean);
       const startPressed = Boolean(pad?.buttons[0]?.pressed);
       if (!state.active && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; startGame(); }
       if (state.active && state.paused && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; if (storyLineIndexRef.current >= 0) advanceStoryLine(); else resumeGame(); }
       if (!startPressed) gamepadInteractDown = false;
-      group?.children.forEach((object) => {
-        if (!(object instanceof THREE.PointLight) || !object.userData.flicker) return;
-        const phase = Number(object.userData.phase) || 0;
-        const baseIntensity = Number(object.userData.baseIntensity) || 1.8;
-        const flutter = 0.88 + Math.sin(now * 0.012 + phase) * 0.08 + Math.sin(now * 0.037 + phase * 1.7) * 0.035;
-        const briefDrop = Math.sin(now * 0.005 + phase * 3) > 0.992 ? 0.18 : 1;
-        object.intensity = baseIntensity * flutter * briefDrop;
+      group?.traverse((object) => {
+        if (object instanceof THREE.PointLight && object.userData.flicker) {
+          const phase = Number(object.userData.phase) || 0;
+          const baseIntensity = Number(object.userData.baseIntensity) || 1.8;
+          const flutter = 0.88 + Math.sin(now * 0.012 + phase) * 0.08 + Math.sin(now * 0.037 + phase * 1.7) * 0.035;
+          const briefDrop = Math.sin(now * 0.005 + phase * 3) > 0.992 ? 0.18 : 1;
+          object.intensity = baseIntensity * flutter * briefDrop;
+        }
+        if (object.name.startsWith('door-leaf:') && Number.isFinite(object.userData.targetAngle)) {
+          const targetAngle = Number(object.userData.targetAngle);
+          const angleDelta = targetAngle - object.rotation.y;
+          object.rotation.y += Math.sign(angleDelta) * Math.min(Math.abs(angleDelta), dt * 1.9);
+        }
       });
-      flashlight.intensity = state.torchOn ? 32 + Math.sin(now / 210) * 0.65 - (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 18 : 0) : 0;
-      fill.intensity = state.torchOn ? (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 0.15 : 1.15) : 0.08;
+      const lowBatteryMultiplier = 0.58 + 0.42 * (state.battery / 100);
+      flashlight.intensity = state.torchOn ? (32 + Math.sin(now / 210) * 0.65 - (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 18 : 0)) * lowBatteryMultiplier : 0;
+      fill.intensity = state.torchOn ? (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 0.15 : 1.15) * lowBatteryMultiplier : 0.08;
+      lensMaterial.emissiveIntensity = state.torchOn ? 0.85 * lowBatteryMultiplier : 0.02;
+      const handSway = Math.sin(now * (playerIsMoving ? (playerIsSprinting ? 0.018 : 0.012) : 0.0015));
+      hand.position.set(handSway * (playerIsMoving ? 0.018 : 0.004), Math.abs(handSway) * (playerIsMoving ? 0.018 : 0.005), 0);
+      hand.rotation.z = handSway * (playerIsMoving ? 0.025 : 0.008);
+      freeHand.position.set(-hand.position.x * 0.65, hand.position.y * 0.8, 0);
+      freeHand.rotation.z = -hand.rotation.z * 0.55;
       if (state.active && !state.paused) {
         if (state.roomId !== roomIdNow) loadRoom(state.roomId);
         let moveX = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -1472,6 +1681,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         const sprinting = wantsSprint && !state.crouched && state.stamina > 1 && (moveX !== 0 || moveY !== 0);
         if (sprinting) state.stamina = Math.max(0, state.stamina - dt * 24);
         else state.stamina = Math.min(100, state.stamina + dt * (state.crouched ? 10 : 18));
+        playerIsSprinting = sprinting;
+        if (state.torchOn) {
+          state.battery = Math.max(0, state.battery - dt * 0.14);
+          if (state.battery === 0) {
+            state.torchOn = false; setTorchOn(false);
+            showStatus(language === 'en' ? 'Flashlight battery depleted. Find a spare.' : 'A pilha da lanterna acabou. Procura uma bateria suplente.');
+          }
+        }
         const speed = state.hidden ? 0 : sprinting ? 5.15 : state.crouched ? 1.55 : 3.05;
         if (Math.abs(moveX) + Math.abs(moveY) > 0.05 && !state.hidden) {
           soundEngine.playFootstep(sprinting);
@@ -1486,6 +1703,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         right.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
         direction.copy(forward).multiplyScalar(moveY).addScaledVector(right, moveX);
         if (direction.lengthSq() > 1) direction.normalize();
+        playerIsMoving = direction.lengthSq() > 0.01 && !state.hidden;
         previousPosition.copy(camera.position);
         const nextX = camera.position.x + direction.x * speed * dt;
         const nextZ = camera.position.z + direction.z * speed * dt;
@@ -1498,7 +1716,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const side = doorSide(door, room);
           const portal = doorPoint(door, room);
           const vertical = side === 'west' || side === 'east' || (side === 'inner' && door.h > door.w);
-          const span = Math.max(1.35, (vertical ? door.h : door.w) * SCALE);
+          const span = Math.max(1.02, (vertical ? door.h : door.w) * SCALE);
           const along = vertical ? nextZ : nextX;
           const portalAlong = vertical ? portal.z : portal.x;
           const aligned = Math.abs(along - portalAlong) < span / 2 - 0.18;
@@ -1524,6 +1742,9 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           else if (side === 'north') allowZ = nextZ > -halfD - 0.22;
           else if (side === 'south') allowZ = nextZ < halfD + 0.22;
         });
+        if (allowX && intersectsFloorCutout(room, nextX, previousPosition.z)) allowX = false;
+        const candidateX = allowX ? nextX : previousPosition.x;
+        if (allowZ && intersectsFloorCutout(room, candidateX, nextZ)) allowZ = false;
         if (allowX) camera.position.x = nextX;
         if (allowZ) camera.position.z = nextZ;
         // Simple, data-driven collision against the original game's solid props.
@@ -1542,7 +1763,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const side = doorSide(door, room);
           const portal = doorPoint(door, room);
           const vertical = side === 'west' || side === 'east' || (side === 'inner' && door.h > door.w);
-          const span = Math.max(1.35, (vertical ? door.h : door.w) * SCALE);
+          const span = Math.max(1.02, (vertical ? door.h : door.w) * SCALE);
           if (Math.abs((vertical ? camera.position.z : camera.position.x) - (vertical ? portal.z : portal.x)) > span / 2 - 0.18) return false;
           if (!state.openDoors.has(doorStateId(roomIdNow, door.id))) return false;
           if (door.lockedBy && !state.items.has(door.lockedBy)) return false;
@@ -1571,7 +1792,9 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             startStoryLines([TRANSLATIONS[language].story.yumo_intro_1, TRANSLATIONS[language].story.yumo_intro_2, TRANSLATIONS[language].story.yumo_intro_3, TRANSLATIONS[language].story.yumo_intro_4]);
           }
         }
-        camera.position.y = PLAYER_HEIGHT;
+        const targetEyeHeight = state.crouched ? 1.08 : PLAYER_HEIGHT;
+        eyeHeight += (targetEyeHeight - eyeHeight) * Math.min(1, dt * 10);
+        camera.position.y = eyeHeight + (playerIsMoving ? Math.sin(now * (playerIsSprinting ? 0.021 : 0.015)) * (playerIsSprinting ? 0.052 : 0.025) : 0);
         camera.rotation.order = 'YXZ';
         camera.rotation.set(state.pitch, state.yaw, state.sanity < 45 ? Math.sin(now / 95) * (45 - state.sanity) * 0.00055 : 0);
         if (state.roomId !== roomIdNow) loadRoom(state.roomId);
@@ -1586,9 +1809,32 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         }
         state.damageFlash = Math.max(0, state.damageFlash - dt);
         const hunter = group?.getObjectByName('3d-hunter');
-        const hunterPresent = Boolean(hunter && state.hunterActive && state.hunterRoom === roomIdNow);
+        const hunterPresent = Boolean(hunter && state.hunterActive && state.hunterRoom === roomIdNow && !ROOMS[roomIdNow].isSafeRoom);
         if (hunter) hunter.visible = hunterPresent;
         if (hunter && hunterPresent) {
+          const gaitSpeed = state.hunterMood === 'chasing' ? 0.017 : state.hunterMood === 'searching' ? 0.01 : 0.006;
+          const gait = Math.sin(now * gaitSpeed);
+          const leftLeg = hunter.getObjectByName('hunter-leg-left');
+          const rightLeg = hunter.getObjectByName('hunter-leg-right');
+          const leftArm = hunter.getObjectByName('hunter-arm-left');
+          const rightArm = hunter.getObjectByName('hunter-arm-right');
+          if (leftLeg) leftLeg.rotation.x = gait * (state.hunterMood === 'chasing' ? 0.5 : 0.24);
+          if (rightLeg) rightLeg.rotation.x = -gait * (state.hunterMood === 'chasing' ? 0.5 : 0.24);
+          if (leftArm) leftArm.rotation.x = -gait * 0.22 - (state.hunterMood === 'chasing' ? 0.16 : 0);
+          if (rightArm) rightArm.rotation.x = gait * 0.22 - (state.hunterMood === 'chasing' ? 0.16 : 0);
+          const walkHunterToward = (targetX: number, targetZ: number, speed: number) => {
+            const dx = targetX - hunter.position.x; const dz = targetZ - hunter.position.z;
+            const length = Math.hypot(dx, dz);
+            if (length < 0.001) return;
+            const step = Math.min(length, speed * dt);
+            const roomData = ROOMS[roomIdNow];
+            const candidateX = hunter.position.x + dx / length * step;
+            const candidateZ = hunter.position.z + dz / length * step;
+            if (canHunterOccupy(roomData, solids, candidateX, candidateZ)) {
+              hunter.position.x = candidateX; hunter.position.z = candidateZ;
+            } else if (canHunterOccupy(roomData, solids, candidateX, hunter.position.z)) hunter.position.x = candidateX;
+            else if (canHunterOccupy(roomData, solids, hunter.position.x, candidateZ)) hunter.position.z = candidateZ;
+          };
           hunterToPlayer.set(camera.position.x - hunter.position.x, 0, camera.position.z - hunter.position.z);
           const distance = hunterToPlayer.length();
           if (now - lastSightCheck > 120) {
@@ -1612,11 +1858,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             if (seesPlayer) hunterTarget.set(camera.position.x, 0, camera.position.z);
             else hunterTarget.set(state.noiseX, 0, state.noiseZ);
             const speed = state.hunterMood === 'chasing' ? 3.35 + state.items.size * 0.04 : 0.82;
-            const stepX = hunterTarget.x - hunter.position.x;
-            const stepZ = hunterTarget.z - hunter.position.z;
-            const stepLen = Math.hypot(stepX, stepZ) || 1;
-            hunter.position.x += (stepX / stepLen) * speed * dt;
-            hunter.position.z += (stepZ / stepLen) * speed * dt;
+            walkHunterToward(hunterTarget.x, hunterTarget.z, speed);
           } else {
             // Quietly patrol this room's existing door route instead of homing in through walls.
             const route = ROOMS[roomIdNow].doors;
@@ -1627,13 +1869,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
               hunterTarget.set(patrolPoint.x, 0, patrolPoint.z);
               nextPatrolAt = now + 4200;
             }
-            const stepX = hunterTarget.x - hunter.position.x;
-            const stepZ = hunterTarget.z - hunter.position.z;
-            const stepLen = Math.hypot(stepX, stepZ);
-            if (stepLen > 0.35) {
-              hunter.position.x += (stepX / stepLen) * 0.68 * dt;
-              hunter.position.z += (stepZ / stepLen) * 0.68 * dt;
-            }
+            if (Math.hypot(hunterTarget.x - hunter.position.x, hunterTarget.z - hunter.position.z) > 0.35) walkHunterToward(hunterTarget.x, hunterTarget.z, 0.68);
           }
           hunter.position.y = 0.035 + Math.sin(now / 430) * 0.035;
           hunter.lookAt(camera.position.x, 1.15, camera.position.z);
@@ -1662,6 +1898,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           soundEngine.updateHeartbeat(10000, false);
           soundEngine.updateMusicState(false, false);
         }
+        if (ROOMS[roomIdNow].isSafeRoom) state.hunterMood = 'stalking';
         const roomFear = ROOMS[roomIdNow].isSafeRoom ? -1.6 : 0.12;
         const fearDrain = roomFear + (state.hunterMood === 'chasing' ? 2.3 : state.hunterMood === 'searching' ? 0.8 : 0) + (!state.torchOn ? 0.7 : 0);
         state.sanity = clamp(state.sanity - fearDrain * dt, 0, 100);
@@ -1672,6 +1909,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         }
         if (now - lastHudUpdate > 140) {
           setSanity(state.sanity);
+          setStamina(state.stamina);
+          setBattery(state.battery);
           lastHudUpdate = now;
         }
         // Proximity hint for doors / props that can be examined.
@@ -1679,7 +1918,9 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         room.doors.forEach((door) => { const p = doorPoint(door, room); if (Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 2.4) nearDoor = true; });
         centerRay.setFromCamera(new THREE.Vector2(0, 0), camera);
         const nearProp = centerRay.intersectObjects(group?.children ?? [], true).some((hit) => hit.distance < 2.8 && hit.object.userData.prop);
-        if (nearDoor || nearProp) mount.dataset.canInteract = 'true'; else delete mount.dataset.canInteract;
+        const interactionAvailable = nearDoor || nearProp;
+        if (interactionAvailable) mount.dataset.canInteract = 'true'; else delete mount.dataset.canInteract;
+        if (now - lastInteractionUpdate > 120) { setCanInteract(interactionAvailable); lastInteractionUpdate = now; }
       }
       renderer.render(scene, camera);
     };
@@ -1768,12 +2009,26 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       <div ref={mountRef} className="absolute inset-0" onClick={() => { if (active && !paused && storyLineIndex < 0 && controlMode !== 'touch' && !document.pointerLockElement) mountRef.current?.querySelector('canvas')?.requestPointerLock?.(); }} />
       <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent 34%, rgba(32,0,5,${0.24 + (100 - sanity) / 165}) 100%)` }} />
       {active && !paused && <>
-        <div className="pointer-events-none absolute left-4 top-4 w-44 sm:left-7 sm:top-6 sm:w-56">
-          <div className="mb-1 flex justify-between text-[9px] font-semibold tracking-[.24em] text-red-100/75"><span>{t.sanity}</span><span>{Math.round(sanity)}</span></div>
-          <div className="h-1 overflow-hidden bg-black/70"><div className={`h-full transition-[width] duration-300 ${sanity < 30 ? 'bg-red-500' : sanity < 60 ? 'bg-amber-300' : 'bg-stone-200'}`} style={{ width: `${sanity}%` }} /></div>
+        <div className="pointer-events-none absolute left-4 top-4 w-40 space-y-2 sm:left-7 sm:top-6 sm:w-48">
+          <div>
+            <div className="mb-1 flex justify-between text-[9px] font-semibold tracking-[.24em] text-red-100/75"><span>{t.sanity}</span><span>{Math.round(sanity)}</span></div>
+            <div className="h-1 overflow-hidden bg-black/70"><div className={`h-full transition-[width] duration-300 ${sanity < 30 ? 'bg-red-500' : sanity < 60 ? 'bg-amber-300' : 'bg-stone-200'}`} style={{ width: `${sanity}%` }} /></div>
+          </div>
+          <div>
+            <div className="mb-1 flex justify-between text-[8px] font-semibold tracking-[.2em] text-sky-100/70"><span>{language === 'en' ? 'STAMINA' : 'FÔLEGO'}</span><span>{Math.round(stamina)}</span></div>
+            <div className="h-1 overflow-hidden bg-black/70"><div className="h-full bg-sky-300/80 transition-[width] duration-150" style={{ width: `${stamina}%` }} /></div>
+          </div>
+          <div>
+            <div className="mb-1 flex justify-between text-[8px] font-semibold tracking-[.2em] text-amber-100/70"><span>{language === 'en' ? 'FLASHLIGHT' : 'LANTERNA'}</span><span>{Math.round(battery)}%</span></div>
+            <div className="h-1 overflow-hidden bg-black/70"><div className={`h-full transition-[width] duration-300 ${battery < 20 ? 'bg-red-500' : 'bg-amber-300/85'}`} style={{ width: `${battery}%` }} /></div>
+          </div>
+        </div>
+        <div className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 border border-white/10 bg-black/40 px-3 py-1 text-center text-[9px] tracking-[.2em] text-zinc-200/75 backdrop-blur-sm">
+          <span className="text-red-200/80">{language === 'en' ? `FLOOR ${ROOMS[roomId].floor ?? 1}` : `PISO ${ROOMS[roomId].floor ?? 1}`}</span><span className="mx-2 text-white/30">/</span>{TRANSLATIONS[language].rooms[roomId] ?? roomId.replaceAll('_', ' ')}
         </div>
         <button aria-label={t.menu} title={t.menu} onClick={pauseGame} className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center border border-white/20 bg-black/55 text-white/85 backdrop-blur hover:bg-red-950/80 sm:right-7 sm:top-6"><Pause className="h-4 w-4" /></button>
         <div className="pointer-events-none absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2"><i className="absolute left-1/2 top-0 h-2.5 w-px -translate-x-1/2 bg-white/70"/><i className="absolute left-0 top-1/2 h-px w-2.5 -translate-y-1/2 bg-white/70"/></div>
+        {canInteract && <div className="pointer-events-none absolute left-1/2 top-[calc(50%+16px)] -translate-x-1/2 border border-white/15 bg-black/65 px-3 py-1 text-[9px] font-semibold tracking-[.14em] text-white/90 shadow-lg backdrop-blur-sm">{controlMode === 'touch' ? t.inspect.toUpperCase() : `E · ${t.inspect.toUpperCase()}`}</div>}
         {status && <div className="pointer-events-none absolute bottom-16 left-1/2 max-w-[88vw] -translate-x-1/2 border border-white/10 bg-black/60 px-4 py-2 text-center text-xs text-zinc-100 shadow-lg backdrop-blur">{status}</div>}
       </>}
 
