@@ -22,14 +22,14 @@ const roomPoint = (x: number, y: number, w: number, h: number, room: RoomDefinit
   z: (y + h / 2 - room.height / 2) * SCALE,
 });
 
-const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; inspect: string; hide: string; noTarget: string; locked: string; objective: string; escaped: string; caught: string; resume: string; sanity: string; menu: string; hint: string }> = {
-  'pt-PT': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Procura a chave ou resolve o enigma.', objective: 'Encontra os três Selos e a Chave de Saída escondida no 5.º Piso. Mantém a sanidade.', escaped: 'A decisão foi tomada.', caught: 'A tua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', hint: 'WASD · olhar com rato · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
-  'pt-BR': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Encontre a chave ou resolva o enigma.', objective: 'Encontre os três Selos e a Chave de Saída escondida no 5.º Piso. Proteja sua sanidade.', escaped: 'A decisão foi tomada.', caught: 'Sua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', hint: 'WASD · olhar com mouse · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
-  es: { title: 'MALDICIÓN ESTUDIANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar en la escuela', back: 'Menú principal', inspect: 'Interactuar', noTarget: 'No hay nada al alcance.', locked: 'Está cerrado. Busca la llave o resuelve el enigma.', objective: 'Encuentra los tres Sellos y la Llave de Salida del quinto piso. Protege tu cordura.', escaped: 'Has tomado una decisión.', caught: 'La maldición quebró tu mente.', resume: 'Continuar', sanity: 'CORDURA', menu: 'MENÚ', hide: 'Esconderse', hint: 'WASD · mirar con ratón · E interactuar · F linterna · Shift correr · H esconderse · Esc menú' },
-  fr: { title: 'MALÉDICTION ÉTUDIANTE · 3D', subtitle: 'Académie São Silvestre · 00:00', start: "Entrer dans l'école", back: 'Menu principal', inspect: 'Interagir', noTarget: 'Rien à portée.', locked: 'C’est verrouillé. Cherchez la clé ou résolvez l’énigme.', objective: 'Trouvez les trois Sceaux et la Clé de Sortie du cinquième étage. Préservez votre santé mentale.', escaped: 'Votre décision est prise.', caught: 'La malédiction a brisé votre esprit.', resume: 'Continuer', sanity: 'SANTÉ MENTALE', menu: 'MENU', hide: 'Se cacher', hint: 'WASD · souris · E interagir · F lampe · Shift courir · H se cacher · Échap menu' },
-  en: { title: 'STUDENT CURSE · 3D', subtitle: 'São Silvestre Academy · 00:00', start: 'Enter the school', back: 'Main menu', inspect: 'Interact', noTarget: 'Nothing within reach.', locked: 'Locked. Find the key or solve the puzzle.', objective: 'Find the three Seals and the Exit Key hidden on Floor 5. Keep your sanity from breaking.', escaped: 'The choice is yours.', caught: 'The curse broke your mind.', resume: 'Continue', sanity: 'SANITY', menu: 'MENU', hide: 'Hide', hint: 'WASD · mouse look · E interact · F flashlight · Shift sprint · H hide · Esc menu' },
-  it: { title: 'MALEDIZIONE STUDENTESCA · 3D', subtitle: 'Accademia São Silvestre · 00:00', start: 'Entra nella scuola', back: 'Menu principale', inspect: 'Interagisci', noTarget: 'Niente a portata.', locked: 'È chiuso. Cerca la chiave o risolvi l’enigma.', objective: 'Trova i tre Sigilli e la Chiave di Uscita nascosta al quinto piano. Proteggi la tua sanità mentale.', escaped: 'La decisione è presa.', caught: 'La maledizione ha spezzato la tua mente.', resume: 'Continua', sanity: 'SANITÀ', menu: 'MENU', hide: 'Nascondersi', hint: 'WASD · mouse · E interagisci · F torcia · Shift corri · H nasconditi · Esc menu' },
-  'zh-CN': { title: '学生诅咒 · 3D', subtitle: '圣西尔维斯特学院 · 午夜', start: '进入学校', back: '主菜单', inspect: '互动', noTarget: '附近没有可互动的东西。', locked: '门锁着。寻找钥匙或解开谜题。', objective: '找到三枚封印和藏在五楼的出口钥匙，守住理智。', escaped: '你做出了选择。', caught: '诅咒击溃了你的心智。', resume: '继续', sanity: '理智', menu: '菜单', hide: '躲藏', hint: 'WASD移动 · 鼠标视角 · E互动 · F手电筒 · Shift奔跑 · H躲藏 · Esc菜单' },
+const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; inspect: string; hide: string; run: string; crouch: string; noTarget: string; locked: string; objective: string; escaped: string; caught: string; resume: string; sanity: string; menu: string; hint: string }> = {
+  'pt-PT': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Procura a chave ou resolve o enigma.', objective: 'Encontra os três Selos e a Chave de Saída escondida no 5.º Piso. Mantém a sanidade.', escaped: 'A decisão foi tomada.', caught: 'A tua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', run: 'Correr', crouch: 'Agachar', hint: 'WASD · olhar com rato · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
+  'pt-BR': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Encontre a chave ou resolva o enigma.', objective: 'Encontre os três Selos e a Chave de Saída escondida no 5.º Piso. Proteja sua sanidade.', escaped: 'A decisão foi tomada.', caught: 'Sua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', run: 'Correr', crouch: 'Agachar', hint: 'WASD · olhar com mouse · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
+  es: { title: 'MALDICIÓN ESTUDIANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar en la escuela', back: 'Menú principal', inspect: 'Interactuar', noTarget: 'No hay nada al alcance.', locked: 'Está cerrado. Busca la llave o resuelve el enigma.', objective: 'Encuentra los tres Sellos y la Llave de Salida del quinto piso. Protege tu cordura.', escaped: 'Has tomado una decisión.', caught: 'La maldición quebró tu mente.', resume: 'Continuar', sanity: 'CORDURA', menu: 'MENÚ', hide: 'Esconderse', run: 'Correr', crouch: 'Agacharse', hint: 'WASD · mirar con ratón · E interactuar · F linterna · Shift correr · H esconderse · Esc menú' },
+  fr: { title: 'MALÉDICTION ÉTUDIANTE · 3D', subtitle: 'Académie São Silvestre · 00:00', start: "Entrer dans l'école", back: 'Menu principal', inspect: 'Interagir', noTarget: 'Rien à portée.', locked: 'C’est verrouillé. Cherchez la clé ou résolvez l’énigme.', objective: 'Trouvez les trois Sceaux et la Clé de Sortie du cinquième étage. Préservez votre santé mentale.', escaped: 'Votre décision est prise.', caught: 'La malédiction a brisé votre esprit.', resume: 'Continuer', sanity: 'SANTÉ MENTALE', menu: 'MENU', hide: 'Se cacher', run: 'Courir', crouch: 'S’accroupir', hint: 'WASD · souris · E interagir · F lampe · Shift courir · H se cacher · Échap menu' },
+  en: { title: 'STUDENT CURSE · 3D', subtitle: 'São Silvestre Academy · 00:00', start: 'Enter the school', back: 'Main menu', inspect: 'Interact', noTarget: 'Nothing within reach.', locked: 'Locked. Find the key or solve the puzzle.', objective: 'Find the three Seals and the Exit Key hidden on Floor 5. Keep your sanity from breaking.', escaped: 'The choice is yours.', caught: 'The curse broke your mind.', resume: 'Continue', sanity: 'SANITY', menu: 'MENU', hide: 'Hide', run: 'Run', crouch: 'Crouch', hint: 'WASD · mouse look · E interact · F flashlight · Shift sprint · H hide · Esc menu' },
+  it: { title: 'MALEDIZIONE STUDENTESCA · 3D', subtitle: 'Accademia São Silvestre · 00:00', start: 'Entra nella scuola', back: 'Menu principale', inspect: 'Interagisci', noTarget: 'Niente a portata.', locked: 'È chiuso. Cerca la chiave o risolvi l’enigma.', objective: 'Trova i tre Sigilli e la Chiave di Uscita nascosta al quinto piano. Proteggi la tua sanità mentale.', escaped: 'La decisione è presa.', caught: 'La maledizione ha spezzato la tua mente.', resume: 'Continua', sanity: 'SANITÀ', menu: 'MENU', hide: 'Nascondersi', run: 'Corri', crouch: 'Accovacciati', hint: 'WASD · mouse · E interagisci · F torcia · Shift corri · H nasconditi · Esc menu' },
+  'zh-CN': { title: '学生诅咒 · 3D', subtitle: '圣西尔维斯特学院 · 午夜', start: '进入学校', back: '主菜单', inspect: '互动', noTarget: '附近没有可互动的东西。', locked: '门锁着。寻找钥匙或解开谜题。', objective: '找到三枚封印和藏在五楼的出口钥匙，守住理智。', escaped: '你做出了选择。', caught: '诅咒击溃了你的心智。', resume: '继续', sanity: '理智', menu: '菜单', hide: '躲藏', run: '奔跑', crouch: '蹲下', hint: 'WASD移动 · 鼠标视角 · E互动 · F手电筒 · Shift奔跑 · H躲藏 · Esc菜单' },
 };
 
 function isDescendantOf(object: THREE.Object3D, parent: THREE.Object3D): boolean {
@@ -56,20 +56,16 @@ function propColor(type: string): number {
   if (/light|lamp|candle|exit_sign/i.test(type)) return 0x88683a;
   return 0x4b4140;
 }
-function readableProp(prop: WorldProp): string {
-  return prop.type.replaceAll('_', ' ').replace(/\b\w/g, (s) => s.toUpperCase());
-}
-
 function buildHunter(): THREE.Group {
   const hunter = new THREE.Group();
   hunter.name = '3d-hunter';
-  // The stalker is the academy's male caretaker: a broad, heavy work uniform,
-  // peaked service cap, brass keys and an old lantern make the silhouette unmistakable.
-  const coat = new THREE.MeshStandardMaterial({ color: 0x202733, roughness: 0.96, emissive: 0x080b10, emissiveIntensity: 0.22 });
-  const trousers = new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 1 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0x55504c, roughness: 1 });
-  const brass = new THREE.MeshStandardMaterial({ color: 0x9a7840, metalness: 0.6, roughness: 0.42, emissive: 0x301d08, emissiveIntensity: 0.16 });
-  const bone = new THREE.MeshStandardMaterial({ color: 0x131419, roughness: 1 });
+  // A human adult caretaker in worn work clothes, built as a restrained spectral figure.
+  // Natural proportions, fabric tones and a practical cap distinguish him from a cartoon mascot.
+  const coat = new THREE.MeshStandardMaterial({ color: 0x46504a, roughness: 0.98, transparent: true, opacity: 0.84, emissive: 0x111713, emissiveIntensity: 0.12 });
+  const trousers = new THREE.MeshStandardMaterial({ color: 0x343a37, roughness: 1, transparent: true, opacity: 0.88 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0x9b9b8e, roughness: 0.96, transparent: true, opacity: 0.85 });
+  const leather = new THREE.MeshStandardMaterial({ color: 0x34332e, roughness: 0.96 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0x88764d, metalness: 0.45, roughness: 0.58 });
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, scale?: [number, number, number]) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -79,43 +75,62 @@ function buildHunter(): THREE.Group {
     hunter.add(mesh);
     return mesh;
   };
-  // Heavy coat and square shoulders, with an unmistakably adult male workwear shape.
-  add(new THREE.CylinderGeometry(0.3, 0.34, 0.92, 8), coat, 0, 1.22, 0);
-  add(new THREE.BoxGeometry(0.76, 0.23, 0.34), coat, 0, 1.56, 0);
-  add(new THREE.BoxGeometry(0.07, 0.64, 0.045), brass, 0, 1.24, 0.31);
-  add(new THREE.BoxGeometry(0.48, 0.12, 0.08), brass, 0, 0.85, 0.24);
-  for (const x of [-0.16, 0.16]) {
-    add(new THREE.CylinderGeometry(0.14, 0.16, 0.86, 7), trousers, x, 0.43, 0);
-    add(new THREE.BoxGeometry(0.22, 0.16, 0.39), bone, x, 0.09, 0.045);
-  }
+
+  // Work boots and straight-legged trousers give a grounded adult silhouette.
   for (const side of [-1, 1]) {
-    const arm = add(new THREE.CylinderGeometry(0.095, 0.105, 0.82, 7), coat, side * 0.43, 1.15, 0);
-    arm.rotation.z = side * -0.14;
-    add(new THREE.SphereGeometry(0.11, 8, 6), skin, side * 0.49, 0.72, 0.07);
+    add(new THREE.CapsuleGeometry(0.105, 0.52, 4, 8), trousers, side * 0.15, 0.48, 0);
+    add(new THREE.BoxGeometry(0.23, 0.13, 0.37), leather, side * 0.15, 0.09, 0.055);
   }
-  add(new THREE.SphereGeometry(0.245, 10, 8), skin, 0, 1.86, 0.015, [0.92, 1.08, 0.92]);
-  // Deep cap brim and crown: no hood or long hair that could read as a female ghost.
-  add(new THREE.CylinderGeometry(0.19, 0.22, 0.12, 9), coat, 0, 2.09, 0);
-  add(new THREE.CylinderGeometry(0.15, 0.18, 0.2, 9), coat, 0, 2.19, -0.015);
-  add(new THREE.BoxGeometry(0.27, 0.035, 0.15), bone, 0, 2.105, 0.15);
-  add(new THREE.BoxGeometry(0.075, 0.075, 0.025), brass, 0, 2.19, 0.17);
-  // One dim red eye-glint and a thick moustache preserve a threatening, unmistakably male face.
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2734 });
-  for (const x of [-0.082, 0.082]) add(new THREE.SphereGeometry(0.027, 6, 5), eyeMat, x, 1.88, 0.231);
-  add(new THREE.BoxGeometry(0.15, 0.035, 0.035), bone, 0, 1.79, 0.238);
-  // Service keys and a storm lantern hang at his right side.
-  for (let i = 0; i < 3; i++) {
-    const key = add(new THREE.TorusGeometry(0.045, 0.012, 5, 10), brass, 0.39 + i * 0.035, 0.68 - i * 0.09, 0.13);
+  // Slightly stooped, broad-shouldered work coat—not a flared or ink-like costume.
+  add(new THREE.CylinderGeometry(0.31, 0.34, 0.76, 14), coat, 0, 1.17, 0);
+  add(new THREE.SphereGeometry(0.31, 12, 10), coat, 0, 1.51, 0, [1.16, 0.48, 0.78]);
+  add(new THREE.BoxGeometry(0.055, 0.54, 0.025), brass, 0, 1.19, 0.305);
+  for (const y of [1.38, 1.22, 1.06]) add(new THREE.SphereGeometry(0.022, 7, 6), brass, 0, y, 0.32);
+  add(new THREE.BoxGeometry(0.62, 0.09, 0.36), leather, 0, 0.8, 0.015);
+  add(new THREE.BoxGeometry(0.13, 0.11, 0.04), brass, 0, 0.8, 0.21);
+
+  // Work sleeves hang naturally at his sides; hands remain pale and visibly human.
+  for (const side of [-1, 1]) {
+    const sleeve = add(new THREE.CapsuleGeometry(0.082, 0.46, 4, 8), coat, side * 0.39, 1.18, 0);
+    sleeve.rotation.z = side * -0.2;
+    add(new THREE.SphereGeometry(0.085, 10, 8), skin, side * 0.47, 0.83, 0.045);
+  }
+  // Older male face: temples, nose, subtle grey moustache and shadowed sockets—no mascot eyes.
+  add(new THREE.SphereGeometry(0.205, 16, 12), skin, 0, 1.79, 0.005, [0.88, 1.12, 0.88]);
+  for (const side of [-1, 1]) {
+    add(new THREE.SphereGeometry(0.035, 8, 6), skin, side * 0.19, 1.79, 0.005);
+    add(new THREE.SphereGeometry(0.022, 8, 6), leather, side * 0.078, 1.81, 0.184);
+    add(new THREE.BoxGeometry(0.085, 0.025, 0.035), leather, side * 0.078, 1.855, 0.185);
+    add(new THREE.SphereGeometry(0.05, 8, 6), skin, side * 0.17, 1.72, -0.015, [0.5, 1, 0.45]);
+  }
+  const nose = add(new THREE.ConeGeometry(0.045, 0.14, 8), skin, 0, 1.77, 0.2);
+  nose.rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.105, 0.018, 0.025), leather, 0, 1.695, 0.18);
+  add(new THREE.BoxGeometry(0.12, 0.025, 0.018), skin, 0, 1.67, 0.176);
+  // A simple caretaker's cap, part of his uniform rather than a cartoon character feature.
+  const cap = new THREE.MeshStandardMaterial({ color: 0x414640, roughness: 1, transparent: true, opacity: 0.88 });
+  add(new THREE.SphereGeometry(0.185, 12, 8), cap, 0, 1.965, -0.01, [1, 0.46, 0.92]);
+  add(new THREE.CylinderGeometry(0.18, 0.2, 0.045, 12), cap, 0, 1.94, 0);
+  add(new THREE.BoxGeometry(0.22, 0.025, 0.12), cap, 0, 1.925, 0.13);
+
+  // A small ring of service keys and a dim old lantern signal his job without extra lore.
+  const keyRing = add(new THREE.TorusGeometry(0.055, 0.012, 6, 12), brass, 0.28, 0.76, 0.2);
+  keyRing.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 2; i++) {
+    const key = add(new THREE.TorusGeometry(0.035, 0.009, 5, 10), brass, 0.28 + i * 0.05, 0.69 - i * 0.05, 0.2);
     key.rotation.x = Math.PI / 2;
   }
-  add(new THREE.BoxGeometry(0.16, 0.2, 0.14), bone, -0.55, 0.64, 0.12);
-  add(new THREE.CylinderGeometry(0.045, 0.055, 0.16, 7), brass, -0.55, 0.82, 0.12);
-  const lanternGlow = new THREE.PointLight(0xff5530, 0.45, 2.8);
-  lanternGlow.position.set(-0.55, 0.7, 0.16);
+  add(new THREE.BoxGeometry(0.13, 0.17, 0.12), leather, -0.5, 0.7, 0.1);
+  add(new THREE.CylinderGeometry(0.04, 0.05, 0.14, 8), brass, -0.5, 0.86, 0.1);
+  const lanternWindow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.065), new THREE.MeshBasicMaterial({ color: 0xe3b87a, transparent: true, opacity: 0.55 }));
+  lanternWindow.position.set(-0.5, 0.7, 0.17);
+  hunter.add(lanternWindow);
+  const lanternGlow = new THREE.PointLight(0xd7a86a, 0.22, 2.2);
+  lanternGlow.position.set(-0.5, 0.7, 0.22);
   hunter.add(lanternGlow);
-  // Spectral haze anchors the figure to the floor while keeping its uniform readable.
-  const aura = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.62, 0.08, 16), new THREE.MeshBasicMaterial({ color: 0x32171b, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
-  aura.position.y = 0.025;
+  // A restrained, cool ground haze keeps the ghost visible in darkness without an ink silhouette.
+  const aura = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 0.035, 20), new THREE.MeshBasicMaterial({ color: 0x80948b, transparent: true, opacity: 0.14, side: THREE.DoubleSide }));
+  aura.position.y = 0.02;
   hunter.add(aura);
   hunter.visible = false;
   return hunter;
@@ -157,6 +172,43 @@ function floorTexture(style: string, repeatX: number, repeatY: number): THREE.Ca
     texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     FLOOR_TEXTURES.set(style, texture);
+  }
+  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeatX, repeatY);
+  return texture;
+}
+
+const WALL_TEXTURES = new Map<string, THREE.CanvasTexture>();
+function wallTexture(style: string, repeatX: number, repeatY: number): THREE.CanvasTexture {
+  let texture = WALL_TEXTURES.get(style);
+  if (!texture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const plaster = style === 'wood' ? '#73675a' : style === 'tile' ? '#696d6a' : style === 'stone' ? '#625b58' : '#77716a';
+      ctx.fillStyle = plaster; ctx.fillRect(0, 0, 256, 256);
+      // Faded school wainscoting and a painted dado rail, weathered rather than graphic.
+      ctx.fillStyle = 'rgba(39,35,34,.42)'; ctx.fillRect(0, 178, 256, 78);
+      ctx.fillStyle = 'rgba(176,158,133,.27)'; ctx.fillRect(0, 174, 256, 5);
+      ctx.fillStyle = 'rgba(14,15,16,.22)'; ctx.fillRect(0, 183, 256, 3);
+      for (let x = 0; x <= 256; x += 64) {
+        ctx.fillStyle = 'rgba(18,19,19,.18)'; ctx.fillRect(x, 188, 2, 68);
+        ctx.fillStyle = 'rgba(175,164,145,.07)'; ctx.fillRect(x + 4, 192, 54, 60);
+      }
+      let seed = style.split('').reduce((sum, char) => sum + char.charCodeAt(0), 73);
+      for (let i = 0; i < 1800; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const x = (seed / 4294967296) * 256;
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const y = (seed / 4294967296) * 256;
+        ctx.fillStyle = `rgba(${y > 178 ? '12,11,11' : '225,217,202'},${0.018 + (seed / 4294967296) * 0.055})`;
+        ctx.fillRect(x, y, 1 + (seed % 3), 1 + (seed % 2));
+      }
+    }
+    texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    WALL_TEXTURES.set(style, texture);
   }
   texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX, repeatY);
@@ -483,37 +535,7 @@ function buildYumo(): THREE.Group {
   return npc;
 }
 
-const ROOM_SIGN_TEXTURES = new Map<string, THREE.CanvasTexture>();
-function roomSignTexture(roomId: RoomId, language: Language, floorNumber: number): THREE.CanvasTexture {
-  const key = `${language}:${roomId}:${floorNumber}`;
-  const cached = ROOM_SIGN_TEXTURES.get(key);
-  if (cached) return cached;
-  const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 192;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#16191d'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = '#a88b59'; ctx.lineWidth = 8; ctx.strokeRect(7, 7, canvas.width - 14, canvas.height - 14);
-    ctx.fillStyle = '#b79a67'; ctx.font = '600 27px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('ACADEMIA SÃO SILVESTRE', 28, 47);
-    const floorLabel = language === 'en' ? `FLOOR ${floorNumber}` : language === 'es' ? `PLANTA ${floorNumber}` : language === 'fr' ? `ÉTAGE ${floorNumber}` : `PISO ${floorNumber}`;
-    ctx.font = '600 23px sans-serif'; ctx.textAlign = 'right'; ctx.fillText(floorLabel, canvas.width - 28, 47);
-    let label = TRANSLATIONS[language]?.rooms?.[roomId] ?? roomId.replaceAll('_', ' ');
-    label = label.toLocaleUpperCase(language);
-    let fontSize = 57;
-    ctx.textAlign = 'center';
-    do { ctx.font = `700 ${fontSize}px sans-serif`; if (ctx.measureText(label).width <= canvas.width - 64) break; fontSize -= 2; } while (fontSize > 27);
-    ctx.fillStyle = '#eee7dc';
-    ctx.fillText(label, canvas.width / 2, 132, canvas.width - 64);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  ROOM_SIGN_TEXTURES.set(key, texture);
-  return texture;
-}
-
-function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, language: Language): { group: THREE.Group; solids: WorldProp[] } {
+function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { group: THREE.Group; solids: WorldProp[] } {
   const room = ROOMS[roomId];
   const group = new THREE.Group();
   group.name = `3d-room-${roomId}`;
@@ -528,7 +550,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, lan
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = WALL_HEIGHT;
   group.add(ceiling);
-  const wallMat = new THREE.MeshStandardMaterial({ color: room.floor && room.floor > 1 ? 0x29252a : 0x342d2e, roughness: 0.98, side: THREE.DoubleSide });
+  const wallMat = new THREE.MeshStandardMaterial({ color: room.floor && room.floor > 1 ? 0xb5aa9a : 0xc5b9a5, map: wallTexture(room.floorStyle, Math.max(1, room.width / 8), Math.max(1, room.height / 4)), roughness: 0.96, side: THREE.DoubleSide });
   const addWall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
     mesh.position.set(x, y, z);
@@ -591,14 +613,6 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, lan
       group.add(glow);
     });
   }
-  // Every room gets a readable school-style wayfinding plaque, translated like the HUD.
-  const floorNumber = room.floor ?? (/^f([2-5])_/.exec(String(roomId)) ? Number(/^f([2-5])_/.exec(String(roomId))?.[1]) : 1);
-  const plaque = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.88, 0.12), new THREE.MeshStandardMaterial({ color: 0x201d1b, roughness: 0.72 }));
-  plaque.position.set(0, 3.28, -depth / 2 + 0.27);
-  group.add(plaque);
-  const plaqueFace = new THREE.Mesh(new THREE.PlaneGeometry(3.27, 0.7), new THREE.MeshBasicMaterial({ map: roomSignTexture(roomId, language, floorNumber), toneMapped: false }));
-  plaqueFace.position.set(0, 3.28, -depth / 2 + 0.34);
-  group.add(plaqueFace);
   // Low, broken-looking ceiling lamps and cool moonlit pools retain enough visibility to navigate.
   room.lights.forEach((light, i) => {
     const p = roomPoint(light.x, light.y, 0.3, 0.3, room);
@@ -881,7 +895,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     if (action.startsWith('trigger_secret_')) {
       const flag = action.replace('trigger_', '');
       game.items.add(flag);
-      showStatus(language === 'en' ? 'A hidden mechanism clicks somewhere nearby.' : 'Um mecanismo secreto range atrás da parede.');
       soundEngine.playSecretPassage();
       return;
     }
@@ -894,10 +907,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       soundEngine.playItemPickup();
       return;
     }
+    // Record inspected scenery silently; never expose secret or hide-spot labels in the HUD.
     game.records.add(key);
-    const label = readableProp(prop);
-    const extra = prop.isSecretTrigger ? ' · SECRET' : prop.isHideSpot ? ' · HIDE SPOT' : prop.hasJumpscare ? ' · ...' : '';
-    showStatus(`${label}${extra}`);
   }, [language, openGate, showStatus, t.noTarget, t.locked]);
 
   const cameraState = useRef<THREE.PerspectiveCamera | null>(null);
@@ -1014,6 +1025,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const ambient = new THREE.AmbientLight(0x828b99, 0.34);
     scene.add(ambient);
     let roomIdNow: RoomId = 'atrium';
+    let patrolDoorIndex = 0;
+    let nextPatrolAt = 0;
     let group: THREE.Group | null = null;
     let solids: WorldProp[] = [];
     const loadRoom = (id: RoomId) => {
@@ -1023,7 +1036,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((m) => m.dispose()); else object.material.dispose(); }
         });
       }
-      const built = buildRoom(scene, id, stateRef.current.visited, language);
+      const built = buildRoom(scene, id, stateRef.current.visited);
       group = built.group;
       const hunter = group.getObjectByName('3d-hunter');
       const room = ROOMS[id];
@@ -1033,6 +1046,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       }
       roomGroupState.current = group;
       solids = built.solids;
+      patrolDoorIndex = 0;
+      nextPatrolAt = 0;
       roomIdNow = id;
     };
     loadRoom('atrium');
@@ -1062,7 +1077,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const right = new THREE.Vector3();
     const previousPosition = new THREE.Vector3();
     const hunterToPlayer = new THREE.Vector3();
-    const playerFacing = new THREE.Vector3();
     const hunterTarget = new THREE.Vector3();
     const sightDirection = new THREE.Vector3();
     const sightRay = new THREE.Raycaster();
@@ -1194,32 +1208,44 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             hunterHasSight = !sightRay.intersectObjects(group?.children ?? [], true).some((hit) => hit.distance < lineDistance - 0.55 && !isDescendantOf(hit.object, hunter));
             lastSightCheck = now;
           }
-          const seesPlayer = hunterHasSight && !state.hidden && distance < (state.crouched ? 5.5 : sprinting ? 17 : 11);
+          const visibilityRange = state.crouched
+            ? (state.torchOn ? 5.5 : 3.8)
+            : sprinting
+              ? (state.torchOn ? 19 : 15)
+              : (state.torchOn ? 14 : 9.5);
+          const seesPlayer = hunterHasSight && !state.hidden && distance < visibilityRange;
           const heardPlayer = state.noiseTimer > 0;
           const nextMood = seesPlayer ? 'chasing' : heardPlayer ? 'searching' : 'stalking';
           if (state.hunterMood !== nextMood) state.hunterMood = nextMood;
-          const beamDirection = camera.getWorldDirection(playerFacing);
           hunterToPlayer.normalize();
-          const litByFlashlight = hunterHasSight && state.torchOn && distance < 14 && beamDirection.dot(hunterToPlayer) > 0.91;
           if (seesPlayer || heardPlayer) {
             if (seesPlayer) hunterTarget.set(camera.position.x, 0, camera.position.z);
             else hunterTarget.set(state.noiseX, 0, state.noiseZ);
-            const speed = state.hunterMood === 'chasing' ? 2.65 + state.items.size * 0.08 : 0.82;
-            if (!litByFlashlight) {
-              const stepX = hunterTarget.x - hunter.position.x;
-              const stepZ = hunterTarget.z - hunter.position.z;
-              const stepLen = Math.hypot(stepX, stepZ) || 1;
-              hunter.position.x += (stepX / stepLen) * speed * dt;
-              hunter.position.z += (stepZ / stepLen) * speed * dt;
-            }
-          } else if (!litByFlashlight) {
-            hunterTarget.set(camera.position.x, 0, camera.position.z);
+            const speed = state.hunterMood === 'chasing' ? 3.35 + state.items.size * 0.04 : 0.82;
             const stepX = hunterTarget.x - hunter.position.x;
             const stepZ = hunterTarget.z - hunter.position.z;
             const stepLen = Math.hypot(stepX, stepZ) || 1;
-            hunter.position.x += (stepX / stepLen) * (0.42 + state.items.size * 0.04) * dt;
-            hunter.position.z += (stepZ / stepLen) * (0.42 + state.items.size * 0.04) * dt;
+            hunter.position.x += (stepX / stepLen) * speed * dt;
+            hunter.position.z += (stepZ / stepLen) * speed * dt;
+          } else {
+            // Quietly patrol this room's existing door route instead of homing in through walls.
+            const route = ROOMS[roomIdNow].doors;
+            if (route.length && now >= nextPatrolAt) {
+              patrolDoorIndex = (patrolDoorIndex + 1) % route.length;
+              const patrolDoor = route[patrolDoorIndex];
+              const patrolPoint = roomPoint(patrolDoor.x, patrolDoor.y, patrolDoor.w, patrolDoor.h, ROOMS[roomIdNow]);
+              hunterTarget.set(patrolPoint.x, 0, patrolPoint.z);
+              nextPatrolAt = now + 4200;
+            }
+            const stepX = hunterTarget.x - hunter.position.x;
+            const stepZ = hunterTarget.z - hunter.position.z;
+            const stepLen = Math.hypot(stepX, stepZ);
+            if (stepLen > 0.35) {
+              hunter.position.x += (stepX / stepLen) * 0.68 * dt;
+              hunter.position.z += (stepZ / stepLen) * 0.68 * dt;
+            }
           }
+          hunter.position.y = 0.035 + Math.sin(now / 430) * 0.035;
           hunter.lookAt(camera.position.x, 1.15, camera.position.z);
           const currentDistance = Math.hypot(camera.position.x - hunter.position.x, camera.position.z - hunter.position.z);
           soundEngine.updateHeartbeat(currentDistance * 48, false);
@@ -1363,9 +1389,11 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
       {controlMode === 'touch' && active && !paused && storyLineIndex < 0 && <div className="absolute inset-0 pointer-events-none">
         <div className="pointer-events-none absolute bottom-10 left-7 flex h-28 w-28 items-center justify-center rounded-full border border-white/20 bg-black/25 sm:bottom-14 sm:left-12 sm:h-36 sm:w-36"><div className="h-9 w-9 rounded-full border border-white/20 bg-white/10" /></div>
-        <div className="pointer-events-auto absolute bottom-10 right-5 flex flex-col gap-2 sm:bottom-14 sm:right-10">
+        <div className="pointer-events-auto absolute bottom-10 right-5 grid grid-cols-2 gap-2 sm:bottom-14 sm:right-10">
           <button aria-label={t.inspect} onPointerDown={(e) => { e.preventDefault(); interact(); }} className="flex h-12 w-12 items-center justify-center rounded-full border border-red-200/40 bg-red-950/75 text-xs font-bold shadow-lg">E</button>
           <button aria-label={t.hide} onPointerDown={(e) => { e.preventDefault(); toggleHide(); }} className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-100/20 bg-zinc-900/80 text-xs font-bold">H</button>
+          <button aria-label={t.crouch} title={t.crouch} onPointerDown={(e) => { e.preventDefault(); touchCrouchRef.current = true; }} onPointerUp={() => { touchCrouchRef.current = false; }} onPointerCancel={() => { touchCrouchRef.current = false; }} className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-100/20 bg-zinc-900/80 text-xs font-bold active:border-sky-200/40 active:bg-sky-950/80">C</button>
+          <button aria-label={t.run} title={t.run} onPointerDown={(e) => { e.preventDefault(); touchSprintRef.current = true; }} onPointerUp={() => { touchSprintRef.current = false; }} onPointerCancel={() => { touchSprintRef.current = false; }} className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-100/20 bg-zinc-900/80 text-[9px] font-bold">R</button>
           <button aria-label={t.inspect} onPointerDown={(e) => { e.preventDefault(); toggleTorch(); }} className={`flex h-11 w-11 items-center justify-center rounded-full border ${torchOn ? 'border-amber-100/30 bg-amber-950/75' : 'border-zinc-100/15 bg-zinc-950/75'}`}><Flashlight className="h-4 w-4" /></button>
         </div>
       </div>}
