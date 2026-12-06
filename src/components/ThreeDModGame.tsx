@@ -1067,6 +1067,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const [caught, setCaught] = useState(false);
   const [damageFlash, setDamageFlash] = useState(false);
   const [runEpoch, setRunEpoch] = useState(0);
+  const [webglError, setWebglError] = useState(false);
 
   const showStatus = useCallback((message: string) => {
     stateRef.current.status = message;
@@ -1653,7 +1654,15 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const spawn = roomPoint(initialRoom.spawnX, initialRoom.spawnY, 0, 0, initialRoom);
     camera.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
     cameraState.current = camera;
-    const renderer = new THREE.WebGLRenderer({ antialias: controlMode !== 'touch', alpha: false, powerPreference: 'high-performance' });
+    setWebglError(false);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: controlMode !== 'touch', alpha: false, powerPreference: 'high-performance' });
+    } catch (error) {
+      console.error('Não foi possível inicializar o renderer WebGL do jogo 3D:', error);
+      setWebglError(true);
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, controlMode === 'touch' ? 1.1 : 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2252,6 +2261,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     <div className="fixed inset-0 z-[100] overflow-hidden bg-[#08090d] text-white select-none" style={{ touchAction: 'none' }}>
       <div ref={mountRef} className="absolute inset-0" onClick={() => { if (active && !paused && storyLineIndex < 0 && controlMode !== 'touch' && !document.pointerLockElement) mountRef.current?.querySelector('canvas')?.requestPointerLock?.(); }} />
       <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent 34%, rgba(32,0,5,${0.24 + (100 - sanity) / 165}) 100%)` }} />
+      {webglError && <div role="alert" className="absolute inset-0 z-[80] flex flex-col items-center justify-center gap-4 bg-[#08090d]/95 p-6 text-center">
+        <h2 className="font-display text-xl text-red-300">O jogo 3D não conseguiu iniciar</h2>
+        <p className="max-w-md text-sm leading-relaxed text-zinc-300">Este dispositivo ou esta versão da aplicação não disponibilizou WebGL. Feche outras aplicações e tente novamente; se continuar, volte ao menu.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <button type="button" onClick={() => window.location.reload()} className="min-h-11 border border-red-700 bg-red-950 px-5 text-sm font-semibold text-white">Tentar novamente</button>
+          <button type="button" onClick={onBack} className="min-h-11 border border-zinc-700 bg-zinc-900 px-5 text-sm text-zinc-200">Voltar ao menu</button>
+        </div>
+      </div>}
       {active && !paused && <>
         <div className="pointer-events-none absolute left-4 top-4 w-44 space-y-2 sm:left-7 sm:top-6 sm:w-52">
           <div className="border border-amber-200/15 bg-black/50 px-3 py-2 backdrop-blur-sm">

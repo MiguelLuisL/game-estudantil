@@ -32,6 +32,7 @@ jobs:
       - name: Validar e criar build do jogo
         run: |
           npm run lint
+          npm run validate:deferred-components
           npm run validate:lily-3d
           npm run validate:3d-mod
           npm run validate:room-collisions

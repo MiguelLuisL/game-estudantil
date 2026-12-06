@@ -89,7 +89,7 @@ import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from '.
 import { useGamepadNav } from './utils/useGamepadNav';
 
 const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
-const Lily3DStoryGame = deferComponent(() => import('./components/ThreeDModGame'), 'Lily3DStoryGame');
+const Lily3DStoryGame = deferComponent(() => import('./components/ThreeDModGame'), 'ThreeDModGame');
 const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
 const LakeStreetRoadTripScene = deferComponent(() => import('./components/LakeStreetRoadTripScene'), 'LakeStreetRoadTripScene');
 const AngryHauntGame = deferComponent(() => import('./components/minigames/AngryHauntGame'), 'AngryHauntGame');
@@ -4539,25 +4539,65 @@ const PauseOrSaveIcon: React.FC<{ saveMode: boolean }> = ({ saveMode }) =>
     <Layers className="w-8 h-8 text-red-400 shrink-0" />
   );
 
+class DeferredComponentErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  state = { error: null as Error | null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('Falha ao carregar um componente do jogo:', error);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="w-full h-[100dvh] bg-[#070709] flex flex-col items-center justify-center gap-4 p-6 text-center text-zinc-200">
+          <h1 className="font-display text-xl text-red-300">Não foi possível abrir esta parte do jogo</h1>
+          <p className="max-w-lg text-sm text-zinc-400">O carregamento falhou. Volte ao menu e tente novamente; se o erro persistir, feche e reabra a aplicação.</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="min-h-11 border border-red-700 bg-red-950 px-5 text-sm font-semibold text-white"
+          >
+            Recarregar jogo
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function deferComponent(loader: () => Promise<any>, exportName: string) {
   const LazyComponent = lazy(async () => {
     const module = await loader();
-    return { default: module[exportName] as React.ComponentType<any> };
+    const component = module[exportName];
+    if (!component) {
+      throw new Error(`O módulo carregado não exporta o componente esperado: ${exportName}`);
+    }
+    return { default: component as React.ComponentType<any> };
   });
   const DeferredComponent: React.FC<any> = (props) => (
-    <Suspense
-      fallback={
-        <div
-          className="w-full h-[100dvh] bg-[#070709] flex items-center justify-center"
-          role="status"
-          aria-label="A carregar"
-        >
-          <span className="w-8 h-8 rounded-full border-2 border-red-900 border-t-red-400 animate-spin" />
-        </div>
-      }
-    >
-      <LazyComponent {...props} />
-    </Suspense>
+    <DeferredComponentErrorBoundary>
+      <Suspense
+        fallback={
+          <div
+            className="w-full h-[100dvh] bg-[#070709] flex items-center justify-center"
+            role="status"
+            aria-label="A carregar"
+          >
+            <span className="w-8 h-8 rounded-full border-2 border-red-900 border-t-red-400 animate-spin" />
+          </div>
+        }
+      >
+        <LazyComponent {...props} />
+      </Suspense>
+    </DeferredComponentErrorBoundary>
   );
   DeferredComponent.displayName = `Deferred(${exportName})`;
   return DeferredComponent;
