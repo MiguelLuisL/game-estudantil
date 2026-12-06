@@ -63,32 +63,60 @@ function readableProp(prop: WorldProp): string {
 function buildHunter(): THREE.Group {
   const hunter = new THREE.Group();
   hunter.name = '3d-hunter';
-  const cloth = new THREE.MeshStandardMaterial({ color: 0x17151a, roughness: 1, emissive: 0x090507, emissiveIntensity: 0.4 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0x62524f, roughness: 1 });
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.45, 7), cloth);
-  body.position.y = 0.88;
-  hunter.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), skin);
-  head.position.y = 1.72;
-  hunter.add(head);
-  const hood = new THREE.Mesh(new THREE.ConeGeometry(0.31, 0.62, 7), cloth);
-  hood.position.y = 1.9;
-  hunter.add(hood);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2437 });
-  for (const x of [-0.09, 0.09]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), eyeMat);
-    eye.position.set(x, 1.72, 0.22);
-    hunter.add(eye);
+  // The stalker is the academy's male caretaker: a broad, heavy work uniform,
+  // peaked service cap, brass keys and an old lantern make the silhouette unmistakable.
+  const coat = new THREE.MeshStandardMaterial({ color: 0x202733, roughness: 0.96, emissive: 0x080b10, emissiveIntensity: 0.22 });
+  const trousers = new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 1 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0x55504c, roughness: 1 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0x9a7840, metalness: 0.6, roughness: 0.42, emissive: 0x301d08, emissiveIntensity: 0.16 });
+  const bone = new THREE.MeshStandardMaterial({ color: 0x131419, roughness: 1 });
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, scale?: [number, number, number]) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    if (scale) mesh.scale.set(...scale);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    hunter.add(mesh);
+    return mesh;
+  };
+  // Heavy coat and square shoulders, with an unmistakably adult male workwear shape.
+  add(new THREE.CylinderGeometry(0.3, 0.34, 0.92, 8), coat, 0, 1.22, 0);
+  add(new THREE.BoxGeometry(0.76, 0.23, 0.34), coat, 0, 1.56, 0);
+  add(new THREE.BoxGeometry(0.07, 0.64, 0.045), brass, 0, 1.24, 0.31);
+  add(new THREE.BoxGeometry(0.48, 0.12, 0.08), brass, 0, 0.85, 0.24);
+  for (const x of [-0.16, 0.16]) {
+    add(new THREE.CylinderGeometry(0.14, 0.16, 0.86, 7), trousers, x, 0.43, 0);
+    add(new THREE.BoxGeometry(0.22, 0.16, 0.39), bone, x, 0.09, 0.045);
   }
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.82, 6), cloth);
-    arm.position.set(side * 0.38, 0.95, 0);
-    arm.rotation.z = side * -0.2;
-    hunter.add(arm);
+    const arm = add(new THREE.CylinderGeometry(0.095, 0.105, 0.82, 7), coat, side * 0.43, 1.15, 0);
+    arm.rotation.z = side * -0.14;
+    add(new THREE.SphereGeometry(0.11, 8, 6), skin, side * 0.49, 0.72, 0.07);
   }
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.18, 6), new THREE.MeshStandardMaterial({ color: 0x09080a, roughness: 1 }));
-  base.position.y = 0.09;
-  hunter.add(base);
+  add(new THREE.SphereGeometry(0.245, 10, 8), skin, 0, 1.86, 0.015, [0.92, 1.08, 0.92]);
+  // Deep cap brim and crown: no hood or long hair that could read as a female ghost.
+  add(new THREE.CylinderGeometry(0.19, 0.22, 0.12, 9), coat, 0, 2.09, 0);
+  add(new THREE.CylinderGeometry(0.15, 0.18, 0.2, 9), coat, 0, 2.19, -0.015);
+  add(new THREE.BoxGeometry(0.27, 0.035, 0.15), bone, 0, 2.105, 0.15);
+  add(new THREE.BoxGeometry(0.075, 0.075, 0.025), brass, 0, 2.19, 0.17);
+  // One dim red eye-glint and a thick moustache preserve a threatening, unmistakably male face.
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2734 });
+  for (const x of [-0.082, 0.082]) add(new THREE.SphereGeometry(0.027, 6, 5), eyeMat, x, 1.88, 0.231);
+  add(new THREE.BoxGeometry(0.15, 0.035, 0.035), bone, 0, 1.79, 0.238);
+  // Service keys and a storm lantern hang at his right side.
+  for (let i = 0; i < 3; i++) {
+    const key = add(new THREE.TorusGeometry(0.045, 0.012, 5, 10), brass, 0.39 + i * 0.035, 0.68 - i * 0.09, 0.13);
+    key.rotation.x = Math.PI / 2;
+  }
+  add(new THREE.BoxGeometry(0.16, 0.2, 0.14), bone, -0.55, 0.64, 0.12);
+  add(new THREE.CylinderGeometry(0.045, 0.055, 0.16, 7), brass, -0.55, 0.82, 0.12);
+  const lanternGlow = new THREE.PointLight(0xff5530, 0.45, 2.8);
+  lanternGlow.position.set(-0.55, 0.7, 0.16);
+  hunter.add(lanternGlow);
+  // Spectral haze anchors the figure to the floor while keeping its uniform readable.
+  const aura = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.62, 0.08, 16), new THREE.MeshBasicMaterial({ color: 0x32171b, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
+  aura.position.y = 0.025;
+  hunter.add(aura);
   hunter.visible = false;
   return hunter;
 }
@@ -239,6 +267,12 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
       addBox(0.38, 0.045, 0.28, width * 0.22, topHeight + 0.095, 0.02, new THREE.MeshStandardMaterial({ color: 0x796d5a, roughness: 0.96 }));
       addBox(0.035, 0.05, 0.22, -width * 0.2, topHeight + 0.09, 0.1, new THREE.MeshStandardMaterial({ color: 0x9a3130, roughness: 0.92 }));
       addBox(0.045, 0.045, 0.18, -width * 0.12, topHeight + 0.09, 0.1, new THREE.MeshStandardMaterial({ color: 0x374a5e, roughness: 0.92 }));
+      if (/computer/.test(type)) {
+        const monitor = new THREE.MeshStandardMaterial({ color: 0x22282b, roughness: 0.58, metalness: 0.24 });
+        addBox(0.74, 0.5, 0.09, 0, topHeight + 0.42, -depth * 0.24, monitor);
+        addBox(0.64, 0.38, 0.025, 0, topHeight + 0.43, -depth * 0.185, new THREE.MeshStandardMaterial({ color: 0x152b36, emissive: 0x163a4a, emissiveIntensity: 0.62, roughness: 0.24 }));
+        addBox(0.38, 0.035, 0.17, 0, topHeight + 0.1, depth * 0.16, monitor);
+      }
     } else if (/lab/.test(type)) {
       for (let i = 0; i < 3; i++) {
         const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.22, 10), new THREE.MeshPhysicalMaterial({ color: 0x9ab5a0, transparent: true, opacity: 0.45, roughness: 0.16 }));
@@ -247,6 +281,71 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
         addCylinder(0.075, 0.075, 0.035, -width * 0.3 + i * width * 0.25, topHeight + 0.31, 0, darkMetal);
       }
     }
+  } else if (/bed|bunk_bed/.test(type)) {
+    const frame = new THREE.MeshStandardMaterial({ color: 0x34383a, metalness: 0.38, roughness: 0.68 });
+    const mattress = new THREE.MeshStandardMaterial({ color: /bunk/.test(type) ? 0x5b4b4a : 0x77716a, roughness: 0.98 });
+    const bedW = Math.max(1.05, width * 0.94);
+    const bedD = Math.max(1.8, depth * 0.92);
+    for (const level of /bunk/.test(type) ? [0.72, 1.82] : [0.58]) {
+      addBox(bedW, 0.13, bedD, 0, level, 0, frame);
+      addBox(bedW * 0.94, 0.2, bedD * 0.89, 0, level + 0.16, 0, mattress);
+      addBox(bedW * 0.3, 0.16, bedD * 0.18, 0, level + 0.33, -bedD * 0.31, new THREE.MeshStandardMaterial({ color: 0xb6aa99, roughness: 1 }));
+      for (const x of [-bedW * 0.43, bedW * 0.43]) for (const z of [-bedD * 0.4, bedD * 0.4]) addBox(0.09, level, 0.09, x, level / 2, z, frame);
+    }
+    if (/bunk/.test(type)) {
+      for (const x of [-bedW * 0.45, bedW * 0.45]) addBox(0.055, 0.62, bedD * 0.8, x, 1.35, 0, frame);
+      addBox(bedW, 0.05, bedD * 0.65, 0, 2.02, -bedD * 0.08, frame);
+    }
+  } else if (/sofa|pouf|stool/.test(type)) {
+    const upholstery = new THREE.MeshStandardMaterial({ color: /crimson/.test(type) ? 0x4a2027 : 0x454448, roughness: 0.98 });
+    addBox(width, 0.38, depth * 0.72, 0, 0.58, 0, upholstery);
+    addBox(width, 0.72, 0.2, 0, 0.92, -depth * 0.34, upholstery);
+    for (const x of [-width * 0.45, width * 0.45]) addBox(0.18, 0.38, depth * 0.78, x, 0.7, 0, upholstery);
+    for (const x of [-width * 0.36, width * 0.36]) addBox(0.08, 0.24, 0.08, x, 0.12, 0, darkMetal);
+  } else if (/janitor_cart/.test(type)) {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x3e4849, metalness: 0.48, roughness: 0.52 });
+    const bucket = new THREE.MeshStandardMaterial({ color: 0x6c2927, metalness: 0.18, roughness: 0.64 });
+    addBox(width * 0.8, 0.18, depth * 0.72, 0, 0.68, 0, steel);
+    addBox(width * 0.68, 0.48, depth * 0.62, 0, 0.36, 0, bucket);
+    addBox(0.08, 0.75, 0.08, -width * 0.38, 1.12, -depth * 0.28, steel);
+    addBox(0.08, 0.75, 0.08, width * 0.38, 1.12, -depth * 0.28, steel);
+    addBox(width * 0.84, 0.08, 0.08, 0, 1.48, -depth * 0.28, steel);
+    for (const x of [-width * 0.32, width * 0.32]) {
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 6, 12), darkMetal);
+      wheel.position.set(x, 0.18, depth * 0.34); wheel.rotation.y = Math.PI / 2; group.add(wheel);
+    }
+    const mop = addCylinder(0.025, 0.03, 1.55, width * 0.25, 0.9, depth * 0.15, wood, 6);
+    mop.rotation.z = -0.18;
+    for (let i = 0; i < 5; i++) addBox(0.045, 0.28, 0.04, width * 0.25 + (i - 2) * 0.045, 0.13, depth * 0.15, trim);
+  } else if (/computer|server_rack|copier_machine|cash_register|tv_console|vending_machine|rotary_phone|smartphone_prop/.test(type)) {
+    const casing = new THREE.MeshStandardMaterial({ color: /server|copier/.test(type) ? 0x33383b : 0x292d31, metalness: 0.28, roughness: 0.62 });
+    const screen = new THREE.MeshStandardMaterial({ color: 0x172a32, emissive: /phone|computer|tv/.test(type) ? 0x17384a : 0x080a0b, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.12 });
+    if (/phone|smartphone/.test(type)) {
+      addBox(width * 0.46, 0.12, depth * 0.82, 0, 0.08, 0, casing);
+      addBox(width * 0.39, 0.025, depth * 0.62, 0, 0.1, 0, screen);
+    } else if (/computer|server|copier|tv/.test(type)) {
+      addBox(width, Math.max(0.9, tall * 0.75), depth * 0.78, 0, Math.max(0.62, tall * 0.4), 0, casing);
+      if (/computer/.test(type)) {
+        addBox(width * 0.68, 0.52, 0.1, 0, 1.52, depth * 0.24, casing);
+        addBox(width * 0.6, 0.4, 0.025, 0, 1.53, depth * 0.3, screen);
+        addBox(width * 0.32, 0.035, depth * 0.27, 0, 1.12, depth * 0.2, casing);
+      } else if (/server/.test(type)) {
+        for (let y = 0.3; y < tall * 0.75; y += 0.25) {
+          addBox(width * 0.75, 0.035, 0.04, 0, y, depth * 0.42, darkMetal);
+          addBox(0.07, 0.04, 0.025, -width * 0.27, y, depth * 0.45, new THREE.MeshStandardMaterial({ color: 0x4d8b71, emissive: 0x1a5032, emissiveIntensity: 0.8 }));
+        }
+      } else addBox(width * 0.76, tall * 0.48, 0.04, 0, tall * 0.55, depth * 0.42, screen);
+    } else {
+      addBox(width, 1.45, depth * 0.8, 0, 0.76, 0, casing);
+      addBox(width * 0.77, 0.48, 0.04, 0, 1.12, depth * 0.42, screen);
+      addBox(width * 0.52, 0.12, 0.08, 0, 0.18, depth * 0.44, trim);
+    }
+  } else if (/bathroom_sink|water_fountain|fountain|special_fountain/.test(type)) {
+    const porcelain = new THREE.MeshStandardMaterial({ color: /fountain/.test(type) ? 0x56676c : 0x9d9a8c, roughness: 0.34, metalness: 0.12 });
+    addBox(width * 0.82, 0.15, depth * 0.7, 0, 0.88, 0, porcelain);
+    addBox(width * 0.62, 0.11, depth * 0.5, 0, 0.98, 0, new THREE.MeshStandardMaterial({ color: 0x25383d, roughness: 0.25, metalness: 0.18 }));
+    addCylinder(0.035, 0.045, 0.42, 0, 1.17, -depth * 0.22, darkMetal, 8);
+    addBox(width * 0.67, 0.08, depth * 0.62, 0, 0.08, 0, porcelain);
   } else if (/chair|seat|pew/.test(type)) {
     const seatW = Math.min(0.72, width * 0.8);
     addBox(seatW, 0.12, Math.max(0.48, depth * 0.7), 0, 0.54, 0, wood);
@@ -384,7 +483,37 @@ function buildYumo(): THREE.Group {
   return npc;
 }
 
-function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { group: THREE.Group; solids: WorldProp[] } {
+const ROOM_SIGN_TEXTURES = new Map<string, THREE.CanvasTexture>();
+function roomSignTexture(roomId: RoomId, language: Language, floorNumber: number): THREE.CanvasTexture {
+  const key = `${language}:${roomId}:${floorNumber}`;
+  const cached = ROOM_SIGN_TEXTURES.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#16191d'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#a88b59'; ctx.lineWidth = 8; ctx.strokeRect(7, 7, canvas.width - 14, canvas.height - 14);
+    ctx.fillStyle = '#b79a67'; ctx.font = '600 27px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('ACADEMIA SÃO SILVESTRE', 28, 47);
+    const floorLabel = language === 'en' ? `FLOOR ${floorNumber}` : language === 'es' ? `PLANTA ${floorNumber}` : language === 'fr' ? `ÉTAGE ${floorNumber}` : `PISO ${floorNumber}`;
+    ctx.font = '600 23px sans-serif'; ctx.textAlign = 'right'; ctx.fillText(floorLabel, canvas.width - 28, 47);
+    let label = TRANSLATIONS[language]?.rooms?.[roomId] ?? roomId.replaceAll('_', ' ');
+    label = label.toLocaleUpperCase(language);
+    let fontSize = 57;
+    ctx.textAlign = 'center';
+    do { ctx.font = `700 ${fontSize}px sans-serif`; if (ctx.measureText(label).width <= canvas.width - 64) break; fontSize -= 2; } while (fontSize > 27);
+    ctx.fillStyle = '#eee7dc';
+    ctx.fillText(label, canvas.width / 2, 132, canvas.width - 64);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  ROOM_SIGN_TEXTURES.set(key, texture);
+  return texture;
+}
+
+function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, language: Language): { group: THREE.Group; solids: WorldProp[] } {
   const room = ROOMS[roomId];
   const group = new THREE.Group();
   group.name = `3d-room-${roomId}`;
@@ -462,6 +591,14 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { 
       group.add(glow);
     });
   }
+  // Every room gets a readable school-style wayfinding plaque, translated like the HUD.
+  const floorNumber = room.floor ?? (/^f([2-5])_/.exec(String(roomId)) ? Number(/^f([2-5])_/.exec(String(roomId))?.[1]) : 1);
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.88, 0.12), new THREE.MeshStandardMaterial({ color: 0x201d1b, roughness: 0.72 }));
+  plaque.position.set(0, 3.28, -depth / 2 + 0.27);
+  group.add(plaque);
+  const plaqueFace = new THREE.Mesh(new THREE.PlaneGeometry(3.27, 0.7), new THREE.MeshBasicMaterial({ map: roomSignTexture(roomId, language, floorNumber), toneMapped: false }));
+  plaqueFace.position.set(0, 3.28, -depth / 2 + 0.34);
+  group.add(plaqueFace);
   // Low, broken-looking ceiling lamps and cool moonlit pools retain enough visibility to navigate.
   room.lights.forEach((light, i) => {
     const p = roomPoint(light.x, light.y, 0.3, 0.3, room);
@@ -470,7 +607,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>): { 
     group.add(fixture);
     const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.48), new THREE.MeshStandardMaterial({ color: 0x9b9b8d, emissive: i % 2 ? 0x8a4b24 : 0x53758d, emissiveIntensity: 0.3, roughness: 0.45 }));
     diffuser.position.set(p.x, WALL_HEIGHT - 0.08, p.z); group.add(diffuser);
-    const lamp = new THREE.PointLight(i % 2 ? 0xd18a53 : 0x89a9ca, 1.25, 7.4, 2.2);
+    const lamp = new THREE.PointLight(i % 2 ? 0xd18a53 : 0x89a9ca, 1.8, 9.2, 2.0);
     lamp.position.set(p.x, WALL_HEIGHT - 0.4, p.z);
     group.add(lamp);
   });
@@ -822,8 +959,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     if (!mount) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x09090d);
-    scene.fog = new THREE.FogExp2(0x09090d, 0.014);
-    scene.add(new THREE.HemisphereLight(0x8797b0, 0x170d0e, 0.44));
+    scene.fog = new THREE.FogExp2(0x09090d, 0.0085);
+    scene.add(new THREE.HemisphereLight(0xa7b5c8, 0x21171a, 0.62));
     const camera = new THREE.PerspectiveCamera(74, 1, 0.06, 90);
     const initialRoom = ROOMS.atrium;
     const spawn = roomPoint(initialRoom.spawnX, initialRoom.spawnY, 0, 0, initialRoom);
@@ -874,7 +1011,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     camera.add(hand);
     const raycaster = new THREE.Raycaster();
     rayState.current = raycaster;
-    const ambient = new THREE.AmbientLight(0x727984, 0.25);
+    const ambient = new THREE.AmbientLight(0x828b99, 0.34);
     scene.add(ambient);
     let roomIdNow: RoomId = 'atrium';
     let group: THREE.Group | null = null;
@@ -886,7 +1023,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((m) => m.dispose()); else object.material.dispose(); }
         });
       }
-      const built = buildRoom(scene, id, stateRef.current.visited);
+      const built = buildRoom(scene, id, stateRef.current.visited, language);
       group = built.group;
       const hunter = group.getObjectByName('3d-hunter');
       const room = ROOMS[id];
