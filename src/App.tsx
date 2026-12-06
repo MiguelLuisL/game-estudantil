@@ -5,6 +5,7 @@ import {
   Backpack,
   BookOpen,
   Crown,
+  Download,
   FolderOpen,
   Gamepad2,
   Joystick,
@@ -103,6 +104,7 @@ const STORAGE_SAVES_KEY = 'maldicao_estudantil_saves_v1';
 const MANUAL_SAVE_SLOTS: ManualSaveSlotId[] = ['slot_1', 'slot_2', 'slot_3'];
 
 const TITLE_BG = '/src/assets/images/title_haunted_school_1795122374449.jpg';
+const HTML_DOWNLOAD_URL = '/downloads/Maldicao-Estudantil-Offline.html';
 const MALE_PORTRAIT = '/src/assets/images/portrait_male_student_1795122373764.jpg';
 const FEMALE_PORTRAIT = '/src/assets/images/portrait_female_student_1795122374057.jpg';
 
@@ -1520,6 +1522,17 @@ function MainGameApp() {
               >
                 {t.pressStart}
               </button>
+              {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
+                <a
+                  data-gp-item="true"
+                  href={HTML_DOWNLOAD_URL}
+                  download="Maldicao-Estudantil-Offline.html"
+                  className="min-h-[42px] w-full max-w-xs px-4 py-2 bg-emerald-950/75 hover:bg-emerald-900/85 text-emerald-100 font-semibold text-sm border border-emerald-500/60 shadow-lg flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  Descarregar jogo em HTML
+                </a>
+              )}
             </div>
 
             <div className="text-[10px] font-mono-tabular text-center text-zinc-500">
@@ -1635,6 +1648,16 @@ function MainGameApp() {
           >
             {t.pressStart}
           </button>
+          {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
+            <a
+              href={HTML_DOWNLOAD_URL}
+              download="Maldicao-Estudantil-Offline.html"
+              className="mt-3 min-h-[44px] px-5 py-2.5 bg-emerald-950/75 hover:bg-emerald-900/85 text-emerald-100 font-semibold text-sm border border-emerald-500/60 shadow-lg flex items-center justify-center gap-2 transition-colors"
+            >
+              <Download className="w-4 h-4" />
+              Descarregar jogo em HTML
+            </a>
+          )}
         </div>
 
         <div className="h-4 sm:h-6" />
@@ -1707,6 +1730,21 @@ function MainGameApp() {
           </span>
           <span className="text-xs font-mono-tabular text-sky-300/90">{occupiedCount} / 3</span>
         </button>
+
+        {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
+          <a
+            data-gp-item="true"
+            href={HTML_DOWNLOAD_URL}
+            download="Maldicao-Estudantil-Offline.html"
+            className="min-h-[46px] w-full px-5 sm:px-6 py-3 bg-emerald-950/75 hover:bg-emerald-900/85 border border-emerald-500/60 text-left text-sm sm:text-base font-semibold text-emerald-100 transition-colors flex items-center justify-between gap-3"
+          >
+            <span className="flex items-center gap-2">
+              <Download className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>Descarregar jogo em HTML</span>
+            </span>
+            <span className="text-xs text-emerald-300">HTML</span>
+          </a>
+        )}
 
         <button
           data-gp-item="true"
