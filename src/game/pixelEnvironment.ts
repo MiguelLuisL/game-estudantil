@@ -2628,16 +2628,23 @@ export function drawRealisticProp(
       break;
     }
     case 'sofa_crimson': {
+      const isHome = state.room.id.startsWith('es5_home_');
+      const frame = isHome ? '#493a30' : '#591616';
+      const cushion = isHome ? '#705a48' : '#7d2020';
+      const seam = isHome ? '#302720' : '#2b0909';
+      const highlight = isHome ? '#927b63' : '#a33333';
+      const arm = isHome ? '#5e4939' : '#661a1a';
+      const armHighlight = isHome ? '#82684f' : '#8c2828';
       floorDropShadow(ctx, x + 3, y + 5, w - 6, h - 6);
-      outlinedBox(ctx, x + 2, y + 3, w - 4, h - 6, '#591616', WOOD_INK, '#872424');
-      pxRect(ctx, x + 4, y + 5, w - 8, Math.max(8, h * 0.28), '#451010');
+      outlinedBox(ctx, x + 2, y + 3, w - 4, h - 6, frame, WOOD_INK, isHome ? '#705943' : '#872424');
+      pxRect(ctx, x + 4, y + 5, w - 8, Math.max(8, h * 0.28), isHome ? '#3b3028' : '#451010');
       const cushions = Math.max(2, Math.round(prop.w));
       const cw = (w - 16) / cushions;
       for (let c = 0; c < cushions; c++) {
-        outlinedBox(ctx, x + 8 + c * cw, y + h * 0.34, Math.max(8, cw - 2), h * 0.54, '#7d2020', '#2b0909', '#a33333');
+        outlinedBox(ctx, x + 8 + c * cw, y + h * 0.34, Math.max(8, cw - 2), h * 0.54, cushion, seam, highlight);
       }
-      outlinedBox(ctx, x + 2, y + 6, 7, h - 11, '#661a1a', WOOD_INK, '#8c2828');
-      outlinedBox(ctx, x + w - 9, y + 6, 7, h - 11, '#661a1a', WOOD_INK, '#8c2828');
+      outlinedBox(ctx, x + 2, y + 6, 7, h - 11, arm, WOOD_INK, armHighlight);
+      outlinedBox(ctx, x + w - 9, y + 6, 7, h - 11, arm, WOOD_INK, armHighlight);
       break;
     }
     case 'coffee_table': {
@@ -2689,20 +2696,26 @@ export function drawRealisticProp(
       break;
     }
     case 'kitchen_counter': {
+      const isHome = state.room.id.startsWith('es5_home_');
+      const cabinet = isHome ? '#594636' : '#2b5261';
+      const top = isHome ? '#b9b0a2' : '#3c7185';
+      const steel = isHome ? '#69747a' : '#64748b';
+      const steelEdge = isHome ? '#c0c6c7' : '#94a3b8';
+      const inset = isHome ? '#27343a' : '#1e293b';
       floorDropShadow(ctx, x + 2, y + 4, w - 4, h - 4);
-      outlinedBox(ctx, x + 2, y + 2, w - 4, h - 6, '#2b5261', WOOD_INK, '#497d91');
-      pxRect(ctx, x + 4, y + 4, w - 8, Math.max(8, h * 0.42), '#3c7185');
+      outlinedBox(ctx, x + 2, y + 2, w - 4, h - 6, cabinet, WOOD_INK, isHome ? '#82684b' : '#497d91');
+      pxRect(ctx, x + 4, y + 4, w - 8, Math.max(8, h * 0.42), top);
       if (w >= TILE_SIZE * 1.6) {
-        outlinedBox(ctx, x + 8, y + 6, 22, 14, '#1b1e24', WOOD_INK, '#475569');
-        pxRect(ctx, x + 11, y + 9, 12, 8, '#0f172a');
+        outlinedBox(ctx, x + 8, y + 6, 22, 14, isHome ? '#aab3b5' : '#1b1e24', WOOD_INK, isHome ? '#dce2e0' : '#475569');
+        pxRect(ctx, x + 11, y + 9, 12, 8, inset);
         pxRect(ctx, x + 25, y + 9, 3, 8, Math.sin(state.timeSec * 3.5) > 0 ? '#38bdf8' : '#0284c7');
-        outlinedBox(ctx, x + w - 32, y + 6, 22, 14, '#64748b', WOOD_INK, '#94a3b8');
-        pxRect(ctx, x + w - 27, y + 9, 12, 8, '#1e293b');
+        outlinedBox(ctx, x + w - 32, y + 6, 22, 14, steel, WOOD_INK, steelEdge);
+        pxRect(ctx, x + w - 27, y + 9, 12, 8, inset);
       } else {
-        outlinedBox(ctx, x + 8, y + 6, w - 16, Math.max(10, h - 18), '#64748b', WOOD_INK, '#94a3b8');
-        pxRect(ctx, x + 12, y + 10, w - 24, Math.max(6, h - 26), '#1e293b');
+        outlinedBox(ctx, x + 8, y + 6, w - 16, Math.max(10, h - 18), steel, WOOD_INK, steelEdge);
+        pxRect(ctx, x + 12, y + 10, w - 24, Math.max(6, h - 26), inset);
       }
-      pxRect(ctx, x + 4, y + h - 10, w - 8, 5, '#1d3640');
+      pxRect(ctx, x + 4, y + h - 10, w - 8, 5, isHome ? '#3d3026' : '#1d3640');
       break;
     }
     case 'folding_screen': {
@@ -2718,13 +2731,14 @@ export function drawRealisticProp(
       break;
     }
     case 'patterned_rug': {
-      pxRect(ctx, x + 4, y + 2, w - 8, h - 4, '#6e6456');
-      pxRect(ctx, x + 7, y + 5, w - 14, h - 10, '#36322d');
-      pxRect(ctx, x + 11, y + 9, w - 22, h - 18, '#595146');
-      pxRect(ctx, x + 14, y + 12, w - 28, h - 24, '#292522');
+      const isHome = state.room.id.startsWith('es5_home_');
+      pxRect(ctx, x + 4, y + 2, w - 8, h - 4, isHome ? '#a18460' : '#6e6456');
+      pxRect(ctx, x + 7, y + 5, w - 14, h - 10, isHome ? '#604a36' : '#36322d');
+      pxRect(ctx, x + 11, y + 9, w - 22, h - 18, isHome ? '#957a56' : '#595146');
+      pxRect(ctx, x + 14, y + 12, w - 28, h - 24, isHome ? '#6c563d' : '#292522');
       for (let fy = y + 5; fy < y + h - 4; fy += 6) {
-        pxRect(ctx, x + 1, fy, 3, 2, '#b8ae9c');
-        pxRect(ctx, x + w - 4, fy, 3, 2, '#b8ae9c');
+        pxRect(ctx, x + 1, fy, 3, 2, isHome ? '#d0b68f' : '#b8ae9c');
+        pxRect(ctx, x + w - 4, fy, 3, 2, isHome ? '#d0b68f' : '#b8ae9c');
       }
       break;
     }

@@ -22,6 +22,7 @@ interface HorrorCharStyle {
   socks?: string;
   shoe: string;
   eyeColor: string;
+  schoolEmblem?: string;
   isSkirt?: boolean;
   longHair?: boolean;
   ponytail?: boolean;
@@ -341,6 +342,14 @@ function drawSmoothHorrorHuman(
     ctx.lineTo(2.9, sy + 8.5);
     ctx.closePath();
     ctx.fill();
+    if (style.schoolEmblem) {
+      ctx.fillStyle = INK_LINE;
+      ctx.fillRect(-3.8, sy + 7.2, 2.8, 3.4);
+      ctx.fillStyle = style.schoolEmblem;
+      ctx.fillRect(-3.3, sy + 7.7, 1.8, 2.4);
+      ctx.fillStyle = '#f3d38a';
+      ctx.fillRect(-2.8, sy + 8.2, 0.8, 1.1);
+    }
 
     // Pleated skirt silhouette if skirt
     if (style.isSkirt) {
@@ -639,6 +648,14 @@ function drawSmoothHorrorHuman(
       ctx.lineTo(-0.8, sy + 10.6);
       ctx.closePath();
       ctx.fill();
+    }
+    if (style.schoolEmblem) {
+      ctx.fillStyle = INK_LINE;
+      ctx.fillRect(-5.2, sy + 7.1, 3.4, 4.1);
+      ctx.fillStyle = style.schoolEmblem;
+      ctx.fillRect(-4.7, sy + 7.6, 2.4, 3.1);
+      ctx.fillStyle = '#f3d38a';
+      ctx.fillRect(-4.1, sy + 8.2, 1.2, 1.8);
     }
   }
 
@@ -1002,6 +1019,7 @@ export function drawStudentSprite(
         socks: '#e4dfd6',
         shoe: '#141012',
         eyeColor: '#291814',
+        schoolEmblem: '#8f2634',
         isSkirt: true,
         longHair: true,
         ponytail: true,
@@ -1036,6 +1054,7 @@ export function drawStudentSprite(
         bottomDark: '#0e0e12',
         shoe: '#0e0c0d',
         eyeColor: '#1f1816',
+        schoolEmblem: '#8f2634',
         hasFlashlight: true,
         flashlightGlow: '#fef08a',
       },

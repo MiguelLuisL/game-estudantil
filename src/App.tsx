@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -28,25 +28,12 @@ import { soundEngine } from './audio/soundEngine';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
-import { GameViewport } from './components/GameViewport';
-import { LakeStreetRestoredScene } from './components/LakeStreetRestoredScene';
-import { LakeStreetRoadTripScene } from './components/LakeStreetRoadTripScene';
 import {
   AutoScreenBadge,
-  DownloadCenterModal,
-  DownloadDeviceTab,
-  DownloadGameButton,
   OfflineIndicator,
   OfflineStatusCard,
   PWAInstallButton,
 } from './components/PWAOfflineUI';
-import { AngryHauntGame } from './components/minigames/AngryHauntGame';
-import { CandyHuntGame } from './components/minigames/CandyHuntGame';
-import { EndlessRunnerGame } from './components/minigames/EndlessRunnerGame';
-import { Kart3DGame } from './components/minigames/Kart3DGame';
-import { MinigamesHub } from './components/minigames/MinigamesHub';
-import { SlenderLibraryGame } from './components/minigames/SlenderLibraryGame';
-import { SpookyTetrisGame } from './components/minigames/SpookyTetrisGame';
 import { evaluateAchievements, getAchievementStats } from './game/achievements';
 import { ROOMS, TILE_SIZE } from './game/worldData';
 import { ACHIEVEMENT_TRANSLATIONS } from './i18n/achievementTranslations';
@@ -98,6 +85,17 @@ import {
 } from './utils/safeStorage';
 import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from './utils/usePWA';
 import { useGamepadNav } from './utils/useGamepadNav';
+
+const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
+const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
+const LakeStreetRoadTripScene = deferComponent(() => import('./components/LakeStreetRoadTripScene'), 'LakeStreetRoadTripScene');
+const AngryHauntGame = deferComponent(() => import('./components/minigames/AngryHauntGame'), 'AngryHauntGame');
+const CandyHuntGame = deferComponent(() => import('./components/minigames/CandyHuntGame'), 'CandyHuntGame');
+const EndlessRunnerGame = deferComponent(() => import('./components/minigames/EndlessRunnerGame'), 'EndlessRunnerGame');
+const Kart3DGame = deferComponent(() => import('./components/minigames/Kart3DGame'), 'Kart3DGame');
+const MinigamesHub = deferComponent(() => import('./components/minigames/MinigamesHub'), 'MinigamesHub');
+const SlenderLibraryGame = deferComponent(() => import('./components/minigames/SlenderLibraryGame'), 'SlenderLibraryGame');
+const SpookyTetrisGame = deferComponent(() => import('./components/minigames/SpookyTetrisGame'), 'SpookyTetrisGame');
 
 const STORAGE_PROGRESS_KEY = 'maldicao_estudantil_progress_v1';
 const STORAGE_SETTINGS_KEY = 'maldicao_estudantil_settings_v1';
@@ -460,12 +458,6 @@ function MainGameApp() {
   const [runId, setRunId] = useState(1);
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
-  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
-  const [downloadInitialTab, setDownloadInitialTab] = useState<DownloadDeviceTab | undefined>(
-    undefined
-  );
-  const [downloadHighlightedPkg, setDownloadHighlightedPkg] = useState<string | null>(null);
-  const [downloadAutoPkg, setDownloadAutoPkg] = useState<string | null>(null);
   const [activeMinigame, setActiveMinigame] = useState<MinigameId>('kart3d');
   const [activeDlc, setActiveDlc] = useState<DlcChapterId | null>(null);
   const [activeDlcDifficulty, setActiveDlcDifficulty] = useState<Difficulty>('medium');
@@ -511,27 +503,6 @@ function MainGameApp() {
   const dt = DLC_TRANSLATIONS[settings.language];
   const et = EXTRA_TRANSLATIONS[settings.language];
   const isDlcUnlocked = progress.unlockedEndings.includes('secret');
-
-  // When opened outside sandboxed preview iframe via ?openDownload=pc|smartphone|tablet
-  useEffect(() => {
-    if (typeof window === 'undefined' || isEmbeddedInIframe() || isInstalledApp || isStandaloneHtml) return;
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get('openDownload');
-      const pkgParam = params.get('pkg');
-      const autoParam = params.get('auto');
-      if (tabParam === 'pc' || tabParam === 'smartphone' || tabParam === 'tablet') {
-        setDownloadInitialTab(tabParam);
-        setDownloadHighlightedPkg(pkgParam);
-        setDownloadAutoPkg(autoParam);
-        setDownloadModalOpen(true);
-      } else if (tabParam) {
-        setDownloadHighlightedPkg(pkgParam);
-        setDownloadAutoPkg(autoParam);
-        setDownloadModalOpen(true);
-      }
-    } catch {}
-  }, [isInstalledApp, isStandaloneHtml]);
 
   const viewportMetrics = useViewportLayout();
   const { layout, osLabel, isLandscapePhone, recommendedControlMode } = viewportMetrics;
@@ -761,7 +732,6 @@ function MainGameApp() {
       !resetModalOpen &&
       !loadModalOpen &&
       !controlsModalOpen &&
-      !downloadModalOpen &&
       !achievementsModalOpen,
     navKey: screen,
     containerRef: menuContainerRef,
@@ -780,14 +750,14 @@ function MainGameApp() {
 
   // Gamepad navigation for Reset modal
   useGamepadNav({
-    active: screen === 'MAIN_MENU' && resetModalOpen && !loadModalOpen && !downloadModalOpen && !achievementsModalOpen,
+    active: screen === 'MAIN_MENU' && resetModalOpen && !loadModalOpen && !achievementsModalOpen,
     containerRef: resetModalRef,
     onBack: () => setResetModalOpen(false),
   });
 
   // Gamepad navigation for Load Game modal
   useGamepadNav({
-    active: loadModalOpen && !downloadModalOpen && !achievementsModalOpen,
+    active: loadModalOpen && !achievementsModalOpen,
     navKey: loadModalOpen ? 'load-modal' : 'load-closed',
     containerRef: loadModalRef,
     onBack: () => setLoadModalOpen(false),
@@ -795,7 +765,7 @@ function MainGameApp() {
 
   // Gamepad navigation for Pause modal
   useGamepadNav({
-    active: screen === 'PAUSED' && !loadModalOpen && !downloadModalOpen && !achievementsModalOpen,
+    active: screen === 'PAUSED' && !loadModalOpen && !achievementsModalOpen,
     navKey: pauseSaveView ? 'pause-save-slots' : 'pause-main',
     containerRef: pauseModalRef,
     onBack: pauseSaveView ? () => setPauseSaveView(false) : handleResumeFromPause,
@@ -804,7 +774,7 @@ function MainGameApp() {
 
   // Enter/Space on Title Screen triggers START
   useEffect(() => {
-    if (screen !== 'TITLE' || downloadModalOpen) return;
+    if (screen !== 'TITLE') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -814,7 +784,7 @@ function MainGameApp() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, downloadModalOpen]);
+  }, [screen]);
 
   const handleSelectLanguage = (lang: GameSettings['language']) => {
     soundEngine.playUiClick();
@@ -1376,14 +1346,6 @@ function MainGameApp() {
               <AutoScreenBadge language={settings.language} />
               {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
                 <div className="flex items-center gap-2 ml-auto">
-                  <DownloadGameButton
-                    language={settings.language}
-                    variant="compact"
-                    onOpenModal={() => {
-                      setDownloadInitialTab('smartphone');
-                      setDownloadModalOpen(true);
-                    }}
-                  />
                   <PWAInstallButton language={settings.language} variant="compact" />
                 </div>
               )}
@@ -1438,14 +1400,6 @@ function MainGameApp() {
           <AutoScreenBadge language={settings.language} />
           {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
             <div className="flex items-center gap-2 ml-auto">
-              <DownloadGameButton
-                language={settings.language}
-                variant="compact"
-                onOpenModal={() => {
-                  setDownloadInitialTab('smartphone');
-                  setDownloadModalOpen(true);
-                }}
-              />
               <PWAInstallButton language={settings.language} variant="compact" />
             </div>
           )}
@@ -1541,14 +1495,6 @@ function MainGameApp() {
               <div className="flex items-center gap-1.5">
                 {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
                   <>
-                    <DownloadGameButton
-                      language={settings.language}
-                      variant="compact"
-                      onOpenModal={() => {
-                        setDownloadInitialTab('smartphone');
-                        setDownloadModalOpen(true);
-                      }}
-                    />
                     <PWAInstallButton language={settings.language} variant="compact" />
                   </>
                 )}
@@ -1619,14 +1565,6 @@ function MainGameApp() {
           <div className="flex items-center gap-2 ml-auto">
             {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
               <>
-                <DownloadGameButton
-                  language={settings.language}
-                  variant="compact"
-                  onOpenModal={() => {
-                    setDownloadInitialTab('smartphone');
-                    setDownloadModalOpen(true);
-                  }}
-                />
                 <PWAInstallButton language={settings.language} variant="compact" />
               </>
             )}
@@ -1896,17 +1834,6 @@ function MainGameApp() {
         >
           {t.menuReset}
         </button>
-
-        {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
-          <DownloadGameButton
-            language={settings.language}
-            variant="menu"
-            onOpenModal={() => {
-              setDownloadInitialTab('smartphone');
-              setDownloadModalOpen(true);
-            }}
-          />
-        )}
 
         <button
           data-gp-item="true"
@@ -2463,7 +2390,6 @@ function MainGameApp() {
             {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
               <OfflineStatusCard
                 language={settings.language}
-                onOpenDownload={() => setDownloadModalOpen(true)}
               />
             )}
           </div>
@@ -2644,7 +2570,7 @@ function MainGameApp() {
         t={mt}
         records={progress.minigameRecords}
         containerRef={menuContainerRef}
-        onSelectMinigame={(id) => {
+        onSelectMinigame={(id: MinigameId) => {
           setActiveMinigame(id);
           setScreen('MINIGAME_PLAY');
         }}
@@ -2682,7 +2608,7 @@ function MainGameApp() {
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
           onBack={goBackToHub}
-          onRecordWin={(levelIndex, timeSec) => {
+          onRecordWin={(levelIndex: number, timeSec: number) => {
             setProgress((prev) => {
               const rec = prev.minigameRecords ?? {};
               const levelsWon = rec.kartLevelsWon ?? [];
@@ -2716,7 +2642,7 @@ function MainGameApp() {
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
           onBack={goBackToHub}
-          onRecordScore={(score) => {
+          onRecordScore={(score: number) => {
             setProgress((prev) => {
               const rec = prev.minigameRecords ?? {};
               return {
@@ -2740,7 +2666,7 @@ function MainGameApp() {
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
           onBack={goBackToHub}
-          onRecordScore={(score) => {
+          onRecordScore={(score: number) => {
             setProgress((prev) => {
               const rec = prev.minigameRecords ?? {};
               return {
@@ -2765,7 +2691,7 @@ function MainGameApp() {
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
           onBack={goBackToHub}
-          onRecordDistance={(dist) => {
+          onRecordDistance={(dist: number) => {
             setProgress((prev) => {
               const rec = prev.minigameRecords ?? {};
               return {
@@ -2789,7 +2715,7 @@ function MainGameApp() {
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
           onBack={goBackToHub}
-          onRecordResult={(booksCollected, timeSec, won) => {
+          onRecordResult={(booksCollected: number, timeSec: number, won: boolean) => {
             setProgress((prev) => {
               const rec = prev.minigameRecords ?? {};
               return {
@@ -2815,7 +2741,7 @@ function MainGameApp() {
         pauseLabel={t.pauseTitle}
         resumeLabel={t.resume}
         onBack={goBackToHub}
-        onRecordScore={(score) => {
+        onRecordScore={(score: number) => {
           setProgress((prev) => {
             const rec = prev.minigameRecords ?? {};
             return {
@@ -4571,21 +4497,6 @@ function MainGameApp() {
         </div>
       )}
 
-      {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isInstalledApp && !isStandaloneHtml && (
-        <DownloadCenterModal
-          language={settings.language}
-          open={downloadModalOpen}
-          initialTab={downloadInitialTab}
-          highlightedPkg={downloadHighlightedPkg}
-          autoDownloadPkg={downloadAutoPkg}
-          onClose={() => {
-            setDownloadModalOpen(false);
-            setDownloadInitialTab(undefined);
-            setDownloadHighlightedPkg(null);
-            setDownloadAutoPkg(null);
-          }}
-        />
-      )}
       <OfflineIndicator
         language={settings.language}
         inGameplay={screen === 'PLAYING' || screen === 'MINIGAME_PLAY'}
@@ -4600,6 +4511,30 @@ const PauseOrSaveIcon: React.FC<{ saveMode: boolean }> = ({ saveMode }) =>
   ) : (
     <Layers className="w-8 h-8 text-red-400 shrink-0" />
   );
+
+function deferComponent(loader: () => Promise<any>, exportName: string) {
+  const LazyComponent = lazy(async () => {
+    const module = await loader();
+    return { default: module[exportName] as React.ComponentType<any> };
+  });
+  const DeferredComponent: React.FC<any> = (props) => (
+    <Suspense
+      fallback={
+        <div
+          className="w-full h-[100dvh] bg-[#070709] flex items-center justify-center"
+          role="status"
+          aria-label="A carregar"
+        >
+          <span className="w-8 h-8 rounded-full border-2 border-red-900 border-t-red-400 animate-spin" />
+        </div>
+      }
+    >
+      <LazyComponent {...props} />
+    </Suspense>
+  );
+  DeferredComponent.displayName = `Deferred(${exportName})`;
+  return DeferredComponent;
+}
 
 export default function App() {
   return <MainGameApp />;

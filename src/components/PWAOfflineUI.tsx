@@ -1749,13 +1749,9 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({
 
 interface OfflineStatusCardProps {
   language: Language;
-  onOpenDownload?: () => void;
 }
 
-export const OfflineStatusCard: React.FC<OfflineStatusCardProps> = ({
-  language,
-  onOpenDownload,
-}) => {
+export const OfflineStatusCard: React.FC<OfflineStatusCardProps> = ({ language }) => {
   const isOnline = useOnlineStatus();
   const isOfflineReady = useOfflineReady();
   const isInstalledApp = useIsInstalledApp();
@@ -1796,7 +1792,6 @@ export const OfflineStatusCard: React.FC<OfflineStatusCardProps> = ({
 
         {!isInstalledApp && (
           <div className="flex flex-wrap items-center gap-2 sm:w-auto shrink-0">
-            <DownloadGameButton language={language} variant="inline" onOpenModal={onOpenDownload} />
             <PWAInstallButton language={language} variant="compact" />
           </div>
         )}
