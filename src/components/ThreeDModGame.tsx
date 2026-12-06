@@ -197,6 +197,68 @@ function propColor(type: string): number {
   if (/light|lamp|candle|exit_sign/i.test(type)) return 0x88683a;
   return 0x4b4140;
 }
+function buildLilyAvatar(): THREE.Group {
+  const lily = new THREE.Group();
+  lily.name = 'lily-avatar';
+  const skin = new THREE.MeshStandardMaterial({ color: 0xd5bcae, roughness: 0.88 });
+  const hair = new THREE.MeshStandardMaterial({ color: 0x20191d, roughness: 0.96 });
+  const coat = new THREE.MeshStandardMaterial({ color: 0x612d39, roughness: 0.92 });
+  const shirt = new THREE.MeshStandardMaterial({ color: 0xc4b8a7, roughness: 0.94 });
+  const skirt = new THREE.MeshStandardMaterial({ color: 0x292630, roughness: 0.96 });
+  const socks = new THREE.MeshStandardMaterial({ color: 0x968b85, roughness: 1 });
+  const shoes = new THREE.MeshStandardMaterial({ color: 0x211c1c, roughness: 0.86 });
+  const backpack = new THREE.MeshStandardMaterial({ color: 0x302b2a, roughness: 0.95 });
+  const eye = new THREE.MeshStandardMaterial({ color: 0x211c1b, roughness: 0.6 });
+  const addPart = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, scale?: [number, number, number]) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    if (scale) mesh.scale.set(...scale);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // Student silhouette: maroon school cardigan, pleated skirt, long dark hair and a small backpack.
+  addPart(lily, new THREE.BoxGeometry(0.39, 0.53, 0.24), backpack, 0, 1.13, -0.19);
+  addPart(lily, new THREE.CapsuleGeometry(0.2, 0.42, 4, 10), coat, 0, 1.16, 0);
+  addPart(lily, new THREE.CylinderGeometry(0.145, 0.28, 0.34, 12), skirt, 0, 0.78, 0);
+  addPart(lily, new THREE.BoxGeometry(0.055, 0.48, 0.018), shirt, 0, 1.18, 0.206);
+  addPart(lily, new THREE.SphereGeometry(0.065, 10, 8), skin, 0, 1.49, 0.015, [0.72, 0.86, 0.7]);
+  addPart(lily, new THREE.SphereGeometry(0.175, 16, 12), skin, 0, 1.68, 0.015, [0.88, 1.08, 0.82]);
+  // Long hair frames the face and trails down the back; the face points along local +Z.
+  addPart(lily, new THREE.SphereGeometry(0.19, 14, 10), hair, 0, 1.79, -0.025, [1.05, 0.62, 1.0]);
+  addPart(lily, new THREE.BoxGeometry(0.29, 0.45, 0.12), hair, 0, 1.49, -0.105);
+  for (const side of [-1, 1]) {
+    addPart(lily, new THREE.CapsuleGeometry(0.045, 0.28, 3, 7), hair, side * 0.145, 1.53, 0.035);
+    addPart(lily, new THREE.SphereGeometry(0.018, 8, 6), eye, side * 0.064, 1.695, 0.164);
+    const arm = new THREE.Group();
+    arm.name = side < 0 ? 'lily-arm-left' : 'lily-arm-right';
+    arm.position.set(side * 0.245, 1.34, 0);
+    lily.add(arm);
+    addPart(arm, new THREE.CapsuleGeometry(0.065, 0.36, 4, 8), coat, 0, -0.23, 0);
+    addPart(arm, new THREE.SphereGeometry(0.06, 8, 6), skin, side * 0.015, -0.49, 0.045);
+  }
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.name = side < 0 ? 'lily-leg-left' : 'lily-leg-right';
+    leg.position.set(side * 0.115, 0.67, 0);
+    lily.add(leg);
+    addPart(leg, new THREE.CapsuleGeometry(0.075, 0.36, 4, 8), skin, 0, -0.28, 0);
+    addPart(leg, new THREE.CylinderGeometry(0.074, 0.068, 0.18, 9), socks, 0, -0.5, 0);
+    addPart(leg, new THREE.BoxGeometry(0.15, 0.095, 0.28), shoes, 0, -0.63, 0.045);
+  }
+  // The prop stays visible in third person while the player can still aim the torch with the camera.
+  const torch = new THREE.Group();
+  torch.name = 'lily-hand-torch';
+  torch.position.set(0.31, 0.95, 0.12);
+  torch.rotation.x = Math.PI / 2.3;
+  lily.add(torch);
+  addPart(torch, new THREE.CylinderGeometry(0.035, 0.045, 0.28, 10), shoes, 0, 0.04, 0);
+  addPart(torch, new THREE.CylinderGeometry(0.061, 0.045, 0.08, 10), shirt, 0, 0.18, 0);
+  return lily;
+}
+
 function buildHunter(): THREE.Group {
   const hunter = new THREE.Group();
   hunter.name = '3d-hunter';
@@ -1599,7 +1661,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.className = 'block h-full w-full outline-none';
-    renderer.domElement.setAttribute('aria-label', '3D Mod first-person school exploration');
+    renderer.domElement.setAttribute('aria-label', 'Lily 3D third-person school survival game');
     mount.appendChild(renderer.domElement);
     const flashlight = new THREE.SpotLight(0xffe7c4, 34, 18, Math.PI / 6.2, 0.78, 1.55);
     flashlight.position.set(0.2, -0.17, -0.02);
@@ -1615,7 +1677,10 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     fill.position.set(0.18, -0.12, -0.18);
     camera.add(fill);
     scene.add(camera);
-    // Small, deliberately cropped forearm and lantern: it occupies only the lower-right corner.
+    const lilyAvatar = buildLilyAvatar();
+    lilyAvatar.visible = false;
+    scene.add(lilyAvatar);
+    // Keep legacy first-person hand meshes hidden: Lily's model now carries the visible torch.
     const hand = new THREE.Group();
     const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.085, 0.29, 7), new THREE.MeshStandardMaterial({ color: 0x25212a, roughness: 0.96 }));
     sleeve.rotation.z = -0.22;
@@ -1635,12 +1700,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     lens.position.set(0.39, -0.26, -0.96);
     hand.add(lens);
     camera.add(hand);
+    hand.visible = false;
     const freeHand = new THREE.Group();
     const freeSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.083, 0.3, 7), new THREE.MeshStandardMaterial({ color: 0x25212a, roughness: 0.96 }));
     freeSleeve.rotation.z = 0.2; freeSleeve.position.set(-0.31, -0.42, -0.68); freeHand.add(freeSleeve);
     const freePalm = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: 0x9b7261, roughness: 0.9 }));
     freePalm.scale.set(1.1, 0.68, 0.82); freePalm.position.set(-0.31, -0.29, -0.72); freeHand.add(freePalm);
     camera.add(freeHand);
+    freeHand.visible = false;
     const raycaster = new THREE.Raycaster();
     rayState.current = raycaster;
     const ambient = new THREE.AmbientLight(0x68717e, 0.24);
@@ -1784,6 +1851,18 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       hand.rotation.z = handSway * (playerIsMoving ? 0.025 : 0.008);
       freeHand.position.set(-hand.position.x * 0.65, hand.position.y * 0.8, 0);
       freeHand.rotation.z = -hand.rotation.z * 0.55;
+      lilyAvatar.visible = state.active;
+      lilyAvatar.position.set(camera.position.x, 0, camera.position.z);
+      lilyAvatar.rotation.y = Math.PI + state.yaw;
+      const lilyGait = playerIsMoving ? Math.sin(now * (playerIsSprinting ? 0.022 : 0.015)) * (playerIsSprinting ? 0.62 : 0.34) : 0;
+      const lilyLeftLeg = lilyAvatar.getObjectByName('lily-leg-left');
+      const lilyRightLeg = lilyAvatar.getObjectByName('lily-leg-right');
+      const lilyLeftArm = lilyAvatar.getObjectByName('lily-arm-left');
+      const lilyRightArm = lilyAvatar.getObjectByName('lily-arm-right');
+      if (lilyLeftLeg) lilyLeftLeg.rotation.x = lilyGait;
+      if (lilyRightLeg) lilyRightLeg.rotation.x = -lilyGait;
+      if (lilyLeftArm) lilyLeftArm.rotation.x = -lilyGait * 0.48;
+      if (lilyRightArm) lilyRightArm.rotation.x = lilyGait * 0.48;
       if (state.active && !state.paused) {
         if (state.roomId !== roomIdNow) loadRoom(state.roomId);
         let moveX = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -2059,7 +2138,35 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         if (interactionAvailable) mount.dataset.canInteract = 'true'; else delete mount.dataset.canInteract;
         if (now - lastInteractionUpdate > 120) { setCanInteract(interactionAvailable); lastInteractionUpdate = now; }
       }
+      const logicalCameraPosition = camera.position.clone();
+      const logicalCameraQuaternion = camera.quaternion.clone();
+      if (stateRef.current.active) {
+        const yaw = stateRef.current.yaw;
+        const backwardX = Math.sin(yaw);
+        const backwardZ = Math.cos(yaw);
+        const forwardX = -backwardX;
+        const forwardZ = -backwardZ;
+        const playerEye = new THREE.Vector3(logicalCameraPosition.x, 1.14, logicalCameraPosition.z);
+        const followDistance = 3.05;
+        let safeDistance = followDistance;
+        if (group) {
+          const followRay = new THREE.Raycaster(playerEye, new THREE.Vector3(backwardX, 0, backwardZ), 0.15, followDistance);
+          const obstruction = followRay.intersectObjects(group.children, true).find((hit) => hit.distance < followDistance - 0.08);
+          if (obstruction) safeDistance = Math.max(0.95, obstruction.distance - 0.28);
+        }
+        const shoulderX = Math.cos(yaw) * 0.4;
+        const shoulderZ = -Math.sin(yaw) * 0.4;
+        camera.position.set(playerEye.x + backwardX * safeDistance + shoulderX, 2.2, playerEye.z + backwardZ * safeDistance + shoulderZ);
+        const aimPoint = new THREE.Vector3(
+          playerEye.x + forwardX * 2.8,
+          1.38 + Math.sin(stateRef.current.pitch) * 1.5,
+          playerEye.z + forwardZ * 2.8,
+        );
+        camera.lookAt(aimPoint);
+      }
       renderer.render(scene, camera);
+      camera.position.copy(logicalCameraPosition);
+      camera.quaternion.copy(logicalCameraQuaternion);
     };
     animationId = requestAnimationFrame(animate);
     const onKeyDown = (event: KeyboardEvent) => {

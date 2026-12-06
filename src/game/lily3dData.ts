@@ -7,11 +7,11 @@ import type { RoomDefinition, RoomId, WorldProp } from '../types/game';
  */
 export const LILY_BOOK_ROOMS: readonly RoomId[] = [
   'atrium', 'cafeteria',
-  'f2_corridor', 'f2_art_room', 'f2_music_archive', 'computer_lab',
+  'f2_corridor', 'f2_art_room', 'computer_lab',
   'f3_lounge', 'f3_archive_north', 'f3_dormitory',
   'f4_hallway', 'f4_observatory',
   'f5_gallery', 'f5_clock_hall',
-  'f6_belfry',
+  'f6_attic', 'f6_belfry',
 ];
 
 export const LILY_BOOK_TOTAL = 14;
