@@ -18,7 +18,8 @@
     "build:apk": "npm run build && node scripts/sync-android.mjs && gradle -p android assembleDebug",
     "build:apk:release": "npm run build && node scripts/sync-android.mjs && gradle -p android assembleRelease",
     "clean": "rm -rf dist server.js release android/app/build android/app/src/main/assets/www",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "validate:room-collisions": "tsx scripts/validate-room-collisions.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

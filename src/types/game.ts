@@ -172,6 +172,7 @@ export type RoomId =
   | 'es2_janitor_quarters'
   | 'es2_director'
   | 'es2_secret_counselor'
+  | 'es2_secret_attendance'
   | 'es2_secret_west_vault'
   | 'es2_secret_ritual_cellar'
   | 'es2_f2_corridor'
@@ -484,6 +485,7 @@ export type PropType =
   | 'mirror'
   | 'director_desk'
   | 'portrait'
+  | 'school_photo_wall'
   | 'portrait_secret'
   | 'grandfather_clock'
   | 'trophy_case'
@@ -711,8 +713,6 @@ export type DualScreenDeviceProfile =
   | 'surface_duo'
   | 'custom_2screen';
 
-export type CameraPerspective = '2d' | '3d_first_person';
-
 export interface GameSettings {
   language: Language;
   difficulty: Difficulty;
@@ -721,7 +721,6 @@ export interface GameSettings {
   inputBindings?: InputBindings;
   dualScreenMode?: DualScreenMode;
   dualScreenDevice?: DualScreenDeviceProfile;
-  cameraPerspective?: CameraPerspective;
   muted: boolean;
   volume: number;
   voiceEnabled?: boolean;

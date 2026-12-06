@@ -42,13 +42,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platform-tools
-            platforms;android-34
-            build-tools;34.0.0
+      - name: Use Android SDK preinstalled on runner
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK not found at $SDK_ROOT" >&2
+            exit 1
+          fi
+          SDK_MANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDK_MANAGER" ]; then
+            echo "sdkmanager not found inside $SDK_ROOT" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDK_MANAGER")" >> "$GITHUB_PATH"
+          test -d "$SDK_ROOT/platforms/android-34" || { echo "Missing Android platform 34" >&2; exit 1; }
+          test -d "$SDK_ROOT/build-tools/34.0.0" || { echo "Missing Android build-tools 34.0.0" >&2; exit 1; }
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v6
@@ -60,11 +71,8 @@ jobs:
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          SDK_MANAGER="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-          if [ -n "$SDK_MANAGER" ]; then
-            yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          fi
+          test -d "$SDK_ROOT/platforms/android-34" || { echo "Missing Android platform 34" >&2; exit 1; }
+          test -d "$SDK_ROOT/build-tools/34.0.0" || { echo "Missing Android build-tools 34.0.0" >&2; exit 1; }
           gradle --version
 
       - name: Decode optional release keystore

@@ -75,7 +75,6 @@ import { SawPuzzleModal, SawTrialId } from './SawPuzzleModal';
 import { SmartphoneCheatModal } from './SmartphoneCheatModal';
 import { TouchControls } from './TouchControls';
 import { WhiteDayPuzzleModal, WhiteDayTrialId } from './WhiteDayPuzzleModal';
-import { FirstPerson3DView } from './FirstPerson3DView';
 
 interface GameViewportProps {
   profile: PlayerProfile;
@@ -3655,6 +3654,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         case 'inspect_portrait':
           pushDialogue([{ speaker: 'narrator', text: tr.story.portrait_normal, emotion: 'scared' }]);
           break;
+        case 'inspect_school_photos':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.atrium_photos, emotion: 'menacing' }]);
+          break;
         case 'inspect_bulletin':
           pushDialogue([{ speaker: 'narrator', text: tr.story.bulletin, emotion: 'scared' }]);
           break;
@@ -4643,6 +4645,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           grantPickup('calming_pill', id, true);
           break;
         case 'es2_sec1_medkit':
+        case 'es2_attendance_medkit':
         case 'es2_inf_medkit':
         case 'es2_sec3_medkit':
         case 'es2_study_medkit':
@@ -4653,6 +4656,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           break;
         case 'es2_sec1_note':
           pushDialogue([{ speaker: 'narrator', text: tr.story.es2_sec1_note, emotion: 'scared' }]);
+          break;
+        case 'es2_attendance_records':
+          pushDialogue([{ speaker: 'narrator', text: tr.story.es2_attendance_records, emotion: 'scared' }]);
           break;
         case 'es2_valve_wheel_pickup':
           grantPickup('es2_valve_wheel', id);
@@ -4747,7 +4753,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         }
         case 'es2_trigger_secret_1':
         case 'es2_trigger_secret_2':
-        case 'es2_trigger_secret_3': {
+        case 'es2_trigger_secret_3':
+        case 'es2_trigger_secret_4': {
           const secNum = id.replace('es2_trigger_secret_', '');
           const flag = `es2_secret_${secNum}`;
           if (!sim.unlockedFlags.has(flag)) {
@@ -6649,7 +6656,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       }
 
       if (pausedRef.current || dialogueOpenRef.current || modalOpenRef.current) return;
-
       if (keyMatchesCode(e, binds.shoot)) {
         e.preventDefault();
         fireInfinitePistol();
@@ -7396,6 +7402,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             const hasYumoRibbon = hasItem('yumo_ribbon') || cGodAura;
             const hasTearStone = hasItem('es_tear_stone') || cGodAura;
 
+            let isSprinting = false;
             const kb = inputBindingsRef.current.keyboard;
             const codeActive = (code: string) =>
               sim.keyCodes.has(code) ||
@@ -7423,7 +7430,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               sim.speedBoostTimer = Math.max(0, sim.speedBoostTimer - dt);
             }
             const mag = sim.trappedBySnare ? 0 : Math.hypot(mx, my);
-            const isSprinting =
+            isSprinting =
               codeActive(kb.sprint) || sim.keys.has('shift') || sim.touchSprint || gpSprint;
             if (mag > 0.05 && !sim.isHiding) {
               const nx = mx / Math.max(1, mag);
@@ -9260,6 +9267,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 {t.hudDanger}
               </div>
             ) : null}
+
           </div>
         )}
 

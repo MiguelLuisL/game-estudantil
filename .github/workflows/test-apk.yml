@@ -1,0 +1,109 @@
+name: Criar APK de teste
+
+on:
+  push:
+    branches:
+      - arena/6c714877-teste-game
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish-apk:
+    name: Gerar e publicar APK instalável
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código da branch de teste
+        uses: actions/checkout@v5
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Instalar dependências web
+        run: npm install --legacy-peer-deps
+
+      - name: Validar e criar build do jogo
+        run: |
+          npm run lint
+          npm run build
+          npm run android:sync
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Localizar Android SDK pré-instalado no runner
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK não encontrado em $SDK_ROOT" >&2
+            exit 1
+          fi
+          SDK_MANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDK_MANAGER" ]; then
+            echo "sdkmanager não encontrado dentro de $SDK_ROOT" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDK_MANAGER")" >> "$GITHUB_PATH"
+
+      - name: Configurar Gradle 8.7
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.7'
+          cache-provider: basic
+
+      - name: Confirmar componentes Android pré-instalados
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          test -d "$SDK_ROOT/platforms/android-34" || { echo "Falta Android platform 34 em $SDK_ROOT" >&2; exit 1; }
+          test -d "$SDK_ROOT/build-tools/34.0.0" || { echo "Faltam Android build-tools 34.0.0 em $SDK_ROOT" >&2; exit 1; }
+          echo "Android SDK pronto em $SDK_ROOT"
+          gradle --version
+
+      - name: Construir APK de teste
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
+
+      - name: Preparar ficheiro para transferência
+        id: apk
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/Maldicao-Estudantil-Teste.apk
+          echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Disponibilizar APK nos artefactos da execução
+        uses: actions/upload-artifact@v7
+        with:
+          name: Maldicao-Estudantil-Teste-APK
+          path: artifacts/Maldicao-Estudantil-Teste.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar APK na página de Releases de teste
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-apk-latest
+          target_commitish: ${{ github.sha }}
+          name: APK de teste (${{ steps.apk.outputs.short_sha }})
+          body: |
+            APK gerado automaticamente a partir da branch `arena/6c714877-teste-game`.
+
+            Este é um build de teste, assinado com a chave de debug do Android. Para instalar, transfira o APK para o dispositivo Android e permita a instalação a partir do navegador ou gestor de ficheiros quando solicitado.
+          files: artifacts/Maldicao-Estudantil-Teste.apk
+          overwrite_files: true
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
