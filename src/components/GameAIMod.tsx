@@ -1,7 +1,7 @@
 import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bot, ExternalLink, Globe2, LoaderCircle, MessageCircle, Send, Wifi, WifiOff } from 'lucide-react';
 import { Language } from '../types/game';
-import { askFreeOnlineAI, isFreeOnlineAIAvailable, searchFreeWeb } from '../utils/freeOnlineAI';
+import { askFreeOnlineAI, isFreeOnlineAIReachable, searchFreeWeb } from '../utils/freeOnlineAI';
 
 interface GameAIModProps {
   language: Language;
@@ -223,6 +223,16 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
   useEffect(() => {
     let disposed = false;
     let checkingService = false;
+    let queuedServiceCheck = false;
+    let checkService: () => Promise<void>;
+    const finishServiceCheck = () => {
+      checkingService = false;
+      if (!disposed) setChecking(false);
+      if (queuedServiceCheck && !disposed) {
+        queuedServiceCheck = false;
+        window.setTimeout(() => void checkService(), 0);
+      }
+    };
     const refreshNetwork = () => {
       const connected = detectInternetConnection();
       if (!disposed) {
@@ -235,14 +245,18 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
       }
       return connected;
     };
-    const checkService = async () => {
-      if (checkingService || disposed) return;
+    checkService = async () => {
+      if (disposed) return;
+      if (checkingService) {
+        queuedServiceCheck = true;
+        return;
+      }
       const connected = refreshNetwork();
       if (!connected) {
         setServiceReady(false);
         setProvider(null);
         setServiceProblem(null);
-        setChecking(false);
+        finishServiceCheck();
         return;
       }
 
@@ -253,7 +267,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
       if (!canReachGameServer) serverProblem = 'unavailable';
 
       try {
-        const freeProviderAvailable = detectInternetConnection() && await isFreeOnlineAIAvailable();
+        const freeProviderAvailable = detectInternetConnection() && await isFreeOnlineAIReachable();
         if (freeProviderAvailable) {
           if (!disposed) {
             setNetworkOnline(true);
@@ -262,7 +276,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
             setServiceProblem(null);
             setChecking(false);
           }
-          checkingService = false;
+          finishServiceCheck();
           return;
         }
       } catch { /* fall back to the optional server AI below */ }
@@ -280,7 +294,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
               setServiceProblem(null);
               setChecking(false);
             }
-            checkingService = false;
+            finishServiceCheck();
             return;
           }
           serverProblem = response.ok && status.reason === 'missing_api_key' ? 'api-key' : response.ok && status.reason === 'paid_tier_confirmation_required' ? 'paid-tier' : 'unavailable';
@@ -294,8 +308,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
         setProvider(null);
         setServiceProblem(serverProblem || 'unavailable');
       }
-      checkingService = false;
-      if (!disposed) setChecking(false);
+      finishServiceCheck();
     };
     const handleNetworkChange = () => { void checkService(); };
     const handleOffline = () => {

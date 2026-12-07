@@ -1,5 +1,5 @@
 const CHAT_COMPLETIONS_URL = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
-const MODELS_API_URL = 'https://catalog.endpoints.ai.ovh.net/rest/v1/models_v2';
+const PROVIDER_REACHABILITY_URL = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models';
 const FREE_MODEL = 'gpt-oss-20b';
 
 export interface OnlineChatMessage {
@@ -34,16 +34,16 @@ function flattenTopics(topics: DuckDuckGoTopic[] = []): DuckDuckGoTopic[] {
   return topics.flatMap((topic) => topic.Topics?.length ? flattenTopics(topic.Topics) : [topic]);
 }
 
-/** Checks OVHcloud's OpenAI-compatible anonymous model catalog; generation requests use no key. */
-export async function isFreeOnlineAIAvailable(): Promise<boolean> {
+/** Uses a no-CORS HEAD probe against the same API host; avoids catalog CORS failures and full downloads. */
+export async function isFreeOnlineAIReachable(): Promise<boolean> {
   try {
-    const response = await fetch(MODELS_API_URL, {
+    await fetch(PROVIDER_REACHABILITY_URL, {
+      method: 'HEAD',
+      mode: 'no-cors',
       cache: 'no-store',
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(6500),
     });
-    if (!response.ok) return false;
-    const models = await response.json() as Array<{ id?: string; available?: boolean }>;
-    return Array.isArray(models) && models.some((model) => model.id === FREE_MODEL && model.available !== false);
+    return true;
   } catch {
     return false;
   }

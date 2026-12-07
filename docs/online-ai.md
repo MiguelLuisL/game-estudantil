@@ -7,7 +7,7 @@ O Mod IA tem agora dois caminhos para responder online:
 
 ## Utilização imediata no APK
 
-Não é necessário adicionar uma chave ou URL ao APK para o caminho gratuito. Ao abrir o Mod IA com Internet, a aplicação verifica a disponibilidade do fornecedor gratuito sem chave da OVHcloud e tenta usá-lo. Se falhar, mantém as conversas e a memória locais, e informa que o serviço online não está acessível.
+Não é necessário adicionar uma chave ou URL ao APK para o caminho gratuito. O Mod IA verifica a Internet validada no Android e faz uma verificação leve ao mesmo host da OVHcloud (sem descarregar o catálogo inteiro); quando a ligação cai, muda para modo offline e volta a verificar ao reconectar. Ao enviar, tenta a API anónima. Se o fornecedor não responder, mantém as conversas e a memória locais e mostra o estado indisponível.
 
 A pesquisa gratuita é limitada: o jogo consulta respostas rápidas da API pública DuckDuckGo através do servidor, quando esse servidor está configurado, e mostra fontes ou uma ligação para abrir os resultados. Sem o servidor de jogo, a IA gratuita pode responder a partir do seu conhecimento, mas não deve afirmar que verificou factos atuais. A pesquisa gratuita integrada usa respostas rápidas DuckDuckGo; os resultados são limitados. A integração Gemini não é ativada por uma chave gratuita no EEE; o projeto usa o fornecedor sem chave até existir uma configuração de Paid Services. A geração de jogos usa sempre o modelo gratuito sem chave e nunca envia pedidos de jogos para Gemini, para evitar custos inesperados.
 
