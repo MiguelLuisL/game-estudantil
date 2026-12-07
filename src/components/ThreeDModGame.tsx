@@ -1914,6 +1914,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     flashlight.shadow.mapSize.set(controlMode === 'touch' ? 256 : 512, controlMode === 'touch' ? 256 : 512);
     flashlight.shadow.camera.near = 0.3;
     flashlight.shadow.camera.far = 18;
+    flashlight.shadow.camera.updateProjectionMatrix();
     const beamTarget = new THREE.Object3D();
     beamTarget.position.set(0.405, -0.265, -18);
     camera.add(flashlight, beamTarget);
@@ -1983,6 +1984,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     moonLight.shadow.camera.left = -39; moonLight.shadow.camera.right = 39;
     moonLight.shadow.camera.top = 30; moonLight.shadow.camera.bottom = -30;
     moonLight.shadow.camera.near = 1; moonLight.shadow.camera.far = 80;
+    moonLight.shadow.camera.updateProjectionMatrix();
     moonLight.shadow.bias = -0.00018; moonLight.shadow.radius = 3;
     scene.add(moonLight, moonLight.target);
     let roomIdNow: RoomId = LILY_BOOK_ROOM;

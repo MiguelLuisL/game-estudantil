@@ -54,10 +54,43 @@ else {
   if (courtyard.props.filter((prop) => prop.type === 'football_goal').length < 2 || courtyard.props.filter((prop) => prop.type === 'basketball_hoop').length < 2) failures.push('The football or basketball area is missing its goal/hoop fixtures.');
   const campusPaths = courtyard.floorZones?.filter((zone) => zone.style === 'tile') ?? [];
   if (campusPaths.length < 5) failures.push('The field, pool, cemetery and basketball court lack dedicated paths linking them to the central courtyard.');
+  const solids = courtyard.props.filter((prop) => prop.solid);
+  const gridColumns = Math.round(courtyard.width * 2) + 1;
+  const gridRows = Math.round(courtyard.height * 2) + 1;
+  const reachable = new Uint8Array(gridColumns * gridRows);
+  const queue = new Int32Array(gridColumns * gridRows);
+  const startColumn = Math.round(courtyard.spawnX * 2);
+  const startRow = Math.round(courtyard.spawnY * 2);
+  const startIndex = startRow * gridColumns + startColumn;
+  const canWalk = (column: number, row: number) => {
+    const x = column / 2; const y = row / 2;
+    return canLilyBookOccupy(courtyard, solids, (x - courtyard.width / 2) * 0.62, (y - courtyard.height / 2) * 0.62);
+  };
+  let queueRead = 0; let queueWrite = 0;
+  if (canWalk(startColumn, startRow)) { reachable[startIndex] = 1; queue[queueWrite++] = startIndex; }
+  while (queueRead < queueWrite) {
+    const index = queue[queueRead++];
+    const column = index % gridColumns; const row = Math.floor(index / gridColumns);
+    const neighbors = [column > 0 ? index - 1 : -1, column + 1 < gridColumns ? index + 1 : -1, row > 0 ? index - gridColumns : -1, row + 1 < gridRows ? index + gridColumns : -1];
+    for (const neighbor of neighbors) {
+      if (neighbor < 0 || reachable[neighbor]) continue;
+      const nextColumn = neighbor % gridColumns; const nextRow = Math.floor(neighbor / gridColumns);
+      if (!canWalk(nextColumn, nextRow)) continue;
+      reachable[neighbor] = 1; queue[queueWrite++] = neighbor;
+    }
+  }
+  const campusTargets = [['football pitch', 20, 16], ['pool', 82, 15], ['cemetery', 20, 55], ['basketball court', 82, 55], ['escape gate approach', 50, 63]] as const;
+  for (const [name, targetX, targetY] of campusTargets) {
+    let targetReachable = false;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const column = Math.round(targetX * 2) + dx; const row = Math.round(targetY * 2) + dy;
+      if (column >= 0 && column < gridColumns && row >= 0 && row < gridRows && reachable[row * gridColumns + column]) targetReachable = true;
+    }
+    if (!targetReachable) failures.push(`The continuous campus has no collision-free path from spawn to ${name}.`);
+  }
   if (!courtyard.props.some((prop) => prop.type === 'street_car') || !courtyard.props.some((prop) => prop.type === 'railing' && prop.y >= 67)) failures.push('The street edge is missing physical roadside obstacles.');
   if (!courtyard.props.some((prop) => prop.interactId === 'lily_escape_gate')) failures.push('The Lily chapter has no distinct outdoor gate escape after book collection.');
   if (!gameSource.includes("if (action === 'lily_escape_gate')") || !gameSource.includes('game.booksCollected < LILY_BOOK_TOTAL')) failures.push('The Lily gate does not enforce the 14-book escape progression.');
-  const solids = courtyard.props.filter((prop) => prop.solid);
   if (solids.length < 35) failures.push(`The expanded schoolyard has too few cover obstacles (${solids.length}).`);
   const scares = courtyard.props.filter((prop) => prop.hasJumpscare);
   if (scares.length < 4) failures.push('The courtyard does not have enough one-shot jumpscare triggers.');
