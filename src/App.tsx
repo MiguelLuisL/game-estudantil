@@ -2821,6 +2821,7 @@ function MainGameApp() {
       return (
         <CrishdoomGame
           language={settings.language}
+          controlMode={settings.controlMode}
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
           onBack={goBackToHub}
