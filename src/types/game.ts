@@ -663,6 +663,7 @@ export type FloorZoneStyle =
   | 'stone'
   | 'checker'
   | 'carpet_dots'
+  | 'asphalt'
   | 'gym_court';
 
 export interface FloorZone {

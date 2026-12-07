@@ -50,6 +50,35 @@ function pointInRoom(x: number, y: number, room: RoomDefinition) {
   };
 }
 
+export interface HunterPoint { x: number; z: number }
+
+/**
+ * Chooses the best collision-free short step toward a target. Side-step probes
+ * keep the janitor from freezing when its direct line meets a prop corner.
+ */
+export function getHunterStepToward(
+  from: HunterPoint,
+  target: HunterPoint,
+  step: number,
+  canOccupy: (x: number, z: number) => boolean,
+): HunterPoint {
+  const dx = target.x - from.x;
+  const dz = target.z - from.z;
+  const distance = Math.hypot(dx, dz);
+  if (!Number.isFinite(distance) || distance < 0.001 || !Number.isFinite(step) || step <= 0) return from;
+  const travel = Math.min(distance, step);
+  const angle = Math.atan2(dz, dx);
+  const probes = [0, -0.42, 0.42, -0.82, 0.82, -1.24, 1.24, Math.PI];
+  let best: { point: HunterPoint; progress: number } | null = null;
+  for (const offset of probes) {
+    const candidate = { x: from.x + Math.cos(angle + offset) * travel, z: from.z + Math.sin(angle + offset) * travel };
+    if (!canOccupy(candidate.x, candidate.z)) continue;
+    const progress = (candidate.x - from.x) * dx / distance + (candidate.z - from.z) * dz / distance;
+    if (!best || progress > best.progress) best = { point: candidate, progress };
+  }
+  return best?.point ?? from;
+}
+
 export function canLilyBookOccupy(room: RoomDefinition, solids: WorldProp[], x: number, z: number): boolean {
   if (
     Math.abs(x) > room.width * WORLD_SCALE / 2 - CLEARANCE_RADIUS ||
@@ -109,21 +138,29 @@ export function findLilyBookSpots(
   random: () => number = Math.random,
 ): LilyBookSpot[] {
   const spawn = pointInRoom(room.spawnX, room.spawnY, room);
-  const candidates: Array<LilyBookSpot & { worldX: number; worldZ: number; spawnDistance: number }> = [];
+  const candidates: Array<LilyBookSpot & { worldX: number; worldZ: number; spawnDistance: number; coverDistance: number }> = [];
   for (let y = 1.15; y < room.height - 1.05; y += 0.72) {
     for (let x = 1.15; x < room.width - 1.05; x += 0.72) {
       const point = pointInRoom(x, y, room);
       const spawnDistance = Math.hypot(point.x - spawn.x, point.z - spawn.z);
-      if (spawnDistance < 2.7 || !canLilyBookOccupy(room, solids, point.x, point.z)) continue;
-      candidates.push({ x, y, worldX: point.x, worldZ: point.z, spawnDistance });
+      const onRoad = room.floorZones?.some((zone) => zone.style === 'asphalt' && x >= zone.x && x < zone.x + zone.w && y >= zone.y && y < zone.y + zone.h);
+      if (onRoad || spawnDistance < 2.7 || !canLilyBookOccupy(room, solids, point.x, point.z)) continue;
+      const coverDistance = solids.reduce((nearest, prop) => {
+        const dx = Math.max(0, Math.abs(x - (prop.x + prop.w / 2)) - prop.w * 0.39);
+        const dy = Math.max(0, Math.abs(y - (prop.y + prop.h / 2)) - prop.h * 0.39);
+        return Math.min(nearest, Math.hypot(dx, dy) * WORLD_SCALE);
+      }, Number.POSITIVE_INFINITY);
+      candidates.push({ x, y, worldX: point.x, worldZ: point.z, spawnDistance, coverDistance });
     }
   }
-  if (candidates.length < count) {
-    throw new Error(`Only ${candidates.length} safe courtyard book positions are available; ${count} are required.`);
+  const tuckedCandidates = candidates.filter((candidate) => candidate.coverDistance <= 1.45);
+  const placementCandidates = tuckedCandidates.length >= count ? tuckedCandidates : candidates.filter((candidate) => candidate.coverDistance <= 2.1);
+  if (placementCandidates.length < count) {
+    throw new Error(`Only ${placementCandidates.length} safe, tucked-away courtyard book positions are available; ${count} are required.`);
   }
 
   const selected: typeof candidates = [];
-  let remaining = [...candidates];
+  let remaining = [...placementCandidates];
   while (selected.length < count) {
     const scored = remaining.map((candidate) => ({
       candidate,
@@ -138,13 +175,13 @@ export function findLilyBookSpots(
     const normalizedRandom = Math.max(0, Math.min(0.999999, random()));
     const chosen = pool[Math.floor(normalizedRandom * pool.length)];
     selected.push(chosen);
-    const availableWithComfortableSpacing = candidates.filter((candidate) =>
+    const availableWithComfortableSpacing = placementCandidates.filter((candidate) =>
       !selected.includes(candidate) && selected.every((spot) => Math.hypot(candidate.worldX - spot.worldX, candidate.worldZ - spot.worldZ) >= 1.28),
     );
     // In dense parts of the courtyard use a slightly tighter, still non-overlapping spacing.
     remaining = availableWithComfortableSpacing.length >= count - selected.length
       ? availableWithComfortableSpacing
-      : candidates.filter((candidate) =>
+      : placementCandidates.filter((candidate) =>
           !selected.includes(candidate) && selected.every((spot) => Math.hypot(candidate.worldX - spot.worldX, candidate.worldZ - spot.worldZ) >= 0.96),
         );
   }

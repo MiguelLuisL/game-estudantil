@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ROOMS } from '../src/game/worldData';
-import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getLilyBreathIntensity, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
 import type { RoomId } from '../src/types/game';
 
 const failures: string[] = [];
@@ -40,6 +40,8 @@ if (!distances.has('atrium')) failures.push('The courtyard is disconnected from 
 const courtyard = ROOMS[LILY_BOOK_ROOM];
 if (!courtyard) failures.push(`Book room ${LILY_BOOK_ROOM} is missing from the canonical school map.`);
 else {
+  if (courtyard.width < 38 || courtyard.height < 26) failures.push('The Lily courtyard is not large enough to read as a broad schoolyard.');
+  if (!courtyard.floorZones?.some((zone) => zone.style === 'asphalt' && zone.w >= courtyard.width * 0.9)) failures.push('The schoolyard is missing its broad street/road area.');
   const solids = courtyard.props.filter((prop) => prop.solid);
   const samples = [0, 0.1, 0.22, 0.37, 0.5, 0.63, 0.78, 0.91, 0.999];
   const placementSets = samples.map((seed) => findLilyBookSpots(courtyard, solids, LILY_BOOK_TOTAL, () => seed));
@@ -49,6 +51,13 @@ else {
       const x = (spot.x - courtyard.width / 2) * 0.62;
       const z = (spot.y - courtyard.height / 2) * 0.62;
       if (!canLilyBookOccupy(courtyard, solids, x, z)) failures.push(`Seed ${seedIndex} generated a book spot intersecting a prop, wall, or floor void.`);
+      if (courtyard.floorZones?.some((zone) => zone.style === 'asphalt' && spot.x >= zone.x && spot.x < zone.x + zone.w && spot.y >= zone.y && spot.y < zone.y + zone.h)) failures.push(`Seed ${seedIndex} placed a book in the road instead of the schoolyard.`);
+      const nearestCover = solids.reduce((nearest, prop) => {
+        const dx = Math.max(0, Math.abs(spot.x - (prop.x + prop.w / 2)) - prop.w * 0.39);
+        const dy = Math.max(0, Math.abs(spot.y - (prop.y + prop.h / 2)) - prop.h * 0.39);
+        return Math.min(nearest, Math.hypot(dx, dy) * 0.62);
+      }, Number.POSITIVE_INFINITY);
+      if (nearestCover > 2.11) failures.push(`Seed ${seedIndex} placed a book out in the open (${nearestCover.toFixed(2)}m from cover).`);
     }
     for (let first = 0; first < spots.length; first++) {
       for (let second = first + 1; second < spots.length; second++) {
@@ -60,6 +69,17 @@ else {
   }
   const distinctSets = new Set(placementSets.map((spots) => spots.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join('|'))).size;
   if (distinctSets < 6) failures.push(`Courtyard book locations do not vary enough between runs (${distinctSets} layouts).`);
+}
+
+{
+  const start = { x: 0, z: 0 };
+  const target = { x: 2, z: 0 };
+  const detoured = getHunterStepToward(start, target, 1, (x, z) => !(x > 0.4 && x < 1.5 && Math.abs(z) < 0.35));
+  if (detoured.x === start.x && detoured.z === start.z) failures.push('The janitor cannot find a side-step around a blocked direct route.');
+  if (Math.hypot(detoured.x - start.x, detoured.z - start.z) > 1.001) failures.push('The janitor collision recovery step exceeded its movement budget.');
+  if (Math.hypot(target.x - detoured.x, target.z - detoured.z) >= Math.hypot(target.x - start.x, target.z - start.z)) failures.push('The janitor collision recovery step did not make progress toward the target.');
+  const blocked = getHunterStepToward(start, target, 1, () => false);
+  if (blocked.x !== start.x || blocked.z !== start.z) failures.push('The janitor moved into a fully blocked location.');
 }
 
 if (new Set(LILY_BATTERY_ROOMS).size !== LILY_BATTERY_ROOMS.length) failures.push('Battery placement list contains duplicate rooms.');
