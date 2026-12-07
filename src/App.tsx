@@ -25,7 +25,6 @@ import {
   Trophy,
   Volume2,
   VolumeX,
-  Wifi,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import { AchievementsModal } from './components/AchievementsModal';
@@ -90,7 +89,6 @@ import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from '.
 import { useGamepadNav } from './utils/useGamepadNav';
 
 const GameAIMod = deferComponent(() => import('./components/GameAIMod'), 'GameAIMod');
-const NetworkStatusMod = deferComponent(() => import('./components/NetworkStatusMod'), 'NetworkStatusMod');
 const TimeAparcer1984Game = deferComponent(() => import('./components/minigames/TimeAparcer1984Game'), 'TimeAparcer1984Game');
 const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
 const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
@@ -690,7 +688,7 @@ function MainGameApp() {
   const handleBackFromMenu = useCallback(() => {
     if (screen === 'OPTIONS') {
       setScreen(returnFromOptions);
-    } else if (screen === 'AI_MOD' || screen === 'NETWORK_MOD') {
+    } else if (screen === 'AI_MOD') {
       setScreen('MAIN_MENU');
     } else if (screen === 'MINIGAME_PLAY') {
       setScreen('MINIGAMES_MENU');
@@ -750,7 +748,6 @@ function MainGameApp() {
     containerRef: menuContainerRef,
     onBack:
       screen === 'OPTIONS' ||
-      screen === 'NETWORK_MOD' ||
       screen === 'CHARACTER_SELECT' ||
       screen === 'DLC_MENU' ||
       screen === 'EXTRA_MENU' ||
@@ -1867,18 +1864,6 @@ function MainGameApp() {
           data-gp-item="true"
           onClick={() => {
             soundEngine.playUiClick();
-            setScreen('NETWORK_MOD');
-          }}
-          className="min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#101813] hover:bg-[#17251b] border border-emerald-800/60 text-left text-sm font-semibold text-emerald-100 transition-colors cursor-pointer flex items-center justify-between"
-        >
-          <span className="flex items-center gap-2"><Wifi className="w-4 h-4 text-emerald-300" />{settings.language === 'en' ? 'Network Mod' : settings.language === 'es' ? 'Mod Red' : settings.language === 'fr' ? 'Mod Réseau' : settings.language === 'it' ? 'Mod Rete' : settings.language === 'zh-CN' ? '网络模组' : 'Mod Rede'}</span>
-          <span className="text-[10px] font-mono tracking-wider text-emerald-300">Wi-Fi / 4G / 5G</span>
-        </button>
-
-        <button
-          data-gp-item="true"
-          onClick={() => {
-            soundEngine.playUiClick();
             setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
             setAchievementsModalOpen(true);
           }}
@@ -2659,10 +2644,6 @@ function MainGameApp() {
         }}
       />
     );
-  }
-
-  if (screen === 'NETWORK_MOD') {
-    return <NetworkStatusMod language={settings.language} containerRef={menuContainerRef} onBack={() => setScreen('MAIN_MENU')} />;
   }
 
   if (screen === 'LILY_DLC_GAME') {

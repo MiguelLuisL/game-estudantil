@@ -57,7 +57,6 @@ export type ScreenState =
   | 'MINIGAMES_MENU'
   | 'MINIGAME_PLAY'
   | 'AI_MOD'
-  | 'NETWORK_MOD'
   | 'PLAYING'
   | 'PAUSED'
   | 'ENDING'
