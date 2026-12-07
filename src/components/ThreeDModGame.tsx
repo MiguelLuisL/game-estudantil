@@ -1004,17 +1004,6 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     ceiling.position.y = WALL_HEIGHT;
     group.add(ceiling);
   } else {
-    const starPositions = new Float32Array(520 * 3);
-    for (let star = 0; star < 520; star++) {
-      starPositions[star * 3] = (Math.random() - 0.5) * width * 1.8;
-      starPositions[star * 3 + 1] = 17 + Math.random() * 27;
-      starPositions[star * 3 + 2] = (Math.random() - 0.5) * depth * 1.8;
-    }
-    const starGeometry = new THREE.BufferGeometry();
-    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xd6d8da, size: 1.15, transparent: true, opacity: 0.48, depthWrite: false, sizeAttenuation: false, fog: false }));
-    stars.name = 'night-sky-stars';
-    group.add(stars);
     const moonPosition = new THREE.Vector3(width * 0.27, 25, depth * 0.43);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonHaloTexture(), color: 0x8799ad, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     halo.position.copy(moonPosition);
@@ -1891,7 +1880,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x070a0e);
     scene.fog = new THREE.FogExp2(0x080b10, 0.016);
-    const hemisphere = new THREE.HemisphereLight(0x788895, 0x100d0c, 0.34);
+    const hemisphere = new THREE.HemisphereLight(0x788895, 0x100d0c, 0.37);
     scene.add(hemisphere);
     const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 90);
     const initialRoom = ROOMS[LILY_BOOK_ROOM];
@@ -1907,10 +1896,10 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       setWebglError(true);
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, controlMode === 'touch' ? 1.1 : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, controlMode === 'touch' ? 1 : 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.94;
+    renderer.toneMappingExposure = 0.97;
     renderer.shadowMap.enabled = controlMode !== 'touch';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.className = 'block h-full w-full outline-none';
@@ -1982,9 +1971,9 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     hand.visible = true;
     const raycaster = new THREE.Raycaster();
     rayState.current = raycaster;
-    const ambient = new THREE.AmbientLight(0x53606c, 0.16);
+    const ambient = new THREE.AmbientLight(0x53606c, 0.18);
     scene.add(ambient);
-    const moonLight = new THREE.DirectionalLight(0x8293a3, 0.34);
+    const moonLight = new THREE.DirectionalLight(0x8293a3, 0.37);
     moonLight.position.set(24, 31, 22);
     moonLight.target.position.set(0, 0, 0);
     moonLight.castShadow = controlMode !== 'touch';
@@ -2015,8 +2004,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       if (id === 'courtyard' || id === LILY_BOOK_ROOM) {
         scene.background = new THREE.Color(0x070a0e);
         scene.fog = new THREE.FogExp2(0x080b10, 0.016);
-        hemisphere.intensity = 0.22;
-        ambient.intensity = 0.09;
+        hemisphere.intensity = 0.27;
+        ambient.intensity = 0.12;
         moonLight.visible = true;
       } else {
         scene.background = new THREE.Color(0x09090d);
