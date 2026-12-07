@@ -15,6 +15,7 @@ class SoundEngine {
   private musicIsIllusion = false;
   private musicStepIdx = 0;
   private lastHeartbeatAt = 0;
+  private lastLilyBreathAt = 0;
   private lastFootstepAt = 0;
   private lastStalkerStepAt = 0;
 
@@ -713,6 +714,47 @@ class SoundEngine {
       osc.start(ctx.currentTime + offset);
       osc.stop(ctx.currentTime + offset + 0.13);
     });
+  }
+
+  /** Plays one slow, close-mic inhale/exhale while the janitor's ghost is nearby. */
+  public updateLilyBreathing(proximity: number) {
+    const level = Math.max(0, Math.min(1, proximity));
+    if (level < 0.12) return;
+    const nowMs = performance.now();
+    const interval = 2700 - level * 330;
+    if (nowMs - this.lastLilyBreathAt < interval) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.lastLilyBreathAt = nowMs;
+
+    const now = ctx.currentTime;
+    const duration = 2.05;
+    const sampleCount = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < sampleCount; index++) {
+      samples[index] = (Math.random() * 2 - 1) * (0.72 + Math.random() * 0.28);
+    }
+    const breath = ctx.createBufferSource();
+    breath.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(460 - level * 110, now);
+    filter.Q.setValueAtTime(0.62, now);
+    const gain = ctx.createGain();
+    const peak = (0.035 + level * 0.12) * this.volume;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.42);
+    gain.gain.linearRampToValueAtTime(peak * 0.12, now + 0.88);
+    gain.gain.linearRampToValueAtTime(0.0001, now + 1.08);
+    gain.gain.linearRampToValueAtTime(peak * 0.66, now + 1.43);
+    gain.gain.linearRampToValueAtTime(peak * 0.44, now + 1.7);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    breath.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    breath.start(now);
+    breath.stop(now + duration + 0.02);
   }
 
   public playChaseSting() {

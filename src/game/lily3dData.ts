@@ -1,20 +1,18 @@
 import type { RoomDefinition, RoomId, WorldProp } from '../types/game';
 
-/**
- * Lily's survival chapter samples the existing school across all six floors.
- * The room graph is the canonical 3D school graph; doors stay explorable and
- * these 14 room roots guarantee one unique book per room on each new run.
- */
-export const LILY_BOOK_ROOMS: readonly RoomId[] = [
-  'atrium', 'cafeteria',
-  'f2_corridor', 'f2_art_room', 'computer_lab',
-  'f3_lounge', 'f3_archive_north', 'f3_dormitory',
-  'f4_hallway', 'f4_observatory',
-  'f5_gallery', 'f5_clock_hall',
-  'f6_attic', 'f6_belfry',
-];
-
+/** The extra survival chapter takes place in the school's open-air courtyard. */
+export const LILY_BOOK_ROOM: RoomId = 'courtyard';
 export const LILY_BOOK_TOTAL = 14;
+export const LILY_BREATH_RANGE = 14;
+export const LILY_BOOK_IDS = Array.from({ length: LILY_BOOK_TOTAL }, (_, index) =>
+  `lily_book_${String(index + 1).padStart(2, '0')}`,
+);
+
+/** Scales Lily's slow panic breathing smoothly with the ghost's distance. */
+export function getLilyBreathIntensity(distance: number): number {
+  if (!Number.isFinite(distance) || distance < 0) return 0;
+  return Math.max(0, Math.min(1, 1 - distance / LILY_BREATH_RANGE));
+}
 
 /** Optional flashlight cells keep the long six-floor search playable after the first charge fades. */
 export const LILY_BATTERY_ROOMS: readonly RoomId[] = ['classroom', 'library', 'f3_fountain_hall', 'f4_library', 'f5_archive_vault'];
@@ -98,4 +96,57 @@ export function findLilyBookSpot(
   const randomIndex = Math.min(placementPool.length - 1, Math.floor(Math.max(0, Math.min(0.999999, random())) * placementPool.length));
   const { x, y } = placementPool[randomIndex];
   return { x, y };
+}
+
+/**
+ * Spreads all of Lily's books around the courtyard, avoiding props, the spawn,
+ * and each other so the objects remain individually visible and reachable.
+ */
+export function findLilyBookSpots(
+  room: RoomDefinition,
+  solids: WorldProp[],
+  count = LILY_BOOK_TOTAL,
+  random: () => number = Math.random,
+): LilyBookSpot[] {
+  const spawn = pointInRoom(room.spawnX, room.spawnY, room);
+  const candidates: Array<LilyBookSpot & { worldX: number; worldZ: number; spawnDistance: number }> = [];
+  for (let y = 1.15; y < room.height - 1.05; y += 0.72) {
+    for (let x = 1.15; x < room.width - 1.05; x += 0.72) {
+      const point = pointInRoom(x, y, room);
+      const spawnDistance = Math.hypot(point.x - spawn.x, point.z - spawn.z);
+      if (spawnDistance < 2.7 || !canLilyBookOccupy(room, solids, point.x, point.z)) continue;
+      candidates.push({ x, y, worldX: point.x, worldZ: point.z, spawnDistance });
+    }
+  }
+  if (candidates.length < count) {
+    throw new Error(`Only ${candidates.length} safe courtyard book positions are available; ${count} are required.`);
+  }
+
+  const selected: typeof candidates = [];
+  let remaining = [...candidates];
+  while (selected.length < count) {
+    const scored = remaining.map((candidate) => ({
+      candidate,
+      spacing: selected.length
+        ? Math.min(...selected.map((spot) => Math.hypot(candidate.worldX - spot.worldX, candidate.worldZ - spot.worldZ)))
+        : candidate.spawnDistance,
+    }));
+    const farthest = Math.max(...scored.map((entry) => entry.spacing));
+    const pool = scored
+      .filter((entry) => entry.spacing >= Math.max(1.18, farthest - 0.72))
+      .map((entry) => entry.candidate);
+    const normalizedRandom = Math.max(0, Math.min(0.999999, random()));
+    const chosen = pool[Math.floor(normalizedRandom * pool.length)];
+    selected.push(chosen);
+    const availableWithComfortableSpacing = candidates.filter((candidate) =>
+      !selected.includes(candidate) && selected.every((spot) => Math.hypot(candidate.worldX - spot.worldX, candidate.worldZ - spot.worldZ) >= 1.28),
+    );
+    // In dense parts of the courtyard use a slightly tighter, still non-overlapping spacing.
+    remaining = availableWithComfortableSpacing.length >= count - selected.length
+      ? availableWithComfortableSpacing
+      : candidates.filter((candidate) =>
+          !selected.includes(candidate) && selected.every((spot) => Math.hypot(candidate.worldX - spot.worldX, candidate.worldZ - spot.worldZ) >= 0.96),
+        );
+  }
+  return selected.map(({ x, y }) => ({ x, y }));
 }

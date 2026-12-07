@@ -1,9 +1,21 @@
+import { readFileSync } from 'node:fs';
 import { ROOMS } from '../src/game/worldData';
-import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, LILY_BATTERY_ROOMS, LILY_BOOK_ROOMS, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getLilyBreathIntensity, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
 import type { RoomId } from '../src/types/game';
 
 const failures: string[] = [];
-const root: RoomId = 'atrium';
+const gameSource = readFileSync(new URL('../src/components/ThreeDModGame.tsx', import.meta.url), 'utf8');
+const audioSource = readFileSync(new URL('../src/audio/soundEngine.ts', import.meta.url), 'utf8');
+if (!gameSource.includes('const startRoom = LILY_BOOK_ROOM;') || !gameSource.includes('const initialRoom = ROOMS.courtyard;')) {
+  failures.push('Lily does not start in the courtyard.');
+}
+if (gameSource.includes('followDistance') || gameSource.includes('logicalCameraPosition')) {
+  failures.push('A third-person camera offset is still active.');
+}
+if (!gameSource.includes('soundEngine.updateLilyBreathing(state.breathIntensity)') || !audioSource.includes('public updateLilyBreathing(proximity: number)')) {
+  failures.push('Slow breathing feedback is not connected to the janitor ghost proximity.');
+}
+const root: RoomId = LILY_BOOK_ROOM;
 const distances = new Map<RoomId, number>([[root, 0]]);
 const queue: RoomId[] = [root];
 
@@ -21,55 +33,48 @@ while (queue.length) {
   }
 }
 
-if (LILY_BOOK_ROOMS.length !== LILY_BOOK_TOTAL) failures.push(`Expected ${LILY_BOOK_TOTAL} book rooms; found ${LILY_BOOK_ROOMS.length}.`);
-if (new Set(LILY_BOOK_ROOMS).size !== LILY_BOOK_TOTAL) failures.push('Book room list contains duplicates.');
+if (LILY_BOOK_IDS.length !== LILY_BOOK_TOTAL) failures.push(`Expected ${LILY_BOOK_TOTAL} unique book IDs; found ${LILY_BOOK_IDS.length}.`);
+if (new Set(LILY_BOOK_IDS).size !== LILY_BOOK_TOTAL) failures.push('Book ID list contains duplicates.');
+if (!distances.has('atrium')) failures.push('The courtyard is disconnected from the school; battery routes cannot be reached from the starting area.');
 
-const requiredFloors = [1, 2, 3, 4, 5, 6];
-const floorCounts = new Map<number, number>();
-let farthestBookDistance = 0;
-let distinctPlacementsAcrossSeeds = 0;
-
-for (const roomId of LILY_BOOK_ROOMS) {
-  const room = ROOMS[roomId];
-  if (!room) {
-    failures.push(`Book room ${roomId} is missing from the canonical school map.`);
-    continue;
+const courtyard = ROOMS[LILY_BOOK_ROOM];
+if (!courtyard) failures.push(`Book room ${LILY_BOOK_ROOM} is missing from the canonical school map.`);
+else {
+  const solids = courtyard.props.filter((prop) => prop.solid);
+  const samples = [0, 0.1, 0.22, 0.37, 0.5, 0.63, 0.78, 0.91, 0.999];
+  const placementSets = samples.map((seed) => findLilyBookSpots(courtyard, solids, LILY_BOOK_TOTAL, () => seed));
+  for (const [seedIndex, spots] of placementSets.entries()) {
+    if (spots.length !== LILY_BOOK_TOTAL) failures.push(`Seed ${seedIndex} placed ${spots.length}/${LILY_BOOK_TOTAL} books in the courtyard.`);
+    for (const spot of spots) {
+      const x = (spot.x - courtyard.width / 2) * 0.62;
+      const z = (spot.y - courtyard.height / 2) * 0.62;
+      if (!canLilyBookOccupy(courtyard, solids, x, z)) failures.push(`Seed ${seedIndex} generated a book spot intersecting a prop, wall, or floor void.`);
+    }
+    for (let first = 0; first < spots.length; first++) {
+      for (let second = first + 1; second < spots.length; second++) {
+        const dx = (spots[first].x - spots[second].x) * 0.62;
+        const dz = (spots[first].y - spots[second].y) * 0.62;
+        if (Math.hypot(dx, dz) < 0.94) failures.push(`Seed ${seedIndex} placed books too close together (${first + 1}, ${second + 1}).`);
+      }
+    }
   }
-  const distance = distances.get(roomId);
-  if (distance === undefined) failures.push(`${roomId} is not door-reachable from the atrium.`);
-  else farthestBookDistance = Math.max(farthestBookDistance, distance);
-
-  if (room.floor === undefined) failures.push(`${roomId} has no floor assignment, so progression cannot be measured.`);
-  else floorCounts.set(room.floor, (floorCounts.get(room.floor) ?? 0) + 1);
-
-  const solids = room.props.filter((prop) => prop.solid);
-  const samples = [0, 0.2, 0.4, 0.6, 0.8, 0.999];
-  const placements = samples.map((seed) => findLilyBookSpot(room, solids, () => seed));
-  for (const spot of placements) {
-    const x = (spot.x - room.width / 2) * 0.62;
-    const z = (spot.y - room.height / 2) * 0.62;
-    if (!canLilyBookOccupy(room, solids, x, z)) failures.push(`${roomId} generated a book spot intersecting a prop, wall, or floor void.`);
-  }
-  distinctPlacementsAcrossSeeds += new Set(placements.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`)).size;
+  const distinctSets = new Set(placementSets.map((spots) => spots.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join('|'))).size;
+  if (distinctSets < 6) failures.push(`Courtyard book locations do not vary enough between runs (${distinctSets} layouts).`);
 }
 
-for (const floor of requiredFloors) {
-  if (!floorCounts.has(floor)) failures.push(`No collectible book is placed on floor ${floor}.`);
-}
-if (LILY_BATTERY_ROOMS.length !== new Set(LILY_BATTERY_ROOMS).size) failures.push('Battery placement list contains duplicate rooms.');
+if (new Set(LILY_BATTERY_ROOMS).size !== LILY_BATTERY_ROOMS.length) failures.push('Battery placement list contains duplicate rooms.');
 for (const roomId of LILY_BATTERY_ROOMS) {
-  if (LILY_BOOK_ROOMS.includes(roomId)) failures.push(`${roomId} has both a book and a flashlight battery; their pickups would overlap.`);
+  if (roomId === LILY_BOOK_ROOM) failures.push(`${roomId} places a battery in the book-search area and may overlap the book layout.`);
   const room = ROOMS[roomId];
-  if (!room || !distances.has(roomId)) failures.push(`Battery room ${roomId} is not reachable from the atrium.`);
+  if (!room || !distances.has(roomId)) failures.push(`Battery room ${roomId} is not reachable from the courtyard.`);
   else {
-    const spot = findLilyBookSpot(room, room.props.filter((prop) => prop.solid), () => 0.5);
+    const solids = room.props.filter((prop) => prop.solid);
+    const spot = findLilyBookSpot(room, solids, () => 0.5);
     const x = (spot.x - room.width / 2) * 0.62;
     const z = (spot.y - room.height / 2) * 0.62;
-    if (!canLilyBookOccupy(room, room.props.filter((prop) => prop.solid), x, z)) failures.push(`${roomId} has no collision-free battery spot.`);
+    if (!canLilyBookOccupy(room, solids, x, z)) failures.push(`${roomId} has no collision-free battery spot.`);
   }
 }
-if (farthestBookDistance < 5) failures.push(`Book route is too concentrated near the atrium (farthest room is ${farthestBookDistance} doors away).`);
-if (distinctPlacementsAcrossSeeds < LILY_BOOK_TOTAL * 2) failures.push('Book locations do not vary enough between repeated runs.');
 
 const collectedBooks = new Set<string>();
 let collectedCount = 0;
@@ -85,11 +90,19 @@ const duplicate = collectLilyBook(collectedBooks, 'lily_book_01', collectedCount
 const malformed = collectLilyBook(collectedBooks, 'lily_book_15', collectedCount);
 if (duplicate.added || duplicate.count !== LILY_BOOK_TOTAL || !duplicate.complete) failures.push('Collecting the same book twice changed progress.');
 if (malformed.added || malformed.count !== LILY_BOOK_TOTAL) failures.push('An unknown book ID changed progress.');
+if (getLilyBreathIntensity(0) !== 1 || Math.abs(getLilyBreathIntensity(7) - 0.5) > 0.001) failures.push('Ghost proximity does not smoothly intensify Lily’s slow breathing.');
+if (getLilyBreathIntensity(14) !== 0 || getLilyBreathIntensity(25) !== 0 || getLilyBreathIntensity(Number.NaN) !== 0) failures.push('Lily’s breathing remains active after the ghost leaves or receives invalid distance.');
 
 if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
 } else {
-  const distribution = requiredFloors.map((floor) => `F${floor}: ${floorCounts.get(floor)}`).join(' · ');
-  console.log(`Validated Lily survival gameplay: ${LILY_BOOK_TOTAL} reachable books across six floors (${distribution}), routes up to ${farthestBookDistance} doors from the atrium, safe and varied placement in every room.`);
+  console.log(`Validated first-person Lily courtyard survival: ${LILY_BOOK_TOTAL} reachable, collision-free and well-spaced books across ${placementSetsCount()} varied courtyard layouts, plus reachable batteries and unique collection/game-over progression.`);
+}
+
+function placementSetsCount() {
+  return new Set([0, 0.1, 0.22, 0.37, 0.5, 0.63, 0.78, 0.91, 0.999].map((seed) =>
+    findLilyBookSpots(courtyard, courtyard.props.filter((prop) => prop.solid), LILY_BOOK_TOTAL, () => seed)
+      .map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join('|'),
+  )).size;
 }
