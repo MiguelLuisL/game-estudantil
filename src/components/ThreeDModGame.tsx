@@ -1503,7 +1503,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       return;
     }
     // This is a standalone Lily story: legacy seals, keys and chapter puzzles are scenery only.
-    if (action) { showStatus(t.noTarget); return; }
+    if (action && !STORY_PICKUP_ITEMS[action]) { showStatus(t.noTarget); return; }
     if (STORY_PICKUP_ITEMS[action]) {
       const item = STORY_PICKUP_ITEMS[action];
       if (!game.items.has(item)) {

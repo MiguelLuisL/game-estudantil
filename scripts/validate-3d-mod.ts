@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { ROOMS } from '../src/game/worldData';
 import { RoomId } from '../src/types/game';
 
@@ -60,6 +61,17 @@ for (const [roomId, requiredIds] of Object.entries(requiredStoryProps) as [RoomI
   }
   if (!reachable.has(roomId)) throw new Error(`Canonical story room ${roomId} is not reachable from a 3D chapter or story mirror.`);
 }
+
+const gameSource = readFileSync(new URL('../src/components/ThreeDModGame.tsx', import.meta.url), 'utf8');
+if (!gameSource.includes('if (action && !STORY_PICKUP_ITEMS[action])')) {
+  throw new Error('Mapped story pickups are rejected before their collection handler.');
+}
+const pickupMap = gameSource.match(/const STORY_PICKUP_ITEMS[^=]*= \{([\s\S]*?)\n\};/)?.[1] ?? '';
+if (!pickupMap) throw new Error('The story pickup mapping could not be inspected.');
+const pickupActions = [...pickupMap.matchAll(/\b([a-zA-Z0-9_]+):\s*'[^']+'/g)].map((match) => match[1]);
+const worldPickupActions = new Set(Object.values(ROOMS).flatMap((room) => room.props.map((prop) => prop.interactId).filter((id): id is string => Boolean(id))));
+const missingPickupActions = pickupActions.filter((action) => !worldPickupActions.has(action));
+if (missingPickupActions.length) throw new Error(`Mapped story pickups do not exist in the canonical map: ${missingPickupActions.join(', ')}.`);
 
 const seals = ['library_bronze_seal', 'lab_silver_seal', 'director_gold_seal'];
 if (seals.some((id) => !Object.values(ROOMS).some((room) => room.props.some((prop) => prop.interactId === id)))) {
