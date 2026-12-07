@@ -292,7 +292,7 @@ function floorTexture(style: string, repeatX: number, repeatY: number): THREE.Ca
     canvas.width = 256; canvas.height = 256;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      const base = style === 'asphalt' ? '#26292b' : style === 'pool_water' ? '#173e4b' : style === 'football_pitch' ? '#304a34' : style === 'cemetery_grass' ? '#303b32' : style === 'sports_court' ? '#574c43' : style === 'wood' ? '#382b27' : style === 'tile' || style === 'checker' ? '#424548' : style === 'stone' ? '#383338' : style === 'carpet_dots' ? '#392833' : '#4a403a';
+      const base = style === 'asphalt' ? '#26292b' : style === 'pool_water' ? '#173e4b' : style === 'football_pitch' ? '#304a34' : style === 'cemetery_grass' ? '#303b32' : style === 'cemetery_path' ? '#3b352d' : style === 'basketball_court' ? '#574c43' : style === 'wood' ? '#382b27' : style === 'tile' || style === 'checker' ? '#424548' : style === 'stone' ? '#383338' : style === 'carpet_dots' ? '#392833' : '#4a403a';
       ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
       let seed = style.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 19);
       const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -326,12 +326,30 @@ function floorTexture(style: string, repeatX: number, repeatY: number): THREE.Ca
           ctx.beginPath(); ctx.arc(128, 128, 28, 0, Math.PI * 2); ctx.stroke();
           ctx.strokeRect(12, 78, 38, 100); ctx.strokeRect(206, 78, 38, 100);
         }
-      } else if (style === 'sports_court') {
+      } else if (style === 'basketball_court') {
         ctx.fillStyle = '#51473d'; ctx.fillRect(0, 0, 256, 256);
-        ctx.strokeStyle = 'rgba(224,205,166,.58)'; ctx.lineWidth = 2; ctx.strokeRect(12, 12, 232, 232);
-        ctx.beginPath(); ctx.moveTo(12, 128); ctx.lineTo(244, 128); ctx.stroke();
+        ctx.strokeStyle = 'rgba(211,198,171,.54)'; ctx.lineWidth = 2.3;
+        ctx.strokeRect(10, 12, 236, 232);
+        ctx.beginPath(); ctx.moveTo(128, 12); ctx.lineTo(128, 244); ctx.stroke();
         ctx.beginPath(); ctx.arc(128, 128, 28, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeRect(12, 73, 45, 110); ctx.strokeRect(199, 73, 45, 110);
+        ctx.strokeRect(12, 80, 46, 96); ctx.strokeRect(198, 80, 46, 96);
+        ctx.beginPath(); ctx.arc(58, 128, 29, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(198, 128, 29, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(14, 128, 106, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(242, 128, 106, Math.PI / 2, Math.PI * 1.5); ctx.stroke();
+        for (let i = 0; i < 1100; i++) {
+          const x = random() * 256; const y = random() * 256;
+          ctx.fillStyle = `rgba(${random() > 0.5 ? '207,190,161' : '15,13,12'},${0.012 + random() * 0.035})`;
+          ctx.fillRect(x, y, 1 + random() * 2, 1 + random() * 2);
+        }
+      } else if (style === 'cemetery_path') {
+        for (let i = 0; i < 1800; i++) {
+          const x = random() * 256; const y = random() * 256;
+          const shade = random() > 0.5 ? '171,153,124' : '14,13,12';
+          ctx.fillStyle = `rgba(${shade},${0.035 + random() * 0.075})`;
+          ctx.beginPath(); ctx.ellipse(x, y, 0.8 + random() * 2.4, 0.55 + random() * 1.8, random() * Math.PI, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(20,18,16,.2)'; ctx.fillRect(0, 3, 256, 2); ctx.fillRect(0, 251, 256, 2);
       } else if (style === 'pool_water') {
         for (let y = 12; y < 256; y += 28) {
           ctx.strokeStyle = `rgba(137,190,201,${0.13 + random() * 0.13})`; ctx.lineWidth = 2;
@@ -357,6 +375,48 @@ function floorTexture(style: string, repeatX: number, repeatY: number): THREE.Ca
   texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX, repeatY);
   return texture;
+}
+
+let MOON_SURFACE_TEXTURE: THREE.CanvasTexture | null = null;
+let MOON_HALO_TEXTURE: THREE.CanvasTexture | null = null;
+function moonSurfaceTexture(): THREE.CanvasTexture {
+  if (MOON_SURFACE_TEXTURE) return MOON_SURFACE_TEXTURE;
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256;
+  const context = canvas.getContext('2d');
+  if (context) {
+    const base = context.createLinearGradient(0, 0, 0, 256);
+    base.addColorStop(0, '#aaa79d'); base.addColorStop(0.52, '#88867e'); base.addColorStop(1, '#6e6d68');
+    context.fillStyle = base; context.fillRect(0, 0, 512, 256);
+    let seed = 741;
+    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let crater = 0; crater < 90; crater++) {
+      const x = random() * 512; const y = random() * 256; const radius = 2 + random() * 17;
+      const shade = context.createRadialGradient(x - radius * 0.25, y - radius * 0.25, 1, x, y, radius);
+      shade.addColorStop(0, 'rgba(28,29,29,.16)'); shade.addColorStop(0.68, 'rgba(38,38,37,.09)'); shade.addColorStop(0.86, 'rgba(218,216,205,.12)'); shade.addColorStop(1, 'rgba(35,35,34,.03)');
+      context.fillStyle = shade; context.beginPath(); context.arc(x, y, radius, 0, Math.PI * 2); context.fill();
+    }
+    for (let i = 0; i < 5000; i++) {
+      const shade = random() > 0.5 ? '13,14,14' : '225,223,213';
+      context.fillStyle = `rgba(${shade},${0.018 + random() * 0.045})`;
+      context.fillRect(random() * 512, random() * 256, 1 + random() * 2, 1 + random() * 2);
+    }
+  }
+  MOON_SURFACE_TEXTURE = new THREE.CanvasTexture(canvas);
+  MOON_SURFACE_TEXTURE.colorSpace = THREE.SRGBColorSpace;
+  return MOON_SURFACE_TEXTURE;
+}
+function moonHaloTexture(): THREE.CanvasTexture {
+  if (MOON_HALO_TEXTURE) return MOON_HALO_TEXTURE;
+  const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (context) {
+    const halo = context.createRadialGradient(64, 64, 5, 64, 64, 64);
+    halo.addColorStop(0, 'rgba(176,193,211,.48)'); halo.addColorStop(0.22, 'rgba(144,164,188,.21)'); halo.addColorStop(0.62, 'rgba(100,123,151,.06)'); halo.addColorStop(1, 'rgba(70,88,112,0)');
+    context.fillStyle = halo; context.fillRect(0, 0, 128, 128);
+  }
+  MOON_HALO_TEXTURE = new THREE.CanvasTexture(canvas);
+  MOON_HALO_TEXTURE.colorSpace = THREE.SRGBColorSpace;
+  return MOON_HALO_TEXTURE;
 }
 
 const WALL_TEXTURES = new Map<string, THREE.CanvasTexture>();
@@ -458,17 +518,66 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
     return mesh;
   };
 
-  if (/grave_marker/.test(type)) {
+  if (/grave_fence/.test(type)) {
+    const iron = new THREE.MeshStandardMaterial({ color: 0x202427, metalness: 0.72, roughness: 0.58 });
+    const alongX = width >= depth;
+    const length = alongX ? width : depth;
+    const railGeometry = (height: number, thickness: number) => new THREE.BoxGeometry(alongX ? length : thickness, 0.055, alongX ? thickness : length);
+    const topRail = new THREE.Mesh(railGeometry(0.92, 0.065), iron);
+    topRail.position.y = 0.94; topRail.castShadow = true; topRail.userData.prop = prop; group.add(topRail);
+    const lowerRail = new THREE.Mesh(railGeometry(0.28, 0.045), iron);
+    lowerRail.position.y = 0.3; lowerRail.userData.prop = prop; group.add(lowerRail);
+    const postCount = Math.max(2, Math.ceil(length / 1.45));
+    for (let index = 0; index <= postCount; index++) {
+      const along = (index / postCount - 0.5) * length;
+      const x = alongX ? along : 0; const z = alongX ? 0 : along;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.075, 1.08, 0.075), iron);
+      post.position.set(x, 0.58, z); post.castShadow = true; post.userData.prop = prop; group.add(post);
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 4), iron);
+      spike.position.set(x, 1.2, z); spike.castShadow = true; spike.userData.prop = prop; group.add(spike);
+      if (index < postCount) {
+        const next = ((index + 1) / postCount - 0.5) * length;
+        const barCount = Math.max(1, Math.floor((next - along) / 0.32));
+        for (let bar = 1; bar < barCount; bar++) {
+          const barAlong = along + (next - along) * bar / barCount;
+          const picket = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.035 : 0.04, 0.55, alongX ? 0.04 : 0.035), iron);
+          picket.position.set(alongX ? barAlong : 0, 0.61, alongX ? 0 : barAlong);
+          picket.castShadow = true; picket.userData.prop = prop; group.add(picket);
+        }
+      }
+    }
+  } else if (/mausoleum|grave_chapel/.test(type)) {
+    const stone = new THREE.MeshStandardMaterial({ color: 0x45443e, roughness: 0.94, metalness: 0.03 });
+    const cutStone = new THREE.MeshStandardMaterial({ color: 0x5a5850, roughness: 0.9 });
+    const crypt = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.98 });
+    addBox(width * 0.96, 0.2, depth * 0.92, 0, 0.1, 0, cutStone);
+    addBox(width * 0.9, 1.52, depth * 0.78, 0, 0.96, -depth * 0.06, stone);
+    addBox(width * 0.43, 1.08, 0.07, 0, 0.73, depth * 0.36, crypt);
+    for (const side of [-1, 1]) {
+      addBox(0.16, 1.45, 0.19, side * width * 0.27, 0.83, depth * 0.39, cutStone);
+      addBox(0.19, 1.64, 0.21, side * width * 0.39, 0.92, depth * 0.36, stone);
+    }
+    addBox(width * 0.9, 0.18, depth * 0.96, 0, 1.72, 0, cutStone);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(width * 0.72, 0.74, 4), stone);
+    roof.rotation.y = Math.PI / 4; roof.position.set(0, 2.14, -depth * 0.02); roof.castShadow = true; roof.userData.prop = prop; group.add(roof);
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.38, 0.07), cutStone);
+    cross.position.set(0, 2.68, 0); cross.castShadow = true; cross.userData.prop = prop; group.add(cross);
+    addBox(0.25, 0.045, 0.035, 0, 2.58, 0.04, cutStone);
+  } else if (/grave_marker/.test(type)) {
     const stone = new THREE.MeshStandardMaterial({ color: 0x55544e, roughness: 0.96 });
-    const base = addBox(width * 0.72, 0.18, depth * 0.55, 0, 0.09, 0, darkMetal);
+    const earth = new THREE.Mesh(new THREE.SphereGeometry(0.43, 14, 9), new THREE.MeshStandardMaterial({ color: 0x28251f, roughness: 1 }));
+    earth.scale.set(1.35, 0.25, 0.94); earth.position.y = 0.11; earth.receiveShadow = true; earth.userData.prop = prop; group.add(earth);
+    const base = addBox(width * 0.72, 0.18, depth * 0.55, 0, 0.2, 0, darkMetal);
     base.material = stone;
     const marker = new THREE.Mesh(new THREE.BoxGeometry(width * 0.58, 0.82, 0.15), stone);
-    marker.position.set(0, 0.57, 0); marker.castShadow = true; marker.userData.prop = prop; group.add(marker);
+    marker.position.set(0, 0.67, 0); marker.castShadow = true; marker.userData.prop = prop; group.add(marker);
     const arch = new THREE.Mesh(new THREE.SphereGeometry(width * 0.29, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), stone);
-    arch.position.set(0, 0.98, 0); arch.castShadow = true; arch.userData.prop = prop; group.add(arch);
-    addBox(0.045, 0.34, 0.035, 0, 0.62, 0.09, trim);
-    addBox(0.22, 0.045, 0.035, 0, 0.71, 0.09, trim);
+    arch.position.set(0, 1.08, 0); arch.castShadow = true; arch.userData.prop = prop; group.add(arch);
+    addBox(0.24, 0.15, 0.025, 0, 0.62, 0.09, darkMetal);
+    addBox(0.045, 0.34, 0.035, 0, 0.7, 0.11, trim);
+    addBox(0.22, 0.045, 0.035, 0, 0.79, 0.11, trim);
   } else if (/football_goal/.test(type)) {
+    group.rotation.y = prop.x > room.width * 0.2 ? -Math.PI / 2 : Math.PI / 2;
     const frame = new THREE.MeshStandardMaterial({ color: 0xa5a393, metalness: 0.42, roughness: 0.48 });
     const goalWidth = 3.2; const goalHeight = 1.85; const goalDepth = 1.15;
     for (const side of [-1, 1]) addCylinder(0.055, 0.055, goalHeight, side * goalWidth / 2, goalHeight / 2, 0, frame, 8);
@@ -484,6 +593,7 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
     }
     for (let step = 0; step < 4; step++) addCylinder(0.035, 0.035, width * 0.5, 0, 0.18 + step * 0.26, 0, steel, 8).rotation.z = Math.PI / 2;
   } else if (/basketball_hoop/.test(type)) {
+    group.rotation.y = prop.x > room.width * 0.82 ? -Math.PI / 2 : Math.PI / 2;
     const steel = new THREE.MeshStandardMaterial({ color: 0x55595a, metalness: 0.55, roughness: 0.52 });
     addBox(0.09, 2.7, 0.09, 0, 1.35, 0, steel);
     addBox(0.85, 0.62, 0.08, 0, 2.72, 0.24, new THREE.MeshStandardMaterial({ color: 0x9b9a8c, roughness: 0.65 }));
@@ -857,7 +967,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
   const baseFloor = new THREE.Mesh(floorShapeFor(fullFloorRect, room.cutoutBlocks ?? []), new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(room.floorStyle, Math.max(1, room.width / 5), Math.max(1, room.height / 5)), roughness: room.floorStyle === 'marble' ? 0.72 : 0.94, metalness: room.floorStyle === 'marble' ? 0.08 : 0.01 }));
   baseFloor.rotation.x = -Math.PI / 2; baseFloor.position.y = 0.005; baseFloor.receiveShadow = true; group.add(baseFloor);
   room.floorZones?.forEach((zone, index) => {
-    const fullAreaTexture = ['football_pitch', 'pool_water', 'sports_court', 'cemetery_grass'].includes(zone.style);
+    const fullAreaTexture = ['football_pitch', 'pool_water', 'basketball_court', 'cemetery_grass'].includes(zone.style);
     const material = new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(zone.style, fullAreaTexture ? 1 : Math.max(1, zone.w / 4), fullAreaTexture ? 1 : Math.max(1, zone.h / 4)), roughness: zone.style === 'marble' ? 0.72 : zone.style === 'pool_water' ? 0.28 : 0.94, metalness: zone.style === 'marble' ? 0.08 : zone.style === 'pool_water' ? 0.24 : 0.01 });
     const floor = new THREE.Mesh(floorShapeFor(zone, room.cutoutBlocks ?? []), material);
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.012 + index * 0.001; floor.receiveShadow = true; group.add(floor);
@@ -892,6 +1002,31 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = WALL_HEIGHT;
     group.add(ceiling);
+  } else {
+    const starPositions = new Float32Array(520 * 3);
+    for (let star = 0; star < 520; star++) {
+      starPositions[star * 3] = (Math.random() - 0.5) * width * 1.8;
+      starPositions[star * 3 + 1] = 17 + Math.random() * 27;
+      starPositions[star * 3 + 2] = (Math.random() - 0.5) * depth * 1.8;
+    }
+    const starGeometry = new THREE.BufferGeometry();
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xd6d8da, size: 1.15, transparent: true, opacity: 0.48, depthWrite: false, sizeAttenuation: false, fog: false }));
+    stars.name = 'night-sky-stars';
+    group.add(stars);
+    const moonPosition = new THREE.Vector3(width * 0.27, 25, depth * 0.43);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonHaloTexture(), color: 0x8799ad, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    halo.position.copy(moonPosition);
+    halo.scale.set(10, 10, 1);
+    group.add(halo);
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(1.42, 36, 28),
+      new THREE.MeshStandardMaterial({ map: moonSurfaceTexture(), color: 0xe2dfd2, emissive: 0x282720, emissiveIntensity: 0.42, roughness: 1, metalness: 0, fog: false }),
+    );
+    moon.name = 'textured-night-moon';
+    moon.position.copy(moonPosition);
+    moon.castShadow = false; moon.receiveShadow = false;
+    group.add(moon);
   }
   const wallMat = new THREE.MeshStandardMaterial({ color: (roomId === 'courtyard' || roomId === LILY_BOOK_ROOM) ? 0x48454b : room.floor && room.floor > 1 ? 0xb5aa9a : 0xc5b9a5, map: wallTexture(room.floorStyle, Math.max(1, room.width / 8), Math.max(1, room.height / 4)), roughness: 0.96, side: THREE.DoubleSide });
   const addWall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
@@ -1747,7 +1882,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     if (!mount) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x070a0e);
-    scene.fog = new THREE.FogExp2(0x080b10, 0.014);
+    scene.fog = new THREE.FogExp2(0x080b10, 0.016);
     const hemisphere = new THREE.HemisphereLight(0x788895, 0x100d0c, 0.34);
     scene.add(hemisphere);
     const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 90);
@@ -1841,7 +1976,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const ambient = new THREE.AmbientLight(0x53606c, 0.16);
     scene.add(ambient);
     const moonLight = new THREE.DirectionalLight(0x8293a3, 0.34);
-    moonLight.position.set(-24, 31, -18);
+    moonLight.position.set(24, 31, 22);
     moonLight.target.position.set(0, 0, 0);
     moonLight.castShadow = controlMode !== 'touch';
     moonLight.shadow.mapSize.set(1024, 1024);
@@ -1859,13 +1994,17 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       if (group) {
         scene.remove(group);
         group.traverse((object) => {
-          if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((m) => m.dispose()); else object.material.dispose(); }
+          if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
+            object.geometry.dispose();
+            if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+            else object.material.dispose();
+          } else if (object instanceof THREE.Sprite) object.material.dispose();
         });
       }
       const room = ROOMS[id];
       if (id === 'courtyard' || id === LILY_BOOK_ROOM) {
         scene.background = new THREE.Color(0x070a0e);
-        scene.fog = new THREE.FogExp2(0x080b10, 0.014);
+        scene.fog = new THREE.FogExp2(0x080b10, 0.016);
         hemisphere.intensity = 0.22;
         ambient.intensity = 0.09;
         moonLight.visible = true;

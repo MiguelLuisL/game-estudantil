@@ -17,7 +17,7 @@ if (!gameSource.includes('soundEngine.updateLilyBreathing(state.breathIntensity)
 }
 if (gameSource.includes('toggleHide') || gameSource.includes('storyCopy.controls')) failures.push('Visible hide/control tips or the locker hide mechanic are still wired into the Lily mode.');
 if (gameSource.includes('freeHand') || gameSource.includes('freePalm')) failures.push('A second first-person hand is still rendered beside the flashlight hand.');
-if (!gameSource.includes('const moonLight = new THREE.DirectionalLight') || !gameSource.includes('FogExp2(0x080b10, 0.014)')) failures.push('The outdoor 3D scene is missing its subdued moonlight and atmospheric depth fog.');
+if (!gameSource.includes('const moonLight = new THREE.DirectionalLight') || !gameSource.includes('FogExp2(0x080b10, 0.016)')) failures.push('The outdoor 3D scene is missing its subdued moonlight and atmospheric depth fog.');
 if (gameSource.includes('object.userData.lilyBook) object.position.y =') || gameSource.includes('object.userData.lilyBattery) object.position.y =')) failures.push('Grounded book and battery props are still bobbing in a visibly artificial way.');
 if (!gameSource.includes('soundEngine.playBloodJumpscare()') || !gameSource.includes('prop.hasJumpscare')) failures.push('Courtyard jumpscare audio or proximity triggers are missing.');
 const root: RoomId = LILY_BOOK_ROOM;
@@ -47,9 +47,13 @@ if (!courtyard) failures.push(`Book room ${LILY_BOOK_ROOM} is missing from the c
 else {
   if (courtyard.width < 65 || courtyard.height < 45) failures.push('The Lily courtyard is not large enough to read as an immersive schoolyard.');
   if (!courtyard.floorZones?.some((zone) => zone.style === 'asphalt' && zone.w >= courtyard.width * 0.9)) failures.push('The schoolyard is missing its broad street/road area.');
-  const requiredZones = ['football_pitch', 'pool_water', 'cemetery_grass', 'sports_court'];
+  const requiredZones = ['football_pitch', 'pool_water', 'cemetery_grass', 'cemetery_path', 'basketball_court'];
   requiredZones.forEach((style) => { if (!courtyard.floorZones?.some((zone) => zone.style === style)) failures.push(`The continuous school grounds are missing the ${style} area.`); });
-  if (courtyard.props.some((prop) => /locker|wardrobe|desk|table|candle_table/i.test(prop.type))) failures.push('The Lily outdoor map still contains indoor lockers or tables.');
+  if (courtyard.props.some((prop) => /locker|wardrobe|desk|table|candle_table|pew|plant_dead/i.test(prop.type))) failures.push('The Lily outdoor map still contains indoor lockers, tables, seats, or potted-plant props.');
+  if (courtyard.props.filter((prop) => prop.type === 'grave_marker').length < 8 || !courtyard.props.some((prop) => prop.type === 'mausoleum') || courtyard.props.filter((prop) => prop.type === 'grave_fence').length < 4) failures.push('The cemetery is missing realistic rows of graves, a mausoleum, or its perimeter fence.');
+  if (courtyard.props.filter((prop) => prop.type === 'football_goal').length < 2 || courtyard.props.filter((prop) => prop.type === 'basketball_hoop').length < 2) failures.push('The football or basketball area is missing its goal/hoop fixtures.');
+  const campusPaths = courtyard.floorZones?.filter((zone) => zone.style === 'tile') ?? [];
+  if (campusPaths.length < 5) failures.push('The field, pool, cemetery and basketball court lack dedicated paths linking them to the central courtyard.');
   if (!courtyard.props.some((prop) => prop.type === 'street_car') || !courtyard.props.some((prop) => prop.type === 'railing' && prop.y >= 67)) failures.push('The street edge is missing physical roadside obstacles.');
   if (!courtyard.props.some((prop) => prop.interactId === 'lily_escape_gate')) failures.push('The Lily chapter has no distinct outdoor gate escape after book collection.');
   if (!gameSource.includes("if (action === 'lily_escape_gate')") || !gameSource.includes('game.booksCollected < LILY_BOOK_TOTAL')) failures.push('The Lily gate does not enforce the 14-book escape progression.');
@@ -141,12 +145,5 @@ if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Validated the standalone ${courtyard.width}×${courtyard.height} Lily campus: outdoor zones without doors/tables, ${LILY_BOOK_TOTAL} books and ${LILY_BATTERY_TOTAL} cells in cover, four concealed scare triggers, and flashlight-aware hunter/breathing progression.`);
-}
-
-function placementSetsCount() {
-  return new Set([0, 0.1, 0.22, 0.37, 0.5, 0.63, 0.78, 0.91, 0.999].map((seed) =>
-    findLilyBookSpots(courtyard, courtyard.props.filter((prop) => prop.solid), LILY_BOOK_TOTAL, () => seed)
-      .map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join('|'),
-  )).size;
+  console.log(`Validated the standalone ${courtyard.width}×${courtyard.height} Lily campus: linked football/pool/basketball/cemetery zones, no chairs or plant props, ${LILY_BOOK_TOTAL} books and ${LILY_BATTERY_TOTAL} cells in cover, realistic night-sky lighting/fog, and gated escape progression.`);
 }

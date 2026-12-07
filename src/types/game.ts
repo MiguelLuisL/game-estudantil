@@ -538,6 +538,8 @@ export type PropType =
   | 'past_mirror'
   | 'purification_scroll'
   | 'grave_marker'
+  | 'grave_fence'
+  | 'mausoleum'
   | 'football_goal'
   | 'pool_ladder'
   | 'basketball_hoop'
@@ -674,7 +676,8 @@ export type FloorZoneStyle =
   | 'football_pitch'
   | 'pool_water'
   | 'cemetery_grass'
-  | 'sports_court';
+  | 'basketball_court'
+  | 'cemetery_path';
 
 export interface FloorZone {
   x: number;
