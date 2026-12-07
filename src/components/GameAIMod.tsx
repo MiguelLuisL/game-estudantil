@@ -404,12 +404,28 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
           setMessages((current) => [...current, { role: 'assistant', text: result.text }]);
         }
       }
-    } catch {
-      setNetworkOnline(detectInternetConnection());
-      setServiceReady(false);
-      setProvider(null);
-      setServiceProblem('unavailable');
-      setNotice(copy.unavailable);
+    } catch (error) {
+      const stillOnline = detectInternetConnection();
+      const rateLimited = (error as { status?: number })?.status === 429;
+      setNetworkOnline(stillOnline);
+      setServiceReady(stillOnline && rateLimited);
+      setProvider(stillOnline && rateLimited ? 'free' : null);
+      setServiceProblem(stillOnline && !rateLimited ? 'unavailable' : null);
+      const rateLimitNotice: Record<Language, string> = {
+        'pt-PT': 'A IA está online, mas atingiu o limite gratuito de 2 pedidos por minuto. Aguarda um pouco e tenta novamente.',
+        'pt-BR': 'A IA está online, mas atingiu o limite gratuito de 2 pedidos por minuto. Aguarde um pouco e tente novamente.',
+        es: 'La IA está en línea, pero alcanzó el límite gratuito de 2 solicitudes por minuto. Espera un poco e inténtalo de nuevo.',
+        fr: 'L’IA est en ligne, mais la limite gratuite de 2 requêtes par minute est atteinte. Attends un peu puis réessaie.',
+        en: 'The AI is online, but the free limit of 2 requests per minute was reached. Wait a moment and try again.',
+        it: 'L’IA è online, ma è stato raggiunto il limite gratuito di 2 richieste al minuto. Attendi un po’ e riprova.',
+        'zh-CN': 'AI 服务在线，但已达到每分钟 2 次的免费请求上限。请稍等片刻后重试。',
+      };
+      setNotice(rateLimited ? rateLimitNotice[language] : copy.unavailable);
+      if (stillOnline && !rateLimited) {
+        // A failed generation can be transient, not a Wi-Fi disconnect. Recheck instead of
+        // leaving the mod stuck offline; HTTP 429 is handled separately as a rate limit.
+        window.setTimeout(() => window.dispatchEvent(new Event('native-network-change')), 1500);
+      }
       if (gameGenerationMode) {
         setMessages((current) => [...current, { role: 'assistant', text: copy.gameOffline }]);
       } else {

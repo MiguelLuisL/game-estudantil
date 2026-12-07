@@ -27,6 +27,13 @@ import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONObject;
 import androidx.webkit.WebViewClientCompat;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
 public class MainActivity extends AppCompatActivity {
     private static final String ASSET_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + ASSET_HOST + "/index.html";
@@ -290,6 +297,71 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private final class AndroidNativeBridge {
+        @JavascriptInterface
+        public void requestFreeAssistant(String requestId, String payloadJson) {
+            if (requestId == null || requestId.length() > 100 || payloadJson == null || payloadJson.length() > 100_000) {
+                return;
+            }
+            final String safeRequestId = requestId;
+            new Thread(() -> {
+                int status = 0;
+                String responseBody = "";
+                HttpURLConnection connection = null;
+                try {
+                    JSONObject payload = new JSONObject(payloadJson);
+                    String path = payload.optString("path", "");
+                    String method = payload.optString("method", "");
+                    if (!("/v1/models".equals(path) && "GET".equals(method))
+                            && !("/v1/chat/completions".equals(path) && "POST".equals(method))) {
+                        throw new IllegalArgumentException("Unsupported assistant request");
+                    }
+                    URL url = new URL("https://oai.endpoints.kepler.ai.cloud.ovh.net" + path);
+                    connection = (HttpURLConnection) url.openConnection();
+                    connection.setRequestMethod(method);
+                    connection.setConnectTimeout(10000);
+                    connection.setReadTimeout("POST".equals(method) ? 65000 : 8000);
+                    connection.setUseCaches(false);
+                    connection.setRequestProperty("Accept", "application/json");
+                    if ("POST".equals(method)) {
+                        connection.setDoOutput(true);
+                        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                        byte[] requestBody = payload.optString("body", "").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                        try (OutputStream output = connection.getOutputStream()) {
+                            output.write(requestBody);
+                        }
+                    }
+                    status = connection.getResponseCode();
+                    InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+                    if (stream != null) {
+                        StringBuilder response = new StringBuilder();
+                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                response.append(line);
+                            }
+                        }
+                        responseBody = response.toString();
+                    }
+                } catch (Exception error) {
+                    responseBody = error.getMessage() == null ? "Network request failed" : error.getMessage();
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+                final int responseStatus = status;
+                final String responseText = responseBody;
+                runOnUiThread(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript(
+                                "if (window.__gameAIFreeResponse) window.__gameAIFreeResponse("
+                                        + JSONObject.quote(safeRequestId) + ", " + responseStatus + ", "
+                                        + JSONObject.quote(responseText) + ");",
+                                null
+                        );
+                    }
+                });
+            }, "free-ai-request").start();
+        }
+
         @JavascriptInterface
         public String getNetworkInfo() {
             return getNetworkInfoJson();
