@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ArrowLeft, Eye, Flashlight, Pause, Play, RotateCcw } from 'lucide-react';
 import { ROOMS } from '../game/worldData';
-import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterVisionRange, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../game/lily3dData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../game/lily3dData';
 import { soundEngine } from '../audio/soundEngine';
 import { ControlMode, Language, RoomDefinition, RoomId, WorldProp } from '../types/game';
 import { TRANSLATIONS } from '../i18n/translations';
@@ -2103,9 +2103,13 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           if (state.hunterMood !== nextMood) state.hunterMood = nextMood;
           hunterToPlayer.normalize();
           if (seesPlayer || heardPlayer) {
-            if (seesPlayer) hunterTarget.set(camera.position.x, 0, camera.position.z);
-            else hunterTarget.set(state.noiseX, 0, state.noiseZ);
-            const speed = state.hunterMood === 'chasing' ? 1.45 + Math.min(state.booksCollected, 13) * 0.04 : 0.5;
+            if (seesPlayer) {
+              hunterTarget.set(camera.position.x, 0, camera.position.z);
+              state.noiseX = camera.position.x; state.noiseZ = camera.position.z;
+              // Keep a short, fair search at the last sighting instead of giving the ghost perfect tracking.
+              state.noiseTimer = Math.max(state.noiseTimer, 1.8);
+            } else hunterTarget.set(state.noiseX, 0, state.noiseZ);
+            const speed = getLilyHunterSpeed(state.hunterMood, state.booksCollected);
             walkHunterToward(hunterTarget.x, hunterTarget.z, speed);
           } else {
             // Quietly patrol this room's existing door route instead of homing in through walls.
@@ -2117,7 +2121,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
               hunterTarget.set(patrolPoint.x, 0, patrolPoint.z);
               nextPatrolAt = now + 4200;
             }
-            if (Math.hypot(hunterTarget.x - hunter.position.x, hunterTarget.z - hunter.position.z) > 0.35) walkHunterToward(hunterTarget.x, hunterTarget.z, 0.5);
+            if (Math.hypot(hunterTarget.x - hunter.position.x, hunterTarget.z - hunter.position.z) > 0.35) walkHunterToward(hunterTarget.x, hunterTarget.z, getLilyHunterSpeed('stalking'));
           }
           hunter.position.y = 0.22 + Math.sin(now / 510) * 0.12;
           hunter.lookAt(camera.position.x, 1.15, camera.position.z);

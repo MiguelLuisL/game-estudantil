@@ -9,6 +9,13 @@ export const LILY_BOOK_IDS = Array.from({ length: LILY_BOOK_TOTAL }, (_, index) 
 );
 
 /** Scales Lily's slow panic breathing smoothly with the ghost's distance. */
+export type LilyHunterMood = 'stalking' | 'searching' | 'chasing';
+
+export function getLilyHunterSpeed(mood: LilyHunterMood, booksCollected = 0): number {
+  if (mood === 'chasing') return 2.85 + Math.max(0, Math.min(LILY_BOOK_TOTAL - 1, booksCollected)) * 0.035;
+  return mood === 'searching' ? 1.05 : 0.62;
+}
+
 export function getLilyHunterVisionRange(torchOn: boolean, crouched: boolean, sprinting: boolean, booksCollected = 0): number {
   if (!torchOn) return crouched ? 1.8 : 2.3;
   const baseRange = crouched ? 4.5 : sprinting ? 12 : 8.5;
@@ -144,7 +151,7 @@ export function findLilyBookSpots(
   random: () => number = Math.random,
 ): LilyBookSpot[] {
   const spawn = pointInRoom(room.spawnX, room.spawnY, room);
-  const candidates: Array<LilyBookSpot & { worldX: number; worldZ: number; spawnDistance: number; coverDistance: number }> = [];
+  const candidates: Array<LilyBookSpot & { worldX: number; worldZ: number; spawnDistance: number; coverDistance: number; area: number }> = [];
   for (let y = 1.15; y < room.height - 1.05; y += 0.72) {
     for (let x = 1.15; x < room.width - 1.05; x += 0.72) {
       const point = pointInRoom(x, y, room);
@@ -156,7 +163,8 @@ export function findLilyBookSpots(
         const dy = Math.max(0, Math.abs(y - (prop.y + prop.h / 2)) - prop.h * 0.39);
         return Math.min(nearest, Math.hypot(dx, dy) * WORLD_SCALE);
       }, Number.POSITIVE_INFINITY);
-      candidates.push({ x, y, worldX: point.x, worldZ: point.z, spawnDistance, coverDistance });
+      const area = (x >= room.width / 2 ? 1 : 0) + (y >= room.height / 2 ? 2 : 0);
+      candidates.push({ x, y, worldX: point.x, worldZ: point.z, spawnDistance, coverDistance, area });
     }
   }
   const tuckedCandidates = candidates.filter((candidate) => candidate.coverDistance <= 1.45);
@@ -168,7 +176,14 @@ export function findLilyBookSpots(
   const selected: typeof candidates = [];
   let remaining = [...placementCandidates];
   while (selected.length < count) {
-    const scored = remaining.map((candidate) => ({
+    const selectedPerArea = new Map<number, number>();
+    selected.forEach((spot) => selectedPerArea.set(spot.area, (selectedPerArea.get(spot.area) ?? 0) + 1));
+    const availableAreas = [...new Set(remaining.map((candidate) => candidate.area))];
+    const fewestInArea = Math.min(...availableAreas.map((area) => selectedPerArea.get(area) ?? 0));
+    const leastUsedAreas = availableAreas.filter((area) => (selectedPerArea.get(area) ?? 0) === fewestInArea);
+    const areaIndex = Math.min(leastUsedAreas.length - 1, Math.floor(Math.max(0, Math.min(0.999999, random())) * leastUsedAreas.length));
+    const targetArea = leastUsedAreas[areaIndex];
+    const scored = remaining.filter((candidate) => candidate.area === targetArea).map((candidate) => ({
       candidate,
       spacing: selected.length
         ? Math.min(...selected.map((spot) => Math.hypot(candidate.worldX - spot.worldX, candidate.worldZ - spot.worldZ)))

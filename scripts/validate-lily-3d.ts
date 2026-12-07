@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ROOMS } from '../src/game/worldData';
-import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterVisionRange, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
 import type { RoomId } from '../src/types/game';
 
 const failures: string[] = [];
@@ -42,15 +42,22 @@ if (!distances.has('atrium')) failures.push('The courtyard is disconnected from 
 const courtyard = ROOMS[LILY_BOOK_ROOM];
 if (!courtyard) failures.push(`Book room ${LILY_BOOK_ROOM} is missing from the canonical school map.`);
 else {
-  if (courtyard.width < 38 || courtyard.height < 26) failures.push('The Lily courtyard is not large enough to read as a broad schoolyard.');
+  if (courtyard.width < 65 || courtyard.height < 45) failures.push('The Lily courtyard is not large enough to read as an immersive schoolyard.');
   if (!courtyard.floorZones?.some((zone) => zone.style === 'asphalt' && zone.w >= courtyard.width * 0.9)) failures.push('The schoolyard is missing its broad street/road area.');
   if (courtyard.props.some((prop) => /locker|wardrobe/i.test(prop.type))) failures.push('The Lily courtyard still contains a locker/wardrobe prop.');
-  if (courtyard.props.filter((prop) => prop.hasJumpscare).length < 3) failures.push('The courtyard does not have enough one-shot jumpscare triggers.');
   const solids = courtyard.props.filter((prop) => prop.solid);
+  if (solids.length < 35) failures.push(`The expanded schoolyard has too few cover obstacles (${solids.length}).`);
+  const scares = courtyard.props.filter((prop) => prop.hasJumpscare);
+  if (scares.length < 4) failures.push('The courtyard does not have enough one-shot jumpscare triggers.');
+  const scareAreas = new Set(scares.map((prop) => (prop.x + prop.w / 2 >= courtyard.width / 2 ? 1 : 0) + (prop.y + prop.h / 2 >= courtyard.height / 2 ? 2 : 0)));
+  if (scareAreas.size < 4) failures.push('Jumpscare triggers are not spread across all four courtyard areas.');
   const samples = [0, 0.1, 0.22, 0.37, 0.5, 0.63, 0.78, 0.91, 0.999];
   const placementSets = samples.map((seed) => findLilyBookSpots(courtyard, solids, LILY_BOOK_TOTAL, () => seed));
   for (const [seedIndex, spots] of placementSets.entries()) {
     if (spots.length !== LILY_BOOK_TOTAL) failures.push(`Seed ${seedIndex} placed ${spots.length}/${LILY_BOOK_TOTAL} books in the courtyard.`);
+    const booksPerArea = [0, 0, 0, 0];
+    spots.forEach((spot) => { booksPerArea[(spot.x >= courtyard.width / 2 ? 1 : 0) + (spot.y >= courtyard.height / 2 ? 2 : 0)]++; });
+    if (booksPerArea.some((count) => count < 3)) failures.push(`Seed ${seedIndex} did not distribute at least three books to every yard area (${booksPerArea.join('/')}).`);
     for (const spot of spots) {
       const x = (spot.x - courtyard.width / 2) * 0.62;
       const z = (spot.y - courtyard.height / 2) * 0.62;
@@ -89,6 +96,11 @@ else {
   if (darkRange > 2.3 || darkRange >= flashlightRange) failures.push('The janitor can see too far when Lily switches the flashlight off.');
   if (getLilyHunterVisionRange(false, false, true, LILY_BOOK_TOTAL) > 2.3) failures.push('Sprinting or book progress incorrectly exposes Lily at long range in darkness.');
   if (getLilyHunterVisionRange(true, false, true) <= flashlightRange) failures.push('The flashlight-on detection rule no longer increases visibility.');
+  const openingChaseSpeed = getLilyHunterSpeed('chasing', 0);
+  const lateChaseSpeed = getLilyHunterSpeed('chasing', LILY_BOOK_TOTAL);
+  if (openingChaseSpeed < 2.7 || openingChaseSpeed >= 3.05) failures.push('The janitor does not give Lily a fair early-game escape window.');
+  if (lateChaseSpeed <= 3.05 || lateChaseSpeed >= 5.15) failures.push('The janitor chase speed is not between walking and sprinting speed.');
+  if (getLilyHunterSpeed('searching') >= openingChaseSpeed || getLilyHunterSpeed('stalking') >= getLilyHunterSpeed('searching')) failures.push('The janitor mood speeds do not provide distinct stalking/search/chase phases.');
 }
 
 if (new Set(LILY_BATTERY_ROOMS).size !== LILY_BATTERY_ROOMS.length) failures.push('Battery placement list contains duplicate rooms.');
@@ -126,7 +138,7 @@ if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Validated first-person Lily courtyard survival: ${LILY_BOOK_TOTAL} reachable, collision-free and well-spaced books across ${placementSetsCount()} varied courtyard layouts, plus reachable batteries and unique collection/game-over progression.`);
+  console.log(`Validated the enlarged Lily courtyard: ${LILY_BOOK_TOTAL} books balanced across four collision-free areas in ${placementSetsCount()} layouts, four distributed jumpscare triggers, fair flashlight-aware hunter vision/speed, and unique collection progression.`);
 }
 
 function placementSetsCount() {
