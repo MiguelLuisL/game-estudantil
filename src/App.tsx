@@ -41,7 +41,6 @@ import { ACHIEVEMENT_TRANSLATIONS } from './i18n/achievementTranslations';
 import { DLC_CHAPTERS, DLC_TRANSLATIONS } from './i18n/dlcTranslations';
 import { EXTRA_CHAPTERS, EXTRA_TRANSLATIONS } from './i18n/extraTranslations';
 import { MINIGAME_TRANSLATIONS } from './i18n/minigameTranslations';
-import { LILY_3D_TRANSLATIONS } from './i18n/threeDModTranslations';
 import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 import {
   AchievementId,
@@ -89,7 +88,6 @@ import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from '.
 import { useGamepadNav } from './utils/useGamepadNav';
 
 const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
-const Lily3DStoryGame = deferComponent(() => import('./components/ThreeDModGame'), 'ThreeDModGame');
 const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
 const LakeStreetRoadTripScene = deferComponent(() => import('./components/LakeStreetRoadTripScene'), 'LakeStreetRoadTripScene');
 const AngryHauntGame = deferComponent(() => import('./components/minigames/AngryHauntGame'), 'AngryHauntGame');
@@ -732,7 +730,6 @@ function MainGameApp() {
       screen !== 'PLAYING' &&
       screen !== 'PAUSED' &&
       screen !== 'MINIGAME_PLAY' &&
-      screen !== 'THREE_D_EXTRA' &&
       !resetModalOpen &&
       !loadModalOpen &&
       !controlsModalOpen &&
@@ -1824,21 +1821,6 @@ function MainGameApp() {
             <Joystick className="w-4 h-4 text-purple-300" />
             {mt.menuMinigames}
           </span>
-        </button>
-
-        <button
-          data-gp-item="true"
-          onClick={() => {
-            soundEngine.playUiClick();
-            setScreen('THREE_D_EXTRA');
-          }}
-          className="min-h-[46px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#15101c] hover:bg-[#21172b] border border-fuchsia-700/50 text-left text-sm font-semibold text-fuchsia-100 transition-colors cursor-pointer flex items-center justify-between gap-3"
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <BookOpen className="w-4 h-4 text-fuchsia-300 shrink-0" />
-            <span className="truncate">{LILY_3D_TRANSLATIONS[settings.language].menuButton}</span>
-          </span>
-          <span className="text-[10px] font-mono tracking-wider text-fuchsia-300">3D</span>
         </button>
 
         <button
@@ -3650,17 +3632,6 @@ function MainGameApp() {
           {actionButtons}
         </div>
       </div>
-    );
-  }
-
-  if (screen === 'THREE_D_EXTRA') {
-    return (
-      <Lily3DStoryGame
-        language={settings.language}
-        controlMode={settings.controlMode}
-        playerName={profile.name}
-        onBack={() => setScreen('MAIN_MENU')}
-      />
     );
   }
 
