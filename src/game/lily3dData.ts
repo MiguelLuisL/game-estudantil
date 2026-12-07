@@ -1,7 +1,7 @@
 import type { RoomDefinition, RoomId, WorldProp } from '../types/game';
 
 /** The extra survival chapter takes place in the school's open-air courtyard. */
-export const LILY_BOOK_ROOM: RoomId = 'courtyard';
+export const LILY_BOOK_ROOM: RoomId = 'lily_courtyard';
 export const LILY_BOOK_TOTAL = 14;
 export const LILY_BREATH_RANGE = 14;
 export const LILY_BOOK_IDS = Array.from({ length: LILY_BOOK_TOTAL }, (_, index) =>
@@ -27,8 +27,11 @@ export function getLilyBreathIntensity(distance: number): number {
   return Math.max(0, Math.min(1, 1 - distance / LILY_BREATH_RANGE));
 }
 
-/** Optional flashlight cells keep the long six-floor search playable after the first charge fades. */
-export const LILY_BATTERY_ROOMS: readonly RoomId[] = ['classroom', 'library', 'f3_fountain_hall', 'f4_library', 'f5_archive_vault'];
+/** Outdoor flashlight cells are scattered across the single continuous campus map. */
+export const LILY_BATTERY_TOTAL = 5;
+export const LILY_BATTERY_IDS = Array.from({ length: LILY_BATTERY_TOTAL }, (_, index) =>
+  `lily_battery_${String(index + 1).padStart(2, '0')}`,
+);
 const WORLD_SCALE = 0.62;
 const CLEARANCE_RADIUS = 0.34;
 const PROP_CLEARANCE = 0.25;

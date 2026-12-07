@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ArrowLeft, Eye, Flashlight, Pause, Play, RotateCcw } from 'lucide-react';
 import { ROOMS } from '../game/worldData';
-import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../game/lily3dData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_IDS, LILY_BATTERY_TOTAL, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../game/lily3dData';
 import { soundEngine } from '../audio/soundEngine';
 import { ControlMode, Language, RoomDefinition, RoomId, WorldProp } from '../types/game';
 import { TRANSLATIONS } from '../i18n/translations';
@@ -299,7 +299,7 @@ function floorTexture(style: string, repeatX: number, repeatY: number): THREE.Ca
     canvas.width = 256; canvas.height = 256;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      const base = style === 'asphalt' ? '#26292b' : style === 'wood' ? '#382b27' : style === 'tile' || style === 'checker' ? '#424548' : style === 'stone' ? '#383338' : style === 'carpet_dots' ? '#392833' : '#4a403a';
+      const base = style === 'asphalt' ? '#26292b' : style === 'pool_water' ? '#173e4b' : style === 'football_pitch' ? '#304a34' : style === 'cemetery_grass' ? '#303b32' : style === 'sports_court' ? '#574c43' : style === 'wood' ? '#382b27' : style === 'tile' || style === 'checker' ? '#424548' : style === 'stone' ? '#383338' : style === 'carpet_dots' ? '#392833' : '#4a403a';
       ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
       let seed = style.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 19);
       const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -321,6 +321,30 @@ function floorTexture(style: string, repeatX: number, repeatY: number): THREE.Ca
         }
       } else if (style === 'carpet_dots') {
         for (let y = 8; y < 256; y += 18) for (let x = 8; x < 256; x += 18) { ctx.fillStyle = `rgba(168,139,124,${0.05 + random() * 0.08})`; ctx.fillRect(x, y, 2, 2); }
+      } else if (style === 'football_pitch' || style === 'cemetery_grass') {
+        for (let i = 0; i < 420; i++) {
+          const x = random() * 256; const y = random() * 256;
+          ctx.fillStyle = style === 'football_pitch' ? `rgba(155,190,128,${0.025 + random() * 0.07})` : `rgba(87,112,76,${0.025 + random() * 0.06})`;
+          ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 2);
+        }
+        if (style === 'football_pitch') {
+          ctx.strokeStyle = 'rgba(195,205,175,.46)'; ctx.lineWidth = 2; ctx.strokeRect(12, 12, 232, 232);
+          ctx.beginPath(); ctx.moveTo(128, 12); ctx.lineTo(128, 244); ctx.stroke();
+          ctx.beginPath(); ctx.arc(128, 128, 28, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeRect(12, 78, 38, 100); ctx.strokeRect(206, 78, 38, 100);
+        }
+      } else if (style === 'sports_court') {
+        ctx.fillStyle = '#51473d'; ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(224,205,166,.58)'; ctx.lineWidth = 2; ctx.strokeRect(12, 12, 232, 232);
+        ctx.beginPath(); ctx.moveTo(12, 128); ctx.lineTo(244, 128); ctx.stroke();
+        ctx.beginPath(); ctx.arc(128, 128, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeRect(12, 73, 45, 110); ctx.strokeRect(199, 73, 45, 110);
+      } else if (style === 'pool_water') {
+        for (let y = 12; y < 256; y += 28) {
+          ctx.strokeStyle = `rgba(137,190,201,${0.13 + random() * 0.13})`; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(64, y - 7, 128, y + 8, 256, y - 2); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(188,199,180,.42)'; ctx.lineWidth = 4; ctx.strokeRect(5, 5, 246, 246);
       } else if (style === 'asphalt') {
         for (let i = 0; i < 90; i++) {
           ctx.fillStyle = `rgba(220,220,205,${0.025 + random() * 0.045})`;
@@ -441,7 +465,50 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
     return mesh;
   };
 
-  if (/blood|carpet|paper|scattered|circle|stain|handprint/.test(type)) {
+  if (/grave_marker/.test(type)) {
+    const stone = new THREE.MeshStandardMaterial({ color: 0x55544e, roughness: 0.96 });
+    const base = addBox(width * 0.72, 0.18, depth * 0.55, 0, 0.09, 0, darkMetal);
+    base.material = stone;
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(width * 0.58, 0.82, 0.15), stone);
+    marker.position.set(0, 0.57, 0); marker.castShadow = true; marker.userData.prop = prop; group.add(marker);
+    const arch = new THREE.Mesh(new THREE.SphereGeometry(width * 0.29, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), stone);
+    arch.position.set(0, 0.98, 0); arch.castShadow = true; arch.userData.prop = prop; group.add(arch);
+    addBox(0.045, 0.34, 0.035, 0, 0.62, 0.09, trim);
+    addBox(0.22, 0.045, 0.035, 0, 0.71, 0.09, trim);
+  } else if (/football_goal/.test(type)) {
+    const frame = new THREE.MeshStandardMaterial({ color: 0xa5a393, metalness: 0.42, roughness: 0.48 });
+    const goalWidth = 3.2; const goalHeight = 1.85; const goalDepth = 1.15;
+    for (const side of [-1, 1]) addCylinder(0.055, 0.055, goalHeight, side * goalWidth / 2, goalHeight / 2, 0, frame, 8);
+    addBox(goalWidth, 0.1, 0.1, 0, goalHeight, 0, frame);
+    addBox(0.09, goalHeight, goalDepth, 0, goalHeight / 2, -goalDepth / 2, frame);
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(goalWidth, goalHeight), new THREE.MeshBasicMaterial({ color: 0xb3b4a4, transparent: true, opacity: 0.12, side: THREE.DoubleSide, wireframe: true }));
+    net.position.set(0, goalHeight / 2, -goalDepth); net.userData.prop = prop; group.add(net);
+  } else if (/pool_ladder/.test(type)) {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8b9996, metalness: 0.7, roughness: 0.28 });
+    for (const side of [-1, 1]) {
+      const rail = addCylinder(0.045, 0.045, 1.45, side * width * 0.27, 0.73, 0, steel, 8);
+      rail.rotation.z = side * 0.13;
+    }
+    for (let step = 0; step < 4; step++) addCylinder(0.035, 0.035, width * 0.5, 0, 0.18 + step * 0.26, 0, steel, 8).rotation.z = Math.PI / 2;
+  } else if (/basketball_hoop/.test(type)) {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x55595a, metalness: 0.55, roughness: 0.52 });
+    addBox(0.09, 2.7, 0.09, 0, 1.35, 0, steel);
+    addBox(0.85, 0.62, 0.08, 0, 2.72, 0.24, new THREE.MeshStandardMaterial({ color: 0x9b9a8c, roughness: 0.65 }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 6, 16), new THREE.MeshStandardMaterial({ color: 0xb46735, metalness: 0.35, roughness: 0.48 }));
+    ring.position.set(0, 2.43, 0.44); ring.rotation.x = Math.PI / 2; ring.userData.prop = prop; group.add(ring);
+  } else if (/street_car/.test(type)) {
+    const body = new THREE.MeshStandardMaterial({ color: prop.id.endsWith('2') ? 0x343c40 : 0x4a3334, metalness: 0.4, roughness: 0.62 });
+    addBox(width * 0.92, 0.62, depth * 0.86, 0, 0.55, 0, body);
+    addBox(width * 0.49, 0.43, depth * 0.68, 0, 1.03, 0, darkMetal);
+    const glass = new THREE.MeshStandardMaterial({ color: 0x253941, metalness: 0.25, roughness: 0.25 });
+    addBox(width * 0.44, 0.31, depth * 0.62, 0, 1.05, 0.02, glass);
+    for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.14, 12), darkMetal);
+      wheel.rotation.z = Math.PI / 2; wheel.position.set(side * width * 0.43, 0.3, end * depth * 0.29); wheel.userData.prop = prop; group.add(wheel);
+    }
+    addBox(0.17, 0.13, 0.055, -width * 0.42, 0.64, depth * 0.44, trim);
+    addBox(0.17, 0.13, 0.055, width * 0.42, 0.64, depth * 0.44, trim);
+  } else if (/blood|carpet|paper|scattered|circle|stain|handprint/.test(type)) {
     const radius = Math.max(0.3, Math.min(width, depth) * 0.36);
     if (/paper|scattered/.test(type)) {
       const paperMat = new THREE.MeshStandardMaterial({ color: 0xb4a68e, roughness: 1, side: THREE.DoubleSide });
@@ -712,7 +779,7 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
     glow.position.set(0, 1.2, 0.2);
     group.add(glow);
   }
-  if (prop.isSecretTrigger || prop.hasJumpscare || /secret|cursed|altar|summoning/.test(type)) {
+  if (prop.isSecretTrigger || /secret|cursed|altar|summoning/.test(type)) {
     const glow = new THREE.PointLight(0xa21d29, 0.42, 2.8);
     glow.position.set(0, 1.3, 0);
     group.add(glow);
@@ -775,7 +842,8 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
   const baseFloor = new THREE.Mesh(floorShapeFor(fullFloorRect, room.cutoutBlocks ?? []), new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(room.floorStyle, Math.max(1, room.width / 5), Math.max(1, room.height / 5)), roughness: room.floorStyle === 'marble' ? 0.72 : 0.94, metalness: room.floorStyle === 'marble' ? 0.08 : 0.01 }));
   baseFloor.rotation.x = -Math.PI / 2; baseFloor.position.y = 0.005; baseFloor.receiveShadow = true; group.add(baseFloor);
   room.floorZones?.forEach((zone, index) => {
-    const material = new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(zone.style, Math.max(1, zone.w / 4), Math.max(1, zone.h / 4)), roughness: zone.style === 'marble' ? 0.72 : 0.94, metalness: zone.style === 'marble' ? 0.08 : 0.01 });
+    const fullAreaTexture = ['football_pitch', 'pool_water', 'sports_court', 'cemetery_grass'].includes(zone.style);
+    const material = new THREE.MeshStandardMaterial({ color: 0xffffff, map: floorTexture(zone.style, fullAreaTexture ? 1 : Math.max(1, zone.w / 4), fullAreaTexture ? 1 : Math.max(1, zone.h / 4)), roughness: zone.style === 'marble' ? 0.72 : zone.style === 'pool_water' ? 0.28 : 0.94, metalness: zone.style === 'marble' ? 0.08 : zone.style === 'pool_water' ? 0.24 : 0.01 });
     const floor = new THREE.Mesh(floorShapeFor(zone, room.cutoutBlocks ?? []), material);
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.012 + index * 0.001; floor.receiveShadow = true; group.add(floor);
   });
@@ -804,7 +872,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
       }
     });
   });
-  if (roomId !== 'courtyard') {
+  if (roomId !== 'courtyard' && roomId !== LILY_BOOK_ROOM) {
     const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshStandardMaterial({ color: 0x17171b, roughness: 1, side: THREE.DoubleSide }));
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = WALL_HEIGHT;
@@ -826,7 +894,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     brokenMoon.position.set(width * 0.34, 10.4, -depth * 0.48);
     group.add(brokenMoon);
   }
-  const wallMat = new THREE.MeshStandardMaterial({ color: roomId === 'courtyard' ? 0x48454b : room.floor && room.floor > 1 ? 0xb5aa9a : 0xc5b9a5, map: wallTexture(room.floorStyle, Math.max(1, room.width / 8), Math.max(1, room.height / 4)), roughness: 0.96, side: THREE.DoubleSide });
+  const wallMat = new THREE.MeshStandardMaterial({ color: (roomId === 'courtyard' || roomId === LILY_BOOK_ROOM) ? 0x48454b : room.floor && room.floor > 1 ? 0xb5aa9a : 0xc5b9a5, map: wallTexture(room.floorStyle, Math.max(1, room.width / 8), Math.max(1, room.height / 4)), roughness: 0.96, side: THREE.DoubleSide });
   const addWall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
     mesh.position.set(x, y, z);
@@ -857,7 +925,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     const openings = [
       ...sideDoors.map((p) => ({ kind: 'door' as const, start: (vertical ? p.center.z : p.center.x) - p.span / 2, end: (vertical ? p.center.z : p.center.x) + p.span / 2 })),
       ...sideWindows.map((p) => ({ kind: 'window' as const, start: (vertical ? p.center.z : p.center.x) - p.span / 2, end: (vertical ? p.center.z : p.center.x) + p.span / 2 })),
-      ...(roomId === 'courtyard' && side === 'south' ? [{ kind: 'gate' as const, start: -5.6, end: 5.6 }] : []),
+      ...((roomId === 'courtyard' || roomId === LILY_BOOK_ROOM) && side === 'south' ? [{ kind: 'gate' as const, start: -5.6, end: 5.6 }] : []),
     ].sort((a, b) => a.start - b.start);
     const breaks = [...new Set([-length / 2, length / 2, ...openings.flatMap((opening) => [clamp(opening.start, -length / 2, length / 2), clamp(opening.end, -length / 2, length / 2)])])].sort((a, b) => a - b);
     const makeBand = (start: number, end: number, bottom: number, top: number, material = wallMat) => {
@@ -872,7 +940,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     for (let i = 0; i < breaks.length - 1; i++) {
       const a = breaks[i]; const b = breaks[i + 1]; const midpoint = (a + b) / 2;
       const opening = openings.find((candidate) => midpoint >= candidate.start && midpoint < candidate.end);
-      const courtyardFence = roomId === 'courtyard' && side !== 'north';
+      const courtyardFence = (roomId === 'courtyard' || roomId === LILY_BOOK_ROOM) && side !== 'north';
       if (!opening) {
         if (courtyardFence) {
           makeBand(a, b, 0, 0.62);
@@ -1011,7 +1079,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     if (vertical) signFace.rotation.y = Math.PI / 2;
     group.add(signFace);
   });
-  if (roomId === 'courtyard') {
+  if (roomId === 'courtyard' || roomId === LILY_BOOK_ROOM) {
     const postMaterial = new THREE.MeshStandardMaterial({ color: 0x242a30, metalness: 0.68, roughness: 0.52 });
     const shadeMaterial = new THREE.MeshStandardMaterial({ color: 0x65717c, emissive: 0x536a82, emissiveIntensity: 0.28, roughness: 0.5 });
     const lampSpots = [[-width / 2 + 1.05, 0], [width / 2 - 1.05, 0], [0, depth / 2 - 1.05]] as const;
@@ -1052,7 +1120,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
   room.props.forEach((prop) => { if (!architecturalWindows.some((windowOpening) => windowOpening.prop.id === prop.id)) buildProp(prop, room, group); });
   if (roomId === 'f3_lounge') group.add(buildYumo());
   group.add(buildHunter());
-  if (roomId !== 'courtyard') {
+  if (roomId !== 'courtyard' && roomId !== LILY_BOOK_ROOM) {
     // A few cracked ceiling beams add depth without hiding the broad view of the room.
     for (let x = -width / 2 + 2.4; x < width / 2; x += 5.4) {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, depth), new THREE.MeshStandardMaterial({ color: 0x211d20, roughness: 1 }));
@@ -1079,10 +1147,10 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const joyOriginRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const storyLineIndexRef = useRef(-1);
   const storyLinesRef = useRef<string[]>([]);
-  const stateRef = useRef({ active: false, paused: false, roomId: 'courtyard' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['courtyard']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, scavengerSpots: new Map<string, { x: number; y: number }>(), hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'courtyard' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, breathIntensity: 0, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, hunterContactTime: 0, damageFlash: 0, escaped: false, caught: false });
+  const stateRef = useRef({ active: false, paused: false, roomId: LILY_BOOK_ROOM, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>([LILY_BOOK_ROOM]), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, scavengerSpots: new Map<string, { x: number; y: number }>(), hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: LILY_BOOK_ROOM, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, breathIntensity: 0, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, hunterContactTime: 0, damageFlash: 0, escaped: false, caught: false });
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [roomId, setRoomId] = useState<RoomId>('courtyard');
+  const [roomId, setRoomId] = useState<RoomId>(LILY_BOOK_ROOM);
   const [torchOn, setTorchOn] = useState(true);
   const [stamina, setStamina] = useState(100);
   const [battery, setBattery] = useState(100);
@@ -1266,16 +1334,26 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       const pickup = roomGroupState.current?.getObjectByName(prop.id);
       if (pickup) pickup.visible = false;
       if (collection.complete) {
-        game.escaped = true; game.active = false; game.paused = true; game.hunterActive = false;
-        setEndingText(storyCopy.escapedMessage); setActive(false); setPaused(true); setEscaped(true);
-        showStatus(storyCopy.escapedTitle);
-        soundEngine.stopAmbientDrone(); soundEngine.playCertificateFanfare();
-        if (document.pointerLockElement) document.exitPointerLock();
+        showStatus(storyCopy.escapeNow);
+        game.noiseTimer = Math.max(game.noiseTimer, 2.4);
+        if (cameraState.current) { game.noiseX = cameraState.current.position.x; game.noiseZ = cameraState.current.position.z; }
       } else {
         showStatus(`${storyCopy.bookFound} · ${game.booksCollected}/${LILY_BOOK_TOTAL}`);
         game.noiseTimer = Math.max(game.noiseTimer, 2.4);
         if (cameraState.current) { game.noiseX = cameraState.current.position.x; game.noiseZ = cameraState.current.position.z; }
       }
+      return;
+    }
+    if (action === 'lily_escape_gate') {
+      if (game.booksCollected < LILY_BOOK_TOTAL) {
+        showStatus(`${storyCopy.bookProgress} · ${game.booksCollected}/${LILY_BOOK_TOTAL}`);
+        return;
+      }
+      game.escaped = true; game.active = false; game.paused = true; game.hunterActive = false;
+      setEndingText(storyCopy.escapedMessage); setActive(false); setPaused(true); setEscaped(true);
+      showStatus(storyCopy.escapedTitle);
+      soundEngine.stopAmbientDrone(); soundEngine.playCertificateFanfare();
+      if (document.pointerLockElement) document.exitPointerLock();
       return;
     }
     if (prop.type === 'main_gate') { showStatus(storyCopy.objective); return; }
@@ -1546,7 +1624,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     game.roomId = startRoom;
     game.visited.clear(); game.visited.add(startRoom);
     game.items.clear(); game.records.clear(); game.openDoors.clear(); game.scavengerSpots.clear(); game.battery = 100; game.booksCollected = 0;
-    const bookSpots = findLilyBookSpots(room, room.props.filter((prop) => prop.solid));
+    const allPickupSpots = findLilyBookSpots(room, room.props.filter((prop) => prop.solid), LILY_BOOK_TOTAL + LILY_BATTERY_TOTAL);
+    const bookSpots = allPickupSpots.slice(0, LILY_BOOK_TOTAL);
     LILY_BOOK_IDS.forEach((bookId, index) => {
       const spot = bookSpots[index];
       game.scavengerSpots.set(bookId, spot);
@@ -1557,10 +1636,15 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         pickup.visible = true;
       }
     });
-    LILY_BATTERY_ROOMS.forEach((pickupRoomId, index) => {
-      const pickupRoom = ROOMS[pickupRoomId];
-      const batteryId = `lily_battery_${String(index + 1).padStart(2, '0')}`;
-      game.scavengerSpots.set(batteryId, findLilyBookSpot(pickupRoom, pickupRoom.props.filter((prop) => prop.solid)));
+    LILY_BATTERY_IDS.forEach((batteryId, index) => {
+      const spot = allPickupSpots[LILY_BOOK_TOTAL + index];
+      game.scavengerSpots.set(batteryId, spot);
+      const pickup = roomGroupState.current?.getObjectByName(batteryId);
+      if (pickup) {
+        const point = roomPoint(spot.x, spot.y, 0, 0, room);
+        pickup.position.set(point.x, 0.32, point.z);
+        pickup.visible = true;
+      }
     });
     game.hunterActive = false; game.hunterWarmup = 18; game.hunterArrivalDelay = 0;
     game.hunterRoom = startRoom; game.hunterMood = 'stalking'; game.noiseTimer = 0; game.attackCooldown = 0; game.hunterContactTime = 0; game.breathIntensity = 0;
@@ -1668,7 +1752,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const hemisphere = new THREE.HemisphereLight(0x9aa8bb, 0x171116, 0.52);
     scene.add(hemisphere);
     const camera = new THREE.PerspectiveCamera(74, 1, 0.06, 90);
-    const initialRoom = ROOMS.courtyard;
+    const initialRoom = ROOMS[LILY_BOOK_ROOM];
     const spawn = roomPoint(initialRoom.spawnX, initialRoom.spawnY, 0, 0, initialRoom);
     camera.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
     cameraState.current = camera;
@@ -1736,7 +1820,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     rayState.current = raycaster;
     const ambient = new THREE.AmbientLight(0x68717e, 0.24);
     scene.add(ambient);
-    let roomIdNow: RoomId = 'courtyard';
+    let roomIdNow: RoomId = LILY_BOOK_ROOM;
     let patrolDoorIndex = 0;
     let nextPatrolAt = 0;
     let group: THREE.Group | null = null;
@@ -1749,7 +1833,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         });
       }
       const room = ROOMS[id];
-      if (id === 'courtyard') {
+      if (id === 'courtyard' || id === LILY_BOOK_ROOM) {
         scene.background = new THREE.Color(0x02040a);
         scene.fog = new THREE.FogExp2(0x050811, 0.025);
         hemisphere.intensity = 0.34;
@@ -1772,8 +1856,9 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       if (id === LILY_BOOK_ROOM) {
         const missingSpots = LILY_BOOK_IDS.some((bookId) => !stateRef.current.scavengerSpots.has(bookId));
         if (missingSpots) {
-          const spots = findLilyBookSpots(room, built.solids);
+          const spots = findLilyBookSpots(room, built.solids, LILY_BOOK_TOTAL + LILY_BATTERY_TOTAL);
           LILY_BOOK_IDS.forEach((bookId, index) => stateRef.current.scavengerSpots.set(bookId, spots[index]));
+          LILY_BATTERY_IDS.forEach((batteryId, index) => stateRef.current.scavengerSpots.set(batteryId, spots[LILY_BOOK_TOTAL + index]));
         }
         LILY_BOOK_IDS.forEach((bookId, index) => {
           if (stateRef.current.items.has(bookId)) return;
@@ -1782,15 +1867,17 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           group?.add(pickup);
         });
       }
-      const lilyBatteryIndex = LILY_BATTERY_ROOMS.indexOf(id);
-      if (lilyBatteryIndex >= 0) {
-        const batteryId = `lily_battery_${String(lilyBatteryIndex + 1).padStart(2, '0')}`;
-        if (!stateRef.current.items.has(batteryId)) {
-          const spot = stateRef.current.scavengerSpots.get(batteryId) ?? findLilyBookSpot(room, built.solids);
-          stateRef.current.scavengerSpots.set(batteryId, spot);
-          const battery = buildLilyBattery({ id: batteryId, type: 'desk', x: spot.x, y: spot.y, w: 0.36, h: 0.36, solid: false, interactId: batteryId }, room, lilyBatteryIndex);
-          group.add(battery);
+      if (id === LILY_BOOK_ROOM) {
+        const missingBatterySpots = LILY_BATTERY_IDS.some((batteryId) => !stateRef.current.scavengerSpots.has(batteryId));
+        if (missingBatterySpots) {
+          const spots = findLilyBookSpots(room, built.solids, LILY_BOOK_TOTAL + LILY_BATTERY_TOTAL);
+          LILY_BATTERY_IDS.forEach((batteryId, index) => stateRef.current.scavengerSpots.set(batteryId, spots[LILY_BOOK_TOTAL + index]));
         }
+        LILY_BATTERY_IDS.forEach((batteryId, index) => {
+          if (stateRef.current.items.has(batteryId)) return;
+          const spot = stateRef.current.scavengerSpots.get(batteryId)!;
+          group?.add(buildLilyBattery({ id: batteryId, type: 'desk', x: spot.x, y: spot.y, w: 0.36, h: 0.36, solid: false, interactId: batteryId }, room, index));
+        });
       }
       const hunter = group.getObjectByName('3d-hunter');
       if (hunter) {
@@ -1810,7 +1897,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       nextPatrolAt = 0;
       roomIdNow = id;
     };
-    loadRoom('courtyard');
+    loadRoom(LILY_BOOK_ROOM);
     const keys = keyRef.current;
     const size = new THREE.Vector2();
     const resize = () => {
@@ -2034,7 +2121,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         state.attackCooldown = Math.max(0, state.attackCooldown - dt);
         if (now >= nextAmbientCue && !ROOMS[roomIdNow].isSafeRoom && state.hunterMood !== 'chasing') {
           const cue = Math.random();
-          if (roomIdNow === 'courtyard') {
+          if (roomIdNow === 'courtyard' || roomIdNow === LILY_BOOK_ROOM) {
             if (cue < 0.38) soundEngine.playPaperRustle();
             else if (cue < 0.76) soundEngine.playGhostWhisper();
             else soundEngine.playLightTubeBuzz();

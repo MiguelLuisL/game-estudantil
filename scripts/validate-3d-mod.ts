@@ -26,12 +26,12 @@ const requiredStoryProps: Partial<Record<RoomId, string[]>> = {
   ls_past_memory: ['ls_past_1', 'ls_past_4', 'ls_past_mirror_return'],
 };
 
-// Separate original chapter roots, plus the two story-only mirror destinations.
-// This deliberately exercises the complete canonical catalogue instead of just the atrium wing.
+// Separate campaign roots, the standalone Lily outdoor chapter, and story-only mirror destinations.
+// This exercises the complete canonical catalogue without reconnecting Lily's door-free map.
 const entryRooms: RoomId[] = [
   'atrium', 'ls_entrance', 'es_f3_lounge', 'es2_atrium', 'es4_atrium',
   'es5_f2_hall', 'es5_home_upstairs', 'rc_chapel', 'fg_foyer', 'wl_main_foyer',
-  'past_1984', 'ls_past_memory',
+  'past_1984', 'ls_past_memory', 'courtyard', 'lily_courtyard',
 ];
 const reachable = new Set<RoomId>();
 for (const start of entryRooms) {

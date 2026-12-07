@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { ROOMS } from '../src/game/worldData';
-import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_IDS, LILY_BATTERY_TOTAL, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
 import type { RoomId } from '../src/types/game';
 
 const failures: string[] = [];
 const gameSource = readFileSync(new URL('../src/components/ThreeDModGame.tsx', import.meta.url), 'utf8');
 const audioSource = readFileSync(new URL('../src/audio/soundEngine.ts', import.meta.url), 'utf8');
-if (!gameSource.includes('const startRoom = LILY_BOOK_ROOM;') || !gameSource.includes('const initialRoom = ROOMS.courtyard;')) {
+if (!gameSource.includes('const startRoom = LILY_BOOK_ROOM;') || !gameSource.includes('const initialRoom = ROOMS[LILY_BOOK_ROOM];')) {
   failures.push('Lily does not start in the courtyard.');
 }
 if (gameSource.includes('followDistance') || gameSource.includes('logicalCameraPosition')) {
@@ -37,14 +37,19 @@ while (queue.length) {
 
 if (LILY_BOOK_IDS.length !== LILY_BOOK_TOTAL) failures.push(`Expected ${LILY_BOOK_TOTAL} unique book IDs; found ${LILY_BOOK_IDS.length}.`);
 if (new Set(LILY_BOOK_IDS).size !== LILY_BOOK_TOTAL) failures.push('Book ID list contains duplicates.');
-if (!distances.has('atrium')) failures.push('The courtyard is disconnected from the school; battery routes cannot be reached from the starting area.');
+if (distances.size !== 1 || ROOMS[LILY_BOOK_ROOM].doors.length !== 0) failures.push('The outdoor chapter must be a single continuous exterior area with no indoor door routes.');
 
 const courtyard = ROOMS[LILY_BOOK_ROOM];
 if (!courtyard) failures.push(`Book room ${LILY_BOOK_ROOM} is missing from the canonical school map.`);
 else {
   if (courtyard.width < 65 || courtyard.height < 45) failures.push('The Lily courtyard is not large enough to read as an immersive schoolyard.');
   if (!courtyard.floorZones?.some((zone) => zone.style === 'asphalt' && zone.w >= courtyard.width * 0.9)) failures.push('The schoolyard is missing its broad street/road area.');
-  if (courtyard.props.some((prop) => /locker|wardrobe/i.test(prop.type))) failures.push('The Lily courtyard still contains a locker/wardrobe prop.');
+  const requiredZones = ['football_pitch', 'pool_water', 'cemetery_grass', 'sports_court'];
+  requiredZones.forEach((style) => { if (!courtyard.floorZones?.some((zone) => zone.style === style)) failures.push(`The continuous school grounds are missing the ${style} area.`); });
+  if (courtyard.props.some((prop) => /locker|wardrobe|desk|table|candle_table/i.test(prop.type))) failures.push('The Lily outdoor map still contains indoor lockers or tables.');
+  if (!courtyard.props.some((prop) => prop.type === 'street_car') || !courtyard.props.some((prop) => prop.type === 'railing' && prop.y >= 67)) failures.push('The street edge is missing physical roadside obstacles.');
+  if (!courtyard.props.some((prop) => prop.interactId === 'lily_escape_gate')) failures.push('The Lily chapter has no distinct outdoor gate escape after book collection.');
+  if (!gameSource.includes("if (action === 'lily_escape_gate')") || !gameSource.includes('game.booksCollected < LILY_BOOK_TOTAL')) failures.push('The Lily gate does not enforce the 14-book escape progression.');
   const solids = courtyard.props.filter((prop) => prop.solid);
   if (solids.length < 35) failures.push(`The expanded schoolyard has too few cover obstacles (${solids.length}).`);
   const scares = courtyard.props.filter((prop) => prop.hasJumpscare);
@@ -103,18 +108,13 @@ else {
   if (getLilyHunterSpeed('searching') >= openingChaseSpeed || getLilyHunterSpeed('stalking') >= getLilyHunterSpeed('searching')) failures.push('The janitor mood speeds do not provide distinct stalking/search/chase phases.');
 }
 
-if (new Set(LILY_BATTERY_ROOMS).size !== LILY_BATTERY_ROOMS.length) failures.push('Battery placement list contains duplicate rooms.');
-for (const roomId of LILY_BATTERY_ROOMS) {
-  if (roomId === LILY_BOOK_ROOM) failures.push(`${roomId} places a battery in the book-search area and may overlap the book layout.`);
-  const room = ROOMS[roomId];
-  if (!room || !distances.has(roomId)) failures.push(`Battery room ${roomId} is not reachable from the courtyard.`);
-  else {
-    const solids = room.props.filter((prop) => prop.solid);
-    const spot = findLilyBookSpot(room, solids, () => 0.5);
-    const x = (spot.x - room.width / 2) * 0.62;
-    const z = (spot.y - room.height / 2) * 0.62;
-    if (!canLilyBookOccupy(room, solids, x, z)) failures.push(`${roomId} has no collision-free battery spot.`);
-  }
+if (LILY_BATTERY_IDS.length !== LILY_BATTERY_TOTAL || new Set(LILY_BATTERY_IDS).size !== LILY_BATTERY_TOTAL) failures.push('Outdoor battery IDs are missing or duplicated.');
+const pickupLayout = findLilyBookSpots(courtyard, courtyard.props.filter((prop) => prop.solid), LILY_BOOK_TOTAL + LILY_BATTERY_TOTAL, () => 0.5);
+if (pickupLayout.length !== LILY_BOOK_TOTAL + LILY_BATTERY_TOTAL) failures.push('The outdoor map cannot fit all books and flashlight batteries in collision-free cover.');
+for (const spot of pickupLayout.slice(LILY_BOOK_TOTAL)) {
+  const x = (spot.x - courtyard.width / 2) * 0.62;
+  const z = (spot.y - courtyard.height / 2) * 0.62;
+  if (!canLilyBookOccupy(courtyard, courtyard.props.filter((prop) => prop.solid), x, z)) failures.push('An outdoor flashlight battery spot intersects a solid prop.');
 }
 
 const collectedBooks = new Set<string>();
@@ -138,7 +138,7 @@ if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Validated the enlarged Lily courtyard: ${LILY_BOOK_TOTAL} books balanced across four collision-free areas in ${placementSetsCount()} layouts, four distributed jumpscare triggers, fair flashlight-aware hunter vision/speed, and unique collection progression.`);
+  console.log(`Validated the standalone ${courtyard.width}×${courtyard.height} Lily campus: outdoor zones without doors/tables, ${LILY_BOOK_TOTAL} books and ${LILY_BATTERY_TOTAL} cells in cover, four concealed scare triggers, and flashlight-aware hunter/breathing progression.`);
 }
 
 function placementSetsCount() {

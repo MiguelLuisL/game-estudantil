@@ -71,6 +71,7 @@ export type RoomId =
   | 'infirmary'
   | 'director'
   | 'courtyard'
+  | 'lily_courtyard'
   | 'basement'
   | 'secret_storage'
   | 'secret_archive'
@@ -536,6 +537,11 @@ export type PropType =
   | 'knight_guardian'
   | 'past_mirror'
   | 'purification_scroll'
+  | 'grave_marker'
+  | 'football_goal'
+  | 'pool_ladder'
+  | 'basketball_hoop'
+  | 'street_car'
   | 'past_echo'
   | 'toilet_stall'
   | 'toilet_stall_secret'
@@ -664,7 +670,11 @@ export type FloorZoneStyle =
   | 'checker'
   | 'carpet_dots'
   | 'asphalt'
-  | 'gym_court';
+  | 'gym_court'
+  | 'football_pitch'
+  | 'pool_water'
+  | 'cemetery_grass'
+  | 'sports_court';
 
 export interface FloorZone {
   x: number;
