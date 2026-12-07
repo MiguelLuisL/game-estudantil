@@ -72,12 +72,6 @@ export interface MinigameBundle {
     rotate: string;
     drop: string;
     holdBtn: string;
-    player: string;
-    opponent: string;
-    duelGoal: string;
-    playerWins: string;
-    opponentWins: string;
-    draw: string;
   };
   runner: {
     distance: string;
@@ -234,12 +228,6 @@ const ptPT: MinigameBundle = {
     rotate: 'Rodar',
     drop: 'Cair',
     holdBtn: 'Reserva',
-    player: 'Tu',
-    opponent: 'IA',
-    duelGoal: 'Primeiro a 10 linhas vence',
-    playerWins: 'Venceste a IA!',
-    opponentWins: 'A IA venceu!',
-    draw: 'Empate!',
   },
   runner: {
     distance: 'Distância',
@@ -470,12 +458,6 @@ const es: MinigameBundle = {
     rotate: 'Rotar',
     drop: 'Soltar',
     holdBtn: 'Guardar',
-    player: 'Você',
-    opponent: 'IA',
-    duelGoal: 'Quem fizer 10 linhas primeiro vence',
-    playerWins: 'Você venceu a IA!',
-    opponentWins: 'A IA venceu!',
-    draw: 'Empate!',
   },
   runner: {
     distance: 'Distancia',
@@ -632,12 +614,6 @@ const fr: MinigameBundle = {
     rotate: 'Pivot',
     drop: 'Chute',
     holdBtn: 'Réserve',
-    player: 'Tú',
-    opponent: 'IA',
-    duelGoal: 'El primero en hacer 10 líneas gana',
-    playerWins: '¡Has vencido a la IA!',
-    opponentWins: '¡La IA ha ganado!',
-    draw: '¡Empate!',
   },
   runner: {
     distance: 'Distance',
@@ -794,12 +770,6 @@ const en: MinigameBundle = {
     rotate: 'Rotate',
     drop: 'Drop',
     holdBtn: 'Hold',
-    player: 'Toi',
-    opponent: 'IA',
-    duelGoal: 'Le premier à 10 lignes gagne',
-    playerWins: 'Tu as battu l’IA !',
-    opponentWins: 'L’IA a gagné !',
-    draw: 'Égalité !',
   },
   runner: {
     distance: 'Distance',
@@ -956,12 +926,6 @@ const it: MinigameBundle = {
     rotate: 'Ruota',
     drop: 'Giù',
     holdBtn: 'Riserva',
-    player: 'You',
-    opponent: 'AI',
-    duelGoal: 'First to 10 lines wins',
-    playerWins: 'You beat the AI!',
-    opponentWins: 'The AI wins!',
-    draw: "It's a tie!",
   },
   runner: {
     distance: 'Distanza',
@@ -1118,12 +1082,6 @@ const zhCN: MinigameBundle = {
     rotate: '旋转',
     drop: '速降',
     holdBtn: '暂存',
-    player: 'Tu',
-    opponent: 'IA',
-    duelGoal: 'Chi fa 10 linee per primo vince',
-    playerWins: 'Hai battuto l’IA!',
-    opponentWins: 'L’IA ha vinto!',
-    draw: 'Pareggio!',
   },
   runner: {
     distance: '距离',

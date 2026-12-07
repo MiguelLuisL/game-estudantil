@@ -2,11 +2,11 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import {
   ArrowLeft,
   Award,
-  BrainCircuit,
   Backpack,
   BookOpen,
   Crown,
   Download,
+  ExternalLink,
   FolderOpen,
   Gamepad2,
   Joystick,
@@ -88,7 +88,6 @@ import {
 import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from './utils/usePWA';
 import { useGamepadNav } from './utils/useGamepadNav';
 
-const GameAIMod = deferComponent(() => import('./components/GameAIMod'), 'GameAIMod');
 const TimeAparcer1984Game = deferComponent(() => import('./components/minigames/TimeAparcer1984Game'), 'TimeAparcer1984Game');
 const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
 const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
@@ -110,6 +109,16 @@ const TITLE_BG = '/src/assets/images/title_haunted_school_1795122374449.jpg';
 const HTML_DOWNLOAD_URL = '/downloads/Maldicao-Estudantil-Offline.html';
 const MALE_PORTRAIT = '/src/assets/images/portrait_male_student_1795122373764.jpg';
 const FEMALE_PORTRAIT = '/src/assets/images/portrait_female_student_1795122374057.jpg';
+
+function openArenaAI() {
+  if (window.androidNativeApp?.openArena) {
+    window.androidNativeApp.openArena();
+    return;
+  }
+  const opened = window.open('https://arena.ai/chat', '_blank');
+  if (opened) opened.opener = null;
+  else window.location.assign('https://arena.ai/chat');
+}
 
 const DEFAULT_SETTINGS: GameSettings = {
   language: 'pt-PT',
@@ -463,7 +472,6 @@ function MainGameApp() {
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [activeMinigame, setActiveMinigame] = useState<MinigameId>('kart3d');
-  const [tetrisAiDuel, setTetrisAiDuel] = useState(false);
   const [activeDlc, setActiveDlc] = useState<DlcChapterId | null>(null);
   const [activeDlcDifficulty, setActiveDlcDifficulty] = useState<Difficulty>('medium');
   const [activeDlcEnding, setActiveDlcEnding] = useState<{
@@ -688,8 +696,6 @@ function MainGameApp() {
   const handleBackFromMenu = useCallback(() => {
     if (screen === 'OPTIONS') {
       setScreen(returnFromOptions);
-    } else if (screen === 'AI_MOD') {
-      setScreen('MAIN_MENU');
     } else if (screen === 'MINIGAME_PLAY') {
       setScreen('MINIGAMES_MENU');
     } else if (screen === 'ENDING' && activeDlcEnding) {
@@ -738,7 +744,6 @@ function MainGameApp() {
       screen !== 'PLAYING' &&
       screen !== 'PAUSED' &&
       screen !== 'MINIGAME_PLAY' &&
-      screen !== 'AI_MOD' &&
       screen !== 'LILY_DLC_GAME' &&
       !resetModalOpen &&
       !loadModalOpen &&
@@ -1852,12 +1857,13 @@ function MainGameApp() {
           data-gp-item="true"
           onClick={() => {
             soundEngine.playUiClick();
-            setScreen('AI_MOD');
+            openArenaAI();
           }}
-          className="min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#11131d] hover:bg-[#1a1d2c] border border-cyan-800/60 text-left text-sm font-semibold text-cyan-100 transition-colors cursor-pointer flex items-center justify-between"
+          className="min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#11131d] hover:bg-[#1a1d2c] border border-sky-800/60 text-left text-sm font-semibold text-sky-100 transition-colors cursor-pointer flex items-center justify-between"
+          aria-label={settings.language === 'zh-CN' ? '打开 Arena.ai' : settings.language === 'en' ? 'Open Arena.ai' : 'Abrir Arena.ai'}
         >
-          <span className="flex items-center gap-2"><BrainCircuit className="w-4 h-4 text-cyan-300" />{settings.language === 'en' ? 'Game AI Mod' : settings.language === 'zh-CN' ? '游戏 AI 模组' : settings.language === 'fr' ? 'Mod IA du Jeu' : settings.language === 'es' ? 'Mod IA del Juego' : settings.language === 'it' ? 'Mod IA del Gioco' : 'Mod IA do Jogo'}</span>
-          <span className="text-[10px] font-mono tracking-wider text-cyan-300">AI</span>
+          <span className="flex items-center gap-2"><ExternalLink className="w-4 h-4 text-sky-300" />Arena.ai</span>
+          <ExternalLink className="w-3.5 h-3.5 text-sky-300" />
         </button>
 
         <button
@@ -2608,7 +2614,6 @@ function MainGameApp() {
         containerRef={menuContainerRef}
         onSelectMinigame={(id: MinigameId) => {
           setActiveMinigame(id);
-          setTetrisAiDuel(false);
           setScreen('MINIGAME_PLAY');
         }}
         onBack={() => setScreen('MAIN_MENU')}
@@ -2630,20 +2635,6 @@ function MainGameApp() {
       );
     }
     return hub;
-  }
-
-  if (screen === 'AI_MOD') {
-    return (
-      <GameAIMod
-        language={settings.language}
-        onBack={() => setScreen('MAIN_MENU')}
-        onSecretTetris={() => {
-          setActiveMinigame('spooky_tetris');
-          setTetrisAiDuel(true);
-          setScreen('MINIGAME_PLAY');
-        }}
-      />
-    );
   }
 
   if (screen === 'LILY_DLC_GAME') {
@@ -2752,15 +2743,7 @@ function MainGameApp() {
           controlMode={settings.controlMode}
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
-          onBack={() => {
-            if (tetrisAiDuel) {
-              setTetrisAiDuel(false);
-              setScreen('AI_MOD');
-            } else {
-              goBackToHub();
-            }
-          }}
-          versusAi={tetrisAiDuel}
+          onBack={goBackToHub}
           onRecordScore={(score: number) => {
             setProgress((prev) => {
               const rec = prev.minigameRecords ?? {};

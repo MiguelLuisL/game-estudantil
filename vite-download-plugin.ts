@@ -200,7 +200,6 @@ async function compileStandaloneBundle(
       'import.meta.env.PROD': 'true',
       'import.meta.env.MODE': '"production"',
       'import.meta.env.VITE_STANDALONE_HTML': '"true"',
-      'import.meta.env.VITE_GAME_AI_API_URL': JSON.stringify(process.env.VITE_GAME_AI_API_URL || ''),
     },
     plugins: [
       {

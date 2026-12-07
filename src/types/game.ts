@@ -56,7 +56,6 @@ export type ScreenState =
   | 'CHARACTER_SELECT'
   | 'MINIGAMES_MENU'
   | 'MINIGAME_PLAY'
-  | 'AI_MOD'
   | 'PLAYING'
   | 'PAUSED'
   | 'ENDING'

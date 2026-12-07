@@ -21,14 +21,9 @@ interface AndroidNativeBridge {
   quit?: () => void;
   toggleFullscreen?: () => void;
   isFullscreen?: () => boolean;
-  getNetworkInfo?: () => string;
   openArena?: () => void;
-  requestFreeAssistant?: (requestId: string, payloadJson: string) => void;
 }
 
-interface Window {
-  __gameAIFreeResponse?: (requestId: string, status: number, body: string) => void;
-}
 
 interface Window {
   electronDesktop?: ElectronDesktopBridge;

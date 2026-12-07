@@ -2,16 +2,11 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig, loadEnv} from 'vite';
+import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 import {offlineDownloadsPlugin} from './vite-download-plugin.ts';
 
-export default defineConfig(({mode}) => {
-  const env = loadEnv(mode, process.cwd(), '');
-  if (!process.env.VITE_GAME_AI_API_URL && env.VITE_GAME_AI_API_URL) {
-    process.env.VITE_GAME_AI_API_URL = env.VITE_GAME_AI_API_URL;
-  }
-  return {
+export default defineConfig(() => ({
     plugins: [
       react(),
       tailwindcss(),
@@ -194,5 +189,4 @@ export default defineConfig(({mode}) => {
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
-  };
-});
+}));

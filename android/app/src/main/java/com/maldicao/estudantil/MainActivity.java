@@ -1,12 +1,8 @@
 package com.maldicao.estudantil;
 
 import android.annotation.SuppressLint;
-import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -24,23 +20,14 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
-import org.json.JSONObject;
 import androidx.webkit.WebViewClientCompat;
 
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 
 public class MainActivity extends AppCompatActivity {
     private static final String ASSET_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + ASSET_HOST + "/index.html";
 
     private WebView webView;
-    private ConnectivityManager connectivityManager;
-    private ConnectivityManager.NetworkCallback networkCallback;
     private boolean isFullscreen = true;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -127,7 +114,6 @@ public class MainActivity extends AppCompatActivity {
 
         webView.addJavascriptInterface(new AndroidNativeBridge(), "androidNativeApp");
         setContentView(webView);
-        registerNetworkMonitor();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -163,7 +149,6 @@ public class MainActivity extends AppCompatActivity {
             webView.onResume();
         }
         applyImmersiveMode(isFullscreen);
-        publishNativeNetworkChange();
     }
 
     @Override
@@ -176,107 +161,11 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (connectivityManager != null && networkCallback != null) {
-            try {
-                connectivityManager.unregisterNetworkCallback(networkCallback);
-            } catch (Exception ignored) {
-            }
-            networkCallback = null;
-        }
         if (webView != null) {
             webView.destroy();
             webView = null;
         }
         super.onDestroy();
-    }
-
-    private void registerNetworkMonitor() {
-        connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-        if (connectivityManager == null) {
-            return;
-        }
-        networkCallback = new ConnectivityManager.NetworkCallback() {
-            @Override
-            public void onAvailable(@NonNull Network network) {
-                publishNativeNetworkChange();
-            }
-
-            @Override
-            public void onLost(@NonNull Network network) {
-                publishNativeNetworkChange();
-            }
-
-            @Override
-            public void onCapabilitiesChanged(
-                    @NonNull Network network,
-                    @NonNull NetworkCapabilities capabilities
-            ) {
-                publishNativeNetworkChange();
-            }
-        };
-        try {
-            connectivityManager.registerDefaultNetworkCallback(networkCallback);
-        } catch (Exception ignored) {
-            networkCallback = null;
-        }
-    }
-
-    private void publishNativeNetworkChange() {
-        if (webView == null) {
-            return;
-        }
-        webView.post(() -> {
-            if (webView != null) {
-                webView.evaluateJavascript(
-                        "window.dispatchEvent(new Event('native-network-change'))",
-                        null
-                );
-            }
-        });
-    }
-
-    private String getNetworkInfoJson() {
-        JSONObject result = new JSONObject();
-        try {
-            Network activeNetwork = connectivityManager == null
-                    ? null
-                    : connectivityManager.getActiveNetwork();
-            NetworkCapabilities capabilities = activeNetwork == null || connectivityManager == null
-                    ? null
-                    : connectivityManager.getNetworkCapabilities(activeNetwork);
-            boolean connected = capabilities != null;
-            boolean internet = connected
-                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
-            String type = "none";
-            if (capabilities != null) {
-                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                    type = "wifi";
-                } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-                    type = "mobile";
-                } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
-                    type = "ethernet";
-                } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                    type = "vpn";
-                } else {
-                    type = "other";
-                }
-            }
-            boolean metered = connected && connectivityManager.isActiveNetworkMetered();
-            result.put("connected", connected);
-            result.put("internet", internet);
-            result.put("type", type);
-            result.put("metered", metered);
-        } catch (Exception ignored) {
-            try {
-                result.put("connected", false);
-                result.put("internet", false);
-                result.put("type", "unknown");
-                result.put("metered", false);
-            } catch (Exception ignoredJson) {
-            }
-        }
-        return result.toString();
     }
 
     private void applyImmersiveMode(boolean fullscreen) {
@@ -297,76 +186,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private final class AndroidNativeBridge {
-        @JavascriptInterface
-        public void requestFreeAssistant(String requestId, String payloadJson) {
-            if (requestId == null || requestId.length() > 100 || payloadJson == null || payloadJson.length() > 100_000) {
-                return;
-            }
-            final String safeRequestId = requestId;
-            new Thread(() -> {
-                int status = 0;
-                String responseBody = "";
-                HttpURLConnection connection = null;
-                try {
-                    JSONObject payload = new JSONObject(payloadJson);
-                    String path = payload.optString("path", "");
-                    String method = payload.optString("method", "");
-                    if (!("/v1/models".equals(path) && "GET".equals(method))
-                            && !("/v1/chat/completions".equals(path) && "POST".equals(method))) {
-                        throw new IllegalArgumentException("Unsupported assistant request");
-                    }
-                    URL url = new URL("https://oai.endpoints.kepler.ai.cloud.ovh.net" + path);
-                    connection = (HttpURLConnection) url.openConnection();
-                    connection.setRequestMethod(method);
-                    connection.setConnectTimeout(10000);
-                    connection.setReadTimeout("POST".equals(method) ? 65000 : 8000);
-                    connection.setUseCaches(false);
-                    connection.setRequestProperty("Accept", "application/json");
-                    if ("POST".equals(method)) {
-                        connection.setDoOutput(true);
-                        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                        byte[] requestBody = payload.optString("body", "").getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                        try (OutputStream output = connection.getOutputStream()) {
-                            output.write(requestBody);
-                        }
-                    }
-                    status = connection.getResponseCode();
-                    InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-                    if (stream != null) {
-                        StringBuilder response = new StringBuilder();
-                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8))) {
-                            String line;
-                            while ((line = reader.readLine()) != null) {
-                                response.append(line);
-                            }
-                        }
-                        responseBody = response.toString();
-                    }
-                } catch (Exception error) {
-                    responseBody = error.getMessage() == null ? "Network request failed" : error.getMessage();
-                } finally {
-                    if (connection != null) connection.disconnect();
-                }
-                final int responseStatus = status;
-                final String responseText = responseBody;
-                runOnUiThread(() -> {
-                    if (webView != null) {
-                        webView.evaluateJavascript(
-                                "if (window.__gameAIFreeResponse) window.__gameAIFreeResponse("
-                                        + JSONObject.quote(safeRequestId) + ", " + responseStatus + ", "
-                                        + JSONObject.quote(responseText) + ");",
-                                null
-                        );
-                    }
-                });
-            }, "free-ai-request").start();
-        }
-
-        @JavascriptInterface
-        public String getNetworkInfo() {
-            return getNetworkInfoJson();
-        }
-
         @JavascriptInterface
         public void openArena() {
             runOnUiThread(() -> {
