@@ -690,6 +690,8 @@ function MainGameApp() {
       setActiveDlcEnding(null);
       setRcEndingDiaryRead(false);
       setScreen('DLC_MENU');
+    } else if (screen === 'LILY_DLC_GAME') {
+      setScreen('DLC_MENU');
     } else if (screen === 'ENDING' && activeExtraEnding) {
       setActiveExtraEnding(null);
       setScreen('EXTRA_MENU');
@@ -730,6 +732,7 @@ function MainGameApp() {
       screen !== 'PLAYING' &&
       screen !== 'PAUSED' &&
       screen !== 'MINIGAME_PLAY' &&
+      screen !== 'LILY_DLC_GAME' &&
       !resetModalOpen &&
       !loadModalOpen &&
       !controlsModalOpen &&
@@ -936,6 +939,21 @@ function MainGameApp() {
     setInventoryOpen(false);
     setRunId((id) => id + 1);
     setScreen('PLAYING');
+  };
+
+  const handleStartLilyEscape = () => {
+    if (!progress.unlockedEndings.includes('secret')) return;
+    soundEngine.playStartBell();
+    setActiveLoadSave(null);
+    setSaveToastSlot(null);
+    setPauseSaveView(false);
+    setActiveDlc(null);
+    setActiveExtra(null);
+    setActiveEnding(null);
+    setActiveDlcEnding(null);
+    setActiveExtraEnding(null);
+    setInventoryOpen(false);
+    setScreen('LILY_DLC_GAME');
   };
 
   const handleContinueDlc = (dlcId: DlcChapterId) => {
@@ -2084,6 +2102,7 @@ function MainGameApp() {
         recentVictory={recentDlcVictory}
         onDismissVictory={() => setRecentDlcVictory(null)}
         onPlayDlc={handleStartDlc}
+        onPlayLilyEscape={handleStartLilyEscape}
         onContinueDlc={handleContinueDlc}
         onBack={() => {
           setRecentDlcVictory(null);
@@ -2591,6 +2610,20 @@ function MainGameApp() {
       );
     }
     return hub;
+  }
+
+  if (screen === 'LILY_DLC_GAME') {
+    return (
+      <SlenderLibraryGame
+        t={mt}
+        controlMode={settings.controlMode}
+        pauseLabel={t.pauseTitle}
+        resumeLabel={t.resume}
+        lilyEscapeCopy={dt.lilyEscape}
+        onBack={() => setScreen('DLC_MENU')}
+        onRecordResult={() => {}}
+      />
+    );
   }
 
   if (screen === 'MINIGAME_PLAY') {

@@ -49,6 +49,7 @@ export type ScreenState =
   | 'TITLE'
   | 'MAIN_MENU'
   | 'DLC_MENU'
+  | 'LILY_DLC_GAME'
   | 'EXTRA_MENU'
   | 'OPTIONS'
   | 'CHARACTER_SELECT'

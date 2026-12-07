@@ -1,6 +1,7 @@
 import React, { RefObject, useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Clock,
   Crown,
@@ -41,6 +42,7 @@ interface DlcMenuScreenProps {
   recentVictory: { id: DlcChapterId; time: number } | null;
   onDismissVictory: () => void;
   onPlayDlc: (dlcId: DlcChapterId, difficulty?: Difficulty) => void;
+  onPlayLilyEscape: () => void;
   onContinueDlc: (dlcId: DlcChapterId) => void;
   onBack: () => void;
 }
@@ -68,6 +70,7 @@ export const DlcMenuScreen: React.FC<DlcMenuScreenProps> = ({
   recentVictory,
   onDismissVictory,
   onPlayDlc,
+  onPlayLilyEscape,
   onContinueDlc,
   onBack,
 }) => {
@@ -407,6 +410,29 @@ export const DlcMenuScreen: React.FC<DlcMenuScreenProps> = ({
                 </article>
               );
             })}
+            <article className="bg-[#0e0c11] border border-fuchsia-700/70 p-4 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
+              <div className="space-y-3">
+                <div className="aspect-video border border-fuchsia-900/60 bg-gradient-to-br from-[#24152b] via-[#110d17] to-[#070709] flex items-center justify-center">
+                  <BookOpen className="w-14 h-14 text-fuchsia-300/80" />
+                </div>
+                <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-fuchsia-300">{dt.lilyEscape.subtitle}</div>
+                <h3 className="font-display text-lg sm:text-xl text-[#f5f0ea]">{dt.lilyEscape.title}</h3>
+                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">{dt.lilyEscape.description}</p>
+              </div>
+              {isTrueEndingCleared ? (
+                <button
+                  data-gp-item="true"
+                  onClick={() => { soundEngine.playUiClick(); onPlayLilyEscape(); }}
+                  className="min-h-[44px] w-full px-4 py-2.5 text-sm font-semibold text-white bg-fuchsia-900/80 hover:bg-fuchsia-800 border border-fuchsia-500/70 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Play className="w-4 h-4" />{dt.playButton}
+                </button>
+              ) : (
+                <div className="min-h-[44px] w-full px-4 py-2 bg-[#141118] border border-[#2b232d] text-xs text-zinc-500 flex items-center justify-center gap-2">
+                  <Lock className="w-3.5 h-3.5" />{dt.menuLockedTag}
+                </div>
+              )}
+            </article>
           </div>
         </div>
       </div>
