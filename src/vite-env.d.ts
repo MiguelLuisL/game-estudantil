@@ -21,6 +21,7 @@ interface AndroidNativeBridge {
   quit?: () => void;
   toggleFullscreen?: () => void;
   isFullscreen?: () => boolean;
+  getNetworkInfo?: () => string;
 }
 
 interface Window {

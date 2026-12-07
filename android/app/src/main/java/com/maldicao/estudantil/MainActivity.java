@@ -1,8 +1,12 @@
 package com.maldicao.estudantil;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -19,6 +23,8 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONObject;
 import androidx.webkit.WebViewClientCompat;
 
 public class MainActivity extends AppCompatActivity {
@@ -26,6 +32,8 @@ public class MainActivity extends AppCompatActivity {
     private static final String START_URL = "https://" + ASSET_HOST + "/index.html";
 
     private WebView webView;
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
     private boolean isFullscreen = true;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -112,6 +120,7 @@ public class MainActivity extends AppCompatActivity {
 
         webView.addJavascriptInterface(new AndroidNativeBridge(), "androidNativeApp");
         setContentView(webView);
+        registerNetworkMonitor();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -147,6 +156,7 @@ public class MainActivity extends AppCompatActivity {
             webView.onResume();
         }
         applyImmersiveMode(isFullscreen);
+        publishNativeNetworkChange();
     }
 
     @Override
@@ -159,11 +169,107 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (connectivityManager != null && networkCallback != null) {
+            try {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {
+            }
+            networkCallback = null;
+        }
         if (webView != null) {
             webView.destroy();
             webView = null;
         }
         super.onDestroy();
+    }
+
+    private void registerNetworkMonitor() {
+        connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (connectivityManager == null) {
+            return;
+        }
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(@NonNull Network network) {
+                publishNativeNetworkChange();
+            }
+
+            @Override
+            public void onLost(@NonNull Network network) {
+                publishNativeNetworkChange();
+            }
+
+            @Override
+            public void onCapabilitiesChanged(
+                    @NonNull Network network,
+                    @NonNull NetworkCapabilities capabilities
+            ) {
+                publishNativeNetworkChange();
+            }
+        };
+        try {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+        } catch (Exception ignored) {
+            networkCallback = null;
+        }
+    }
+
+    private void publishNativeNetworkChange() {
+        if (webView == null) {
+            return;
+        }
+        webView.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(
+                        "window.dispatchEvent(new Event('native-network-change'))",
+                        null
+                );
+            }
+        });
+    }
+
+    private String getNetworkInfoJson() {
+        JSONObject result = new JSONObject();
+        try {
+            Network activeNetwork = connectivityManager == null
+                    ? null
+                    : connectivityManager.getActiveNetwork();
+            NetworkCapabilities capabilities = activeNetwork == null || connectivityManager == null
+                    ? null
+                    : connectivityManager.getNetworkCapabilities(activeNetwork);
+            boolean connected = capabilities != null;
+            boolean internet = connected
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            String type = "none";
+            if (capabilities != null) {
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    type = "wifi";
+                } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                    type = "mobile";
+                } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                    type = "ethernet";
+                } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    type = "vpn";
+                } else {
+                    type = "other";
+                }
+            }
+            boolean metered = connected && connectivityManager.isActiveNetworkMetered();
+            result.put("connected", connected);
+            result.put("internet", internet);
+            result.put("type", type);
+            result.put("metered", metered);
+        } catch (Exception ignored) {
+            try {
+                result.put("connected", false);
+                result.put("internet", false);
+                result.put("type", "unknown");
+                result.put("metered", false);
+            } catch (Exception ignoredJson) {
+            }
+        }
+        return result.toString();
     }
 
     private void applyImmersiveMode(boolean fullscreen) {
@@ -184,6 +290,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private final class AndroidNativeBridge {
+        @JavascriptInterface
+        public String getNetworkInfo() {
+            return getNetworkInfoJson();
+        }
+
         @JavascriptInterface
         public boolean isAndroidApk() {
             return true;
