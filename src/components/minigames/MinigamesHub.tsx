@@ -7,6 +7,7 @@ import {
   Crosshair,
   Footprints,
   Ghost,
+  Orbit,
   Volume2,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
@@ -76,6 +77,12 @@ export const MinigamesHub: React.FC<MinigamesHubProps> = ({
       icon: <BookOpen className="w-5 h-5 text-rose-400" />,
       accent: 'border-rose-800/60 hover:border-rose-500/80',
       recordText: records?.slenderBestBooks ? `${records.slenderBestBooks}/12` : t.noRecord,
+    },
+    {
+      id: 'time_aparcer_1984',
+      icon: <Orbit className="w-5 h-5 text-cyan-300" />,
+      accent: 'border-cyan-800/60 hover:border-cyan-500/80',
+      recordText: records?.timeAparcerBestScore ? `${records.timeAparcerBestScore}` : t.noRecord,
     },
   ];
 

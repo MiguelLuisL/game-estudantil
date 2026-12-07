@@ -72,6 +72,12 @@ export interface MinigameBundle {
     rotate: string;
     drop: string;
     holdBtn: string;
+    player: string;
+    opponent: string;
+    duelGoal: string;
+    playerWins: string;
+    opponentWins: string;
+    draw: string;
   };
   runner: {
     distance: string;
@@ -164,6 +170,11 @@ const ptPT: MinigameBundle = {
       subtitle: '1.ª Pessoa estilo Slender: encontra 12 livros. Ao 2.º livro o perseguidor acorda!',
       badge: '1.ª Pessoa 3D · 12 Livros',
     },
+    time_aparcer_1984: {
+      title: 'Time Aparcer 1984',
+      subtitle: 'Atira, esquiva e vence vagas de invasores num combate espacial 3D. Faz 100 pontos para desbloquear a História.',
+      badge: '3D · História aos 100',
+    },
   },
   kart: {
     selectLevel: 'Escolhe a Pista',
@@ -223,6 +234,12 @@ const ptPT: MinigameBundle = {
     rotate: 'Rodar',
     drop: 'Cair',
     holdBtn: 'Reserva',
+    player: 'Tu',
+    opponent: 'IA',
+    duelGoal: 'Primeiro a 10 linhas vence',
+    playerWins: 'Venceste a IA!',
+    opponentWins: 'A IA venceu!',
+    draw: 'Empate!',
   },
   runner: {
     distance: 'Distância',
@@ -389,6 +406,11 @@ const es: MinigameBundle = {
       subtitle: '1.ª Persona estilo Slender: recoge 12 libros. ¡Al 2.º libro te perseguirá!',
       badge: '1.ª Persona 3D · 12 Libros',
     },
+    time_aparcer_1984: {
+      title: 'Time Aparcer 1984',
+      subtitle: 'Esquiva y dispara a oleadas de invasores en un combate espacial 3D. Consigue 100 puntos para desbloquear la historia.',
+      badge: '3D · Historia a los 100',
+    },
   },
   kart: {
     selectLevel: 'Elige la Pista',
@@ -448,6 +470,12 @@ const es: MinigameBundle = {
     rotate: 'Rotar',
     drop: 'Soltar',
     holdBtn: 'Guardar',
+    player: 'Você',
+    opponent: 'IA',
+    duelGoal: 'Quem fizer 10 linhas primeiro vence',
+    playerWins: 'Você venceu a IA!',
+    opponentWins: 'A IA venceu!',
+    draw: 'Empate!',
   },
   runner: {
     distance: 'Distancia',
@@ -540,6 +568,11 @@ const fr: MinigameBundle = {
       subtitle: '1re Personne façon Slender : trouvez 12 livres. Au 2e livre il se réveille !',
       badge: '1re Personne 3D · 12 Livres',
     },
+    time_aparcer_1984: {
+      title: 'Time Aparcer 1984',
+      subtitle: 'Évite et tire sur des vagues d’envahisseurs dans un combat spatial en 3D. Atteins 100 points pour débloquer l’histoire.',
+      badge: '3D · Histoire à 100',
+    },
   },
   kart: {
     selectLevel: 'Choisir la Piste',
@@ -599,6 +632,12 @@ const fr: MinigameBundle = {
     rotate: 'Pivot',
     drop: 'Chute',
     holdBtn: 'Réserve',
+    player: 'Tú',
+    opponent: 'IA',
+    duelGoal: 'El primero en hacer 10 líneas gana',
+    playerWins: '¡Has vencido a la IA!',
+    opponentWins: '¡La IA ha ganado!',
+    draw: '¡Empate!',
   },
   runner: {
     distance: 'Distance',
@@ -691,6 +730,11 @@ const en: MinigameBundle = {
       subtitle: 'First-person Slender survival: gather 12 books. Stalker awakens at 2 books!',
       badge: 'First-Person 3D · 12 Books',
     },
+    time_aparcer_1984: {
+      title: 'Time Aparcer 1984',
+      subtitle: 'Dodge and blast waves of invaders in a 3D space battle. Score 100 points to unlock the story.',
+      badge: '3D · Story at 100',
+    },
   },
   kart: {
     selectLevel: 'Select Track',
@@ -750,6 +794,12 @@ const en: MinigameBundle = {
     rotate: 'Rotate',
     drop: 'Drop',
     holdBtn: 'Hold',
+    player: 'Toi',
+    opponent: 'IA',
+    duelGoal: 'Le premier à 10 lignes gagne',
+    playerWins: 'Tu as battu l’IA !',
+    opponentWins: 'L’IA a gagné !',
+    draw: 'Égalité !',
   },
   runner: {
     distance: 'Distance',
@@ -842,6 +892,11 @@ const it: MinigameBundle = {
       subtitle: '1ª Persona stile Slender: raccogli 12 libri. Dal 2º libro ti darà la caccia!',
       badge: '1ª Persona 3D · 12 Libri',
     },
+    time_aparcer_1984: {
+      title: 'Time Aparcer 1984',
+      subtitle: 'Schiva e spara alle ondate di invasori in una battaglia spaziale 3D. Fai 100 punti per sbloccare la storia.',
+      badge: '3D · Storia a 100',
+    },
   },
   kart: {
     selectLevel: 'Scegli Pista',
@@ -901,6 +956,12 @@ const it: MinigameBundle = {
     rotate: 'Ruota',
     drop: 'Giù',
     holdBtn: 'Riserva',
+    player: 'You',
+    opponent: 'AI',
+    duelGoal: 'First to 10 lines wins',
+    playerWins: 'You beat the AI!',
+    opponentWins: 'The AI wins!',
+    draw: "It's a tie!",
   },
   runner: {
     distance: 'Distanza',
@@ -993,6 +1054,11 @@ const zhCN: MinigameBundle = {
       subtitle: '第一人称瘦长鬼影玩法：收集 12 本禁忌之书，拿到第 2 本起追击者苏醒！',
       badge: '第一人称 3D · 12 本书',
     },
+    time_aparcer_1984: {
+      title: 'Time Aparcer 1984',
+      subtitle: '在 3D 太空战斗中躲避并击退一波波入侵者。获得 100 分即可解锁故事。',
+      badge: '3D · 100 分解锁故事',
+    },
   },
   kart: {
     selectLevel: '选择赛道',
@@ -1052,6 +1118,12 @@ const zhCN: MinigameBundle = {
     rotate: '旋转',
     drop: '速降',
     holdBtn: '暂存',
+    player: 'Tu',
+    opponent: 'IA',
+    duelGoal: 'Chi fa 10 linee per primo vince',
+    playerWins: 'Hai battuto l’IA!',
+    opponentWins: 'L’IA ha vinto!',
+    draw: 'Pareggio!',
   },
   runner: {
     distance: '距离',

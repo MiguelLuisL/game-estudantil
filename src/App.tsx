@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import {
   ArrowLeft,
   Award,
+  BrainCircuit,
   Backpack,
   BookOpen,
   Crown,
@@ -87,6 +88,8 @@ import {
 import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from './utils/usePWA';
 import { useGamepadNav } from './utils/useGamepadNav';
 
+const GameAIMod = deferComponent(() => import('./components/GameAIMod'), 'GameAIMod');
+const TimeAparcer1984Game = deferComponent(() => import('./components/minigames/TimeAparcer1984Game'), 'TimeAparcer1984Game');
 const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
 const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
 const LakeStreetRoadTripScene = deferComponent(() => import('./components/LakeStreetRoadTripScene'), 'LakeStreetRoadTripScene');
@@ -460,6 +463,7 @@ function MainGameApp() {
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [activeMinigame, setActiveMinigame] = useState<MinigameId>('kart3d');
+  const [tetrisAiDuel, setTetrisAiDuel] = useState(false);
   const [activeDlc, setActiveDlc] = useState<DlcChapterId | null>(null);
   const [activeDlcDifficulty, setActiveDlcDifficulty] = useState<Difficulty>('medium');
   const [activeDlcEnding, setActiveDlcEnding] = useState<{
@@ -684,6 +688,8 @@ function MainGameApp() {
   const handleBackFromMenu = useCallback(() => {
     if (screen === 'OPTIONS') {
       setScreen(returnFromOptions);
+    } else if (screen === 'AI_MOD') {
+      setScreen('MAIN_MENU');
     } else if (screen === 'MINIGAME_PLAY') {
       setScreen('MINIGAMES_MENU');
     } else if (screen === 'ENDING' && activeDlcEnding) {
@@ -732,6 +738,7 @@ function MainGameApp() {
       screen !== 'PLAYING' &&
       screen !== 'PAUSED' &&
       screen !== 'MINIGAME_PLAY' &&
+      screen !== 'AI_MOD' &&
       screen !== 'LILY_DLC_GAME' &&
       !resetModalOpen &&
       !loadModalOpen &&
@@ -1845,6 +1852,18 @@ function MainGameApp() {
           data-gp-item="true"
           onClick={() => {
             soundEngine.playUiClick();
+            setScreen('AI_MOD');
+          }}
+          className="min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#11131d] hover:bg-[#1a1d2c] border border-cyan-800/60 text-left text-sm font-semibold text-cyan-100 transition-colors cursor-pointer flex items-center justify-between"
+        >
+          <span className="flex items-center gap-2"><BrainCircuit className="w-4 h-4 text-cyan-300" />{settings.language === 'en' ? 'Game AI Mod' : settings.language === 'zh-CN' ? '游戏 AI 模组' : settings.language === 'fr' ? 'Mod IA du Jeu' : settings.language === 'es' ? 'Mod IA del Juego' : settings.language === 'it' ? 'Mod IA del Gioco' : 'Mod IA do Jogo'}</span>
+          <span className="text-[10px] font-mono tracking-wider text-cyan-300">AI</span>
+        </button>
+
+        <button
+          data-gp-item="true"
+          onClick={() => {
+            soundEngine.playUiClick();
             setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
             setAchievementsModalOpen(true);
           }}
@@ -2589,6 +2608,7 @@ function MainGameApp() {
         containerRef={menuContainerRef}
         onSelectMinigame={(id: MinigameId) => {
           setActiveMinigame(id);
+          setTetrisAiDuel(false);
           setScreen('MINIGAME_PLAY');
         }}
         onBack={() => setScreen('MAIN_MENU')}
@@ -2610,6 +2630,20 @@ function MainGameApp() {
       );
     }
     return hub;
+  }
+
+  if (screen === 'AI_MOD') {
+    return (
+      <GameAIMod
+        language={settings.language}
+        onBack={() => setScreen('MAIN_MENU')}
+        onSecretTetris={() => {
+          setActiveMinigame('spooky_tetris');
+          setTetrisAiDuel(true);
+          setScreen('MINIGAME_PLAY');
+        }}
+      />
+    );
   }
 
   if (screen === 'LILY_DLC_GAME') {
@@ -2689,6 +2723,28 @@ function MainGameApp() {
       );
     }
 
+    if (activeMinigame === 'time_aparcer_1984') {
+      return (
+        <TimeAparcer1984Game
+          language={settings.language}
+          historyUnlocked={(progress.minigameRecords?.timeAparcerBestScore ?? 0) >= 100}
+          onBack={goBackToHub}
+          onRecordScore={(score: number) => {
+            setProgress((prev) => {
+              const rec = prev.minigameRecords ?? {};
+              return {
+                ...prev,
+                minigameRecords: {
+                  ...rec,
+                  timeAparcerBestScore: Math.max(rec.timeAparcerBestScore ?? 0, score),
+                },
+              };
+            });
+          }}
+        />
+      );
+    }
+
     if (activeMinigame === 'spooky_tetris') {
       return (
         <SpookyTetrisGame
@@ -2696,7 +2752,15 @@ function MainGameApp() {
           controlMode={settings.controlMode}
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
-          onBack={goBackToHub}
+          onBack={() => {
+            if (tetrisAiDuel) {
+              setTetrisAiDuel(false);
+              setScreen('AI_MOD');
+            } else {
+              goBackToHub();
+            }
+          }}
+          versusAi={tetrisAiDuel}
           onRecordScore={(score: number) => {
             setProgress((prev) => {
               const rec = prev.minigameRecords ?? {};

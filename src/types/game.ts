@@ -30,7 +30,8 @@ export type MinigameId =
   | 'spooky_tetris'
   | 'endless_runner'
   | 'angry_haunt'
-  | 'slender_library';
+  | 'slender_library'
+  | 'time_aparcer_1984';
 
 export type DlcChapterId =
   | 'dlc_lake_street'
@@ -55,6 +56,7 @@ export type ScreenState =
   | 'CHARACTER_SELECT'
   | 'MINIGAMES_MENU'
   | 'MINIGAME_PLAY'
+  | 'AI_MOD'
   | 'PLAYING'
   | 'PAUSED'
   | 'ENDING'
@@ -749,6 +751,7 @@ export interface MinigameRecords {
   angryBestScore?: number;
   slenderBestBooks?: number;
   slenderBestTimeSec?: number;
+  timeAparcerBestScore?: number;
 }
 
 export type AchievementId =

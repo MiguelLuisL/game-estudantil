@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Ghost, Pause, RotateCcw } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
+import { chooseTetrisBotMove, TetrisBoard, TetrisPieceKey } from '../../game/tetrisOpponent';
 import { ControlMode } from '../../types/game';
 import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
 import {
@@ -25,6 +26,7 @@ interface SpookyTetrisGameProps {
   resumeLabel?: string;
   onBack: () => void;
   onRecordScore: (score: number) => void;
+  versusAi?: boolean;
 }
 
 const COLS = 10;
@@ -180,8 +182,10 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
   resumeLabel = 'Resume',
   onBack,
   onRecordScore,
+  versusAi = false,
 }) => {
   const boardCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const opponentCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const boardBoxRef = useRef<HTMLDivElement | null>(null);
   const endModalRef = useRef<HTMLDivElement | null>(null);
   const nextCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -201,6 +205,9 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     score: 0,
     lines: 0,
     gameOver: false,
+    opponentScore: 0,
+    opponentLines: 0,
+    duelResult: null as 'player' | 'opponent' | 'draw' | null,
   });
 
   const actionQueueRef = useRef<('left' | 'right' | 'down' | 'rotate' | 'rotateCCW' | 'drop' | 'hold')[]>([]);
@@ -212,7 +219,7 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     controlMode !== 'gamepad' &&
     !gamepadConnected &&
     (isTouchDevice || layout !== 'pc');
-  const fittedBoard = useAspectFitBox(boardBoxRef, BOARD_W / BOARD_H, 4);
+  const fittedBoard = useAspectFitBox(boardBoxRef, versusAi ? 1 : BOARD_W / BOARD_H, 4);
 
   const handleRestart = useCallback(() => {
     setPaused(false);
@@ -293,6 +300,9 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       score: 0,
       lines: 0,
       gameOver: false,
+      opponentScore: 0,
+      opponentLines: 0,
+      duelResult: null,
     });
     soundEngine.startTetrisMusic(1);
 
@@ -322,6 +332,18 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     let gameOver = false;
     let lookDir = 0;
     let shakeTimer = 0;
+    const aiGrid = Array.from({ length: ROWS }, () => Array(COLS).fill(null)) as TetrisBoard;
+    let aiBag: PieceKey[] = [];
+    let aiPiece: { key: PieceKey; matrix: number[][]; x: number; y: number } | null = null;
+    let aiTarget: { x: number; matrix: number[][]; rotations: number } | null = null;
+    let aiRotationsDone = 0;
+    let aiActionTimer = 0;
+    let aiSettleTimer = 0;
+    let aiScore = 0;
+    let aiLinesCleared = 0;
+    let aiGameOver = false;
+    let duelResult: 'player' | 'opponent' | 'draw' | null = null;
+    const DUEL_TARGET_LINES = 10;
 
     interface ActivePiece {
       key: PieceKey;
@@ -386,6 +408,119 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       return out;
     };
 
+    const finishDuel = (winner: 'player' | 'opponent' | 'draw') => {
+      if (!versusAi || duelResult) return;
+      duelResult = winner;
+      gameOver = true;
+      soundEngine.stopTetrisMusic();
+      if (winner === 'player') soundEngine.playMinigameVictory();
+      else soundEngine.playMinigameFail();
+      onRecordScoreRef.current(score);
+    };
+
+    const nextAiKey = (): PieceKey => {
+      if (aiBag.length === 0) {
+        aiBag = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+        for (let i = aiBag.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [aiBag[i], aiBag[j]] = [aiBag[j], aiBag[i]];
+        }
+      }
+      return aiBag.pop()!;
+    };
+
+    const spawnAiPiece = () => {
+      const key = nextAiKey();
+      const matrix = cloneMatrix(PIECES[key].shape);
+      aiPiece = { key, matrix, x: Math.floor((COLS - matrix[0].length) / 2), y: 0 };
+      aiTarget = chooseTetrisBotMove(aiGrid, key as TetrisPieceKey, COLS, ROWS);
+      aiRotationsDone = 0;
+      aiSettleTimer = 0;
+      if (!aiTarget) {
+        aiGameOver = true;
+        finishDuel('player');
+      }
+    };
+
+    const lockAiPiece = () => {
+      if (!aiPiece) return;
+      const spec = PIECES[aiPiece.key];
+      for (let row = 0; row < aiPiece.matrix.length; row++) {
+        for (let col = 0; col < aiPiece.matrix[row].length; col++) {
+          if (!aiPiece.matrix[row][col]) continue;
+          const y = aiPiece.y + row;
+          const x = aiPiece.x + col;
+          if (y < 0) {
+            aiGameOver = true;
+            finishDuel('player');
+            return;
+          }
+          aiGrid[y][x] = { color: spec.color, eyeColor: spec.eyeColor };
+        }
+      }
+      let cleared = 0;
+      for (let row = ROWS - 1; row >= 0; row--) {
+        if (aiGrid[row].every(Boolean)) {
+          aiGrid.splice(row, 1);
+          aiGrid.unshift(Array(COLS).fill(null));
+          cleared++;
+          row++;
+        }
+      }
+      if (cleared) {
+        const points = [0, 100, 300, 500, 800];
+        aiScore += points[cleared] ?? 800;
+        aiLinesCleared += cleared;
+      }
+      if (aiLinesCleared >= DUEL_TARGET_LINES) {
+        aiGameOver = true;
+        finishDuel('opponent');
+        return;
+      }
+      spawnAiPiece();
+    };
+
+    const updateAiOpponent = (dt: number) => {
+      if (!versusAi || gameOver || !aiPiece || !aiTarget) return;
+      aiActionTimer -= dt;
+      if (aiActionTimer > 0) return;
+      aiActionTimer = 0.085;
+      if (aiRotationsDone < aiTarget.rotations) {
+        const rotated = rotateCW(aiPiece.matrix);
+        if (!collidesOnAiGrid(rotated, aiPiece.x, aiPiece.y)) {
+          aiPiece.matrix = rotated;
+          aiRotationsDone++;
+        } else {
+          aiRotationsDone = aiTarget.rotations;
+        }
+        return;
+      }
+      if (aiPiece.x !== aiTarget.x) {
+        const direction = Math.sign(aiTarget.x - aiPiece.x);
+        if (!collidesOnAiGrid(aiPiece.matrix, aiPiece.x + direction, aiPiece.y)) aiPiece.x += direction;
+        return;
+      }
+      aiSettleTimer += aiActionTimer + 0.085;
+      if (aiSettleTimer < 0.17) return;
+      while (!collidesOnAiGrid(aiPiece.matrix, aiPiece.x, aiPiece.y + 1)) aiPiece.y++;
+      lockAiPiece();
+    };
+
+    const collidesOnAiGrid = (matrix: number[][], x: number, y: number) => {
+      for (let row = 0; row < matrix.length; row++) {
+        for (let col = 0; col < matrix[row].length; col++) {
+          if (!matrix[row][col]) continue;
+          const gx = x + col;
+          const gy = y + row;
+          if (gx < 0 || gx >= COLS || gy >= ROWS) return true;
+          if (gy >= 0 && aiGrid[gy][gx]) return true;
+        }
+      }
+      return false;
+    };
+
+    if (versusAi) spawnAiPiece();
+
     const lockPiece = () => {
       const spec = PIECES[active.key];
       for (let r = 0; r < active.matrix.length; r++) {
@@ -434,6 +569,10 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
         soundEngine.playTetrisClear(clearedNow);
       }
 
+      if (versusAi && linesCleared >= DUEL_TARGET_LINES) {
+        finishDuel('player');
+        return;
+      }
       canHold = true;
       active = spawnPiece();
     };
@@ -651,6 +790,8 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
             }
           }
         }
+        if (versusAi && !gameOver) updateAiOpponent(dt);
+        if (versusAi && gameOver && !duelResult) finishDuel(aiGameOver ? 'draw' : 'opponent');
 
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
@@ -755,13 +896,47 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       ctx.globalAlpha = 1;
       ctx.restore();
 
+      if (versusAi && opponentCanvasRef.current) {
+        const opponentCtx = opponentCanvasRef.current.getContext('2d');
+        if (opponentCtx) {
+          opponentCtx.fillStyle = '#07060d';
+          opponentCtx.fillRect(0, 0, BOARD_W, BOARD_H);
+          opponentCtx.strokeStyle = 'rgba(139, 92, 246, 0.1)';
+          opponentCtx.lineWidth = 1;
+          for (let col = 1; col < COLS; col++) {
+            opponentCtx.beginPath(); opponentCtx.moveTo(col * CELL, 0); opponentCtx.lineTo(col * CELL, BOARD_H); opponentCtx.stroke();
+          }
+          for (let row = 1; row < ROWS; row++) {
+            opponentCtx.beginPath(); opponentCtx.moveTo(0, row * CELL); opponentCtx.lineTo(BOARD_W, row * CELL); opponentCtx.stroke();
+          }
+          for (let row = 0; row < ROWS; row++) {
+            for (let col = 0; col < COLS; col++) {
+              const cell = aiGrid[row][col];
+              if (cell) drawGhostCell(opponentCtx, col * CELL, row * CELL, CELL, cell.color, cell.eyeColor, now, 0, 0.92);
+            }
+          }
+          if (aiPiece && !aiGameOver) {
+            let shadowY = aiPiece.y;
+            while (!collidesOnAiGrid(aiPiece.matrix, aiPiece.x, shadowY + 1)) shadowY++;
+            const aiSpec = PIECES[aiPiece.key];
+            for (let row = 0; row < aiPiece.matrix.length; row++) {
+              for (let col = 0; col < aiPiece.matrix[row].length; col++) {
+                if (!aiPiece.matrix[row][col]) continue;
+                if (shadowY + row >= 0) drawGhostCell(opponentCtx, (aiPiece.x + col) * CELL, (shadowY + row) * CELL, CELL, aiSpec.color, aiSpec.eyeColor, now, 0, 0.2);
+                if (aiPiece.y + row >= 0) drawGhostCell(opponentCtx, (aiPiece.x + col) * CELL, (aiPiece.y + row) * CELL, CELL, aiSpec.color, aiSpec.eyeColor, now, 0, 1);
+              }
+            }
+          }
+        }
+      }
+
       drawMiniPiece(nextCanvasRef.current, nextKey, now);
       drawMiniPiece(holdCanvasRef.current, holdKey, now);
 
       if (now - lastHudSync > 80 || (gameOver && !terminalHudSynced)) {
         lastHudSync = now;
         if (gameOver) terminalHudSynced = true;
-        setHud({ score, lines: linesCleared, gameOver });
+        setHud({ score, lines: linesCleared, gameOver, opponentScore: aiScore, opponentLines: aiLinesCleared, duelResult });
       }
 
       rafId = requestAnimationFrame(tick);
@@ -773,12 +948,22 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       soundEngine.stopTetrisMusic();
     };
-  }, [runSeed]);
+  }, [runSeed, versusAi]);
 
   const queueAct = (a: 'left' | 'right' | 'down' | 'rotate' | 'drop' | 'hold') => {
     if (pausedRef.current || hud.gameOver) return;
     actionQueueRef.current.push(a);
   };
+  const duelBoardWidth = Math.max(58, ((fittedBoard.width ?? 280) - 14) / 2);
+  const duelBoardHeight = Math.max(116, Math.min((fittedBoard.height ?? 560) - 24, duelBoardWidth * 2));
+  const duelCanvasStyle = { width: duelBoardWidth, height: duelBoardHeight };
+  const gameOverLabel = hud.duelResult === 'player'
+    ? t.tetris.playerWins
+    : hud.duelResult === 'draw'
+      ? t.tetris.draw
+      : hud.duelResult === 'opponent'
+        ? t.tetris.opponentWins
+        : t.tetris.gameOver;
 
   if (ds.active) {
     return (
@@ -842,17 +1027,22 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
             ref={boardBoxRef}
             className="relative flex-1 min-h-0 flex items-center justify-center p-1.5 overflow-hidden"
           >
-            <canvas
-              ref={boardCanvasRef}
-              width={BOARD_W}
-              height={BOARD_H}
-              style={
-                fittedBoard.width && fittedBoard.height
-                  ? { width: fittedBoard.width, height: fittedBoard.height }
-                  : undefined
-              }
-              className="block max-h-full max-w-full aspect-[1/2] border-2 border-purple-700/70 shadow-[0_0_28px_rgba(139,92,246,0.22)]"
-            />
+            <div className={`flex items-end justify-center gap-1.5 ${versusAi ? 'w-full' : ''}`}>
+              <div className="flex flex-col items-center gap-1">
+                {versusAi && <div className="text-[9px] sm:text-[10px] font-mono-tabular text-purple-200">{t.tetris.player} · {hud.lines}/{10}</div>}
+                <canvas
+                  ref={boardCanvasRef}
+                  width={BOARD_W}
+                  height={BOARD_H}
+                  style={versusAi ? duelCanvasStyle : fittedBoard.width && fittedBoard.height ? { width: fittedBoard.width, height: fittedBoard.height } : undefined}
+                  className="block max-h-full max-w-full aspect-[1/2] border-2 border-purple-700/70 shadow-[0_0_28px_rgba(139,92,246,0.22)]"
+                />
+              </div>
+              {versusAi && <div className="flex flex-col items-center gap-1">
+                <div className="text-[9px] sm:text-[10px] font-mono-tabular text-cyan-200">{t.tetris.opponent} · {hud.opponentLines}/{10}</div>
+                <canvas ref={opponentCanvasRef} width={BOARD_W} height={BOARD_H} style={duelCanvasStyle} className="block max-h-full max-w-full aspect-[1/2] border-2 border-cyan-700/70 shadow-[0_0_24px_rgba(34,211,238,0.16)]" />
+              </div>}
+            </div>
             {hud.gameOver && !paused && (
               <div className="absolute inset-0 bg-black/85 flex items-center justify-center p-3">
                 <div
@@ -860,7 +1050,7 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
                   className="w-full max-w-xs bg-[#110c1b] border border-purple-500/70 p-4 text-center space-y-3 max-h-[94%] overflow-y-auto"
                 >
                   <h2 className="font-display text-xl text-white">
-                    {t.tetris.gameOver}
+                    {versusAi ? gameOverLabel : t.tetris.gameOver}
                   </h2>
                   <div className="text-sm font-mono-tabular text-amber-300">
                     {t.tetris.score}: {hud.score} · {t.tetris.lines}: {hud.lines}
@@ -1128,19 +1318,24 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
         {/* Main 10x20 Ghost Board — scales proportionally & strictly centered */}
         <div
           ref={boardBoxRef}
-          className="relative flex-1 min-h-0 flex items-center justify-center w-full max-w-[460px] h-full overflow-hidden"
+          className={`relative flex-1 min-h-0 flex items-center justify-center w-full ${versusAi ? 'max-w-[760px]' : 'max-w-[460px]'} h-full overflow-hidden` }
         >
-          <canvas
-            ref={boardCanvasRef}
-            width={BOARD_W}
-            height={BOARD_H}
-            style={
-              fittedBoard.width && fittedBoard.height
-                ? { width: fittedBoard.width, height: fittedBoard.height }
-                : undefined
-            }
-            className="block max-h-full max-w-full aspect-[1/2] border-2 border-purple-700/70 shadow-[0_0_32px_rgba(139,92,246,0.22)]"
-          />
+          <div className={`flex items-end justify-center gap-2 ${versusAi ? 'w-full' : ''}`}>
+            <div className="flex flex-col items-center gap-1">
+              {versusAi && <div className="text-[9px] sm:text-[10px] font-mono-tabular text-purple-200">{t.tetris.player} · {hud.lines}/{10}</div>}
+              <canvas
+                ref={boardCanvasRef}
+                width={BOARD_W}
+                height={BOARD_H}
+                style={versusAi ? duelCanvasStyle : fittedBoard.width && fittedBoard.height ? { width: fittedBoard.width, height: fittedBoard.height } : undefined}
+                className="block max-h-full max-w-full aspect-[1/2] border-2 border-purple-700/70 shadow-[0_0_32px_rgba(139,92,246,0.22)]"
+              />
+            </div>
+            {versusAi && <div className="flex flex-col items-center gap-1">
+              <div className="text-[9px] sm:text-[10px] font-mono-tabular text-cyan-200">{t.tetris.opponent} · {hud.opponentLines}/{10}</div>
+              <canvas ref={opponentCanvasRef} width={BOARD_W} height={BOARD_H} style={duelCanvasStyle} className="block max-h-full max-w-full aspect-[1/2] border-2 border-cyan-700/70 shadow-[0_0_28px_rgba(34,211,238,0.16)]" />
+            </div>}
+          </div>
 
           {hud.gameOver && !paused && (
             <div className="absolute inset-0 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
@@ -1149,7 +1344,7 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
                 className="w-full max-w-xs bg-[#110c1b] border border-purple-500/70 p-4 sm:p-5 text-center space-y-3 max-h-[92dvh] overflow-y-auto"
               >
                 <h2 className="font-display text-xl text-white">
-                  {t.tetris.gameOver}
+                  {versusAi ? gameOverLabel : t.tetris.gameOver}
                 </h2>
                 <div className="text-sm font-mono-tabular text-amber-300">
                   {t.tetris.score}: {hud.score} · {t.tetris.lines}: {hud.lines}
