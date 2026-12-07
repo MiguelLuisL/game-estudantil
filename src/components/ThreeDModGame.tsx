@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ArrowLeft, Eye, Flashlight, Pause, Play, RotateCcw } from 'lucide-react';
 import { ROOMS } from '../game/worldData';
-import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../game/lily3dData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterVisionRange, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../game/lily3dData';
 import { soundEngine } from '../audio/soundEngine';
 import { ControlMode, Language, RoomDefinition, RoomId, WorldProp } from '../types/game';
 import { TRANSLATIONS } from '../i18n/translations';
@@ -167,14 +167,14 @@ function buildLilyBattery(prop: WorldProp, room: RoomDefinition, index: number):
   return pickup;
 }
 
-const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; inspect: string; hide: string; run: string; crouch: string; noTarget: string; locked: string; objective: string; escaped: string; caught: string; resume: string; sanity: string; menu: string; hint: string }> = {
-  'pt-PT': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Procura a chave ou resolve o enigma.', objective: 'Encontra os três Selos e a Chave de Saída escondida no 5.º Piso. Mantém a sanidade.', escaped: 'A decisão foi tomada.', caught: 'A tua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', run: 'Correr', crouch: 'Agachar', hint: 'WASD · olhar com rato · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
-  'pt-BR': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Encontre a chave ou resolva o enigma.', objective: 'Encontre os três Selos e a Chave de Saída escondida no 5.º Piso. Proteja sua sanidade.', escaped: 'A decisão foi tomada.', caught: 'Sua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', hide: 'Esconder', run: 'Correr', crouch: 'Agachar', hint: 'WASD · olhar com mouse · E interagir · F lanterna · Shift correr · H esconder · Esc menu' },
-  es: { title: 'MALDICIÓN ESTUDIANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar en la escuela', back: 'Menú principal', inspect: 'Interactuar', noTarget: 'No hay nada al alcance.', locked: 'Está cerrado. Busca la llave o resuelve el enigma.', objective: 'Encuentra los tres Sellos y la Llave de Salida del quinto piso. Protege tu cordura.', escaped: 'Has tomado una decisión.', caught: 'La maldición quebró tu mente.', resume: 'Continuar', sanity: 'CORDURA', menu: 'MENÚ', hide: 'Esconderse', run: 'Correr', crouch: 'Agacharse', hint: 'WASD · mirar con ratón · E interactuar · F linterna · Shift correr · H esconderse · Esc menú' },
-  fr: { title: 'MALÉDICTION ÉTUDIANTE · 3D', subtitle: 'Académie São Silvestre · 00:00', start: "Entrer dans l'école", back: 'Menu principal', inspect: 'Interagir', noTarget: 'Rien à portée.', locked: 'C’est verrouillé. Cherchez la clé ou résolvez l’énigme.', objective: 'Trouvez les trois Sceaux et la Clé de Sortie du cinquième étage. Préservez votre santé mentale.', escaped: 'Votre décision est prise.', caught: 'La malédiction a brisé votre esprit.', resume: 'Continuer', sanity: 'SANTÉ MENTALE', menu: 'MENU', hide: 'Se cacher', run: 'Courir', crouch: 'S’accroupir', hint: 'WASD · souris · E interagir · F lampe · Shift courir · H se cacher · Échap menu' },
-  en: { title: 'STUDENT CURSE · 3D', subtitle: 'São Silvestre Academy · 00:00', start: 'Enter the school', back: 'Main menu', inspect: 'Interact', noTarget: 'Nothing within reach.', locked: 'Locked. Find the key or solve the puzzle.', objective: 'Find the three Seals and the Exit Key hidden on Floor 5. Keep your sanity from breaking.', escaped: 'The choice is yours.', caught: 'The curse broke your mind.', resume: 'Continue', sanity: 'SANITY', menu: 'MENU', hide: 'Hide', run: 'Run', crouch: 'Crouch', hint: 'WASD · mouse look · E interact · F flashlight · Shift sprint · H hide · Esc menu' },
-  it: { title: 'MALEDIZIONE STUDENTESCA · 3D', subtitle: 'Accademia São Silvestre · 00:00', start: 'Entra nella scuola', back: 'Menu principale', inspect: 'Interagisci', noTarget: 'Niente a portata.', locked: 'È chiuso. Cerca la chiave o risolvi l’enigma.', objective: 'Trova i tre Sigilli e la Chiave di Uscita nascosta al quinto piano. Proteggi la tua sanità mentale.', escaped: 'La decisione è presa.', caught: 'La maledizione ha spezzato la tua mente.', resume: 'Continua', sanity: 'SANITÀ', menu: 'MENU', hide: 'Nascondersi', run: 'Corri', crouch: 'Accovacciati', hint: 'WASD · mouse · E interagisci · F torcia · Shift corri · H nasconditi · Esc menu' },
-  'zh-CN': { title: '学生诅咒 · 3D', subtitle: '圣西尔维斯特学院 · 午夜', start: '进入学校', back: '主菜单', inspect: '互动', noTarget: '附近没有可互动的东西。', locked: '门锁着。寻找钥匙或解开谜题。', objective: '找到三枚封印和藏在五楼的出口钥匙，守住理智。', escaped: '你做出了选择。', caught: '诅咒击溃了你的心智。', resume: '继续', sanity: '理智', menu: '菜单', hide: '躲藏', run: '奔跑', crouch: '蹲下', hint: 'WASD移动 · 鼠标视角 · E互动 · F手电筒 · Shift奔跑 · H躲藏 · Esc菜单' },
+const UI: Record<Language, { title: string; subtitle: string; start: string; back: string; inspect: string; run: string; crouch: string; noTarget: string; locked: string; objective: string; escaped: string; caught: string; resume: string; sanity: string; menu: string }> = {
+  'pt-PT': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Procura a chave ou resolve o enigma.', objective: 'Encontra os três Selos e a Chave de Saída escondida no 5.º Piso. Mantém a sanidade.', escaped: 'A decisão foi tomada.', caught: 'A tua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', run: 'Correr', crouch: 'Agachar' },
+  'pt-BR': { title: 'MALDIÇÃO ESTUDANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar na escola', back: 'Menu principal', inspect: 'Interagir', noTarget: 'Não há nada ao alcance.', locked: 'Está trancado. Encontre a chave ou resolva o enigma.', objective: 'Encontre os três Selos e a Chave de Saída escondida no 5.º Piso. Proteja sua sanidade.', escaped: 'A decisão foi tomada.', caught: 'Sua mente cedeu à maldição.', resume: 'Continuar', sanity: 'SANIDADE', menu: 'MENU', run: 'Correr', crouch: 'Agachar' },
+  es: { title: 'MALDICIÓN ESTUDIANTIL · 3D', subtitle: 'Academia São Silvestre · 00:00', start: 'Entrar en la escuela', back: 'Menú principal', inspect: 'Interactuar', noTarget: 'No hay nada al alcance.', locked: 'Está cerrado. Busca la llave o resuelve el enigma.', objective: 'Encuentra los tres Sellos y la Llave de Salida del quinto piso. Protege tu cordura.', escaped: 'Has tomado una decisión.', caught: 'La maldición quebró tu mente.', resume: 'Continuar', sanity: 'CORDURA', menu: 'MENÚ', run: 'Correr', crouch: 'Agacharse' },
+  fr: { title: 'MALÉDICTION ÉTUDIANTE · 3D', subtitle: 'Académie São Silvestre · 00:00', start: "Entrer dans l'école", back: 'Menu principal', inspect: 'Interagir', noTarget: 'Rien à portée.', locked: 'C’est verrouillé. Cherchez la clé ou résolvez l’énigme.', objective: 'Trouvez les trois Sceaux et la Clé de Sortie du cinquième étage. Préservez votre santé mentale.', escaped: 'Votre décision est prise.', caught: 'La malédiction a brisé votre esprit.', resume: 'Continuer', sanity: 'SANTÉ MENTALE', menu: 'MENU', run: 'Courir', crouch: 'S’accroupir' },
+  en: { title: 'STUDENT CURSE · 3D', subtitle: 'São Silvestre Academy · 00:00', start: 'Enter the school', back: 'Main menu', inspect: 'Interact', noTarget: 'Nothing within reach.', locked: 'Locked. Find the key or solve the puzzle.', objective: 'Find the three Seals and the Exit Key hidden on Floor 5. Keep your sanity from breaking.', escaped: 'The choice is yours.', caught: 'The curse broke your mind.', resume: 'Continue', sanity: 'SANITY', menu: 'MENU', run: 'Run', crouch: 'Crouch' },
+  it: { title: 'MALEDIZIONE STUDENTESCA · 3D', subtitle: 'Accademia São Silvestre · 00:00', start: 'Entra nella scuola', back: 'Menu principale', inspect: 'Interagisci', noTarget: 'Niente a portata.', locked: 'È chiuso. Cerca la chiave o risolvi l’enigma.', objective: 'Trova i tre Sigilli e la Chiave di Uscita nascosta al quinto piano. Proteggi la tua sanità mentale.', escaped: 'La decisione è presa.', caught: 'La maledizione ha spezzato la tua mente.', resume: 'Continua', sanity: 'SANITÀ', menu: 'MENU', run: 'Corri', crouch: 'Accovacciati' },
+  'zh-CN': { title: '学生诅咒 · 3D', subtitle: '圣西尔维斯特学院 · 午夜', start: '进入学校', back: '主菜单', inspect: '互动', noTarget: '附近没有可互动的东西。', locked: '门锁着。寻找钥匙或解开谜题。', objective: '找到三枚封印和藏在五楼的出口钥匙，守住理智。', escaped: '你做出了选择。', caught: '诅咒击溃了你的心智。', resume: '继续', sanity: '理智', menu: '菜单', run: '奔跑', crouch: '蹲下' },
 };
 
 function isDescendantOf(object: THREE.Object3D, parent: THREE.Object3D): boolean {
@@ -857,6 +857,7 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     const openings = [
       ...sideDoors.map((p) => ({ kind: 'door' as const, start: (vertical ? p.center.z : p.center.x) - p.span / 2, end: (vertical ? p.center.z : p.center.x) + p.span / 2 })),
       ...sideWindows.map((p) => ({ kind: 'window' as const, start: (vertical ? p.center.z : p.center.x) - p.span / 2, end: (vertical ? p.center.z : p.center.x) + p.span / 2 })),
+      ...(roomId === 'courtyard' && side === 'south' ? [{ kind: 'gate' as const, start: -5.6, end: 5.6 }] : []),
     ].sort((a, b) => a.start - b.start);
     const breaks = [...new Set([-length / 2, length / 2, ...openings.flatMap((opening) => [clamp(opening.start, -length / 2, length / 2), clamp(opening.end, -length / 2, length / 2)])])].sort((a, b) => a - b);
     const makeBand = (start: number, end: number, bottom: number, top: number, material = wallMat) => {
@@ -871,12 +872,38 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     for (let i = 0; i < breaks.length - 1; i++) {
       const a = breaks[i]; const b = breaks[i + 1]; const midpoint = (a + b) / 2;
       const opening = openings.find((candidate) => midpoint >= candidate.start && midpoint < candidate.end);
+      const courtyardFence = roomId === 'courtyard' && side !== 'north';
       if (!opening) {
-        makeBand(a, b, 0, WALL_HEIGHT);
-        makeBand(a, b, 0.14, 0.23, new THREE.MeshStandardMaterial({ color: 0x45403a, roughness: 0.82 }));
-        makeBand(a, b, 1.16, 1.2, new THREE.MeshStandardMaterial({ color: 0x574840, roughness: 0.86 }));
+        if (courtyardFence) {
+          makeBand(a, b, 0, 0.62);
+          const fenceMat = new THREE.MeshStandardMaterial({ color: 0x343b3a, metalness: 0.5, roughness: 0.68 });
+          const railThickness = 0.065;
+          const railY = [0.92, 1.72];
+          railY.forEach((y) => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(vertical ? railThickness : b - a, railThickness, vertical ? b - a : railThickness), fenceMat);
+            rail.position.set(vertical ? wallPos : (a + b) / 2, y, vertical ? (a + b) / 2 : wallPos);
+            group.add(rail);
+          });
+          const postSpacing = 0.82;
+          for (let along = a + postSpacing / 2; along < b; along += postSpacing) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.15, 0.065), fenceMat);
+            post.position.set(vertical ? wallPos : along, 1.28, vertical ? along : wallPos);
+            group.add(post);
+          }
+          for (const along of [a, b]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.22, 0.09), fenceMat);
+            post.position.set(vertical ? wallPos : along, 1.3, vertical ? along : wallPos);
+            group.add(post);
+          }
+        } else {
+          makeBand(a, b, 0, WALL_HEIGHT);
+          makeBand(a, b, 0.14, 0.23, new THREE.MeshStandardMaterial({ color: 0x45403a, roughness: 0.82 }));
+          makeBand(a, b, 1.16, 1.2, new THREE.MeshStandardMaterial({ color: 0x574840, roughness: 0.86 }));
+        }
       } else if (opening.kind === 'door') {
-        makeBand(a, b, 2.52, WALL_HEIGHT);
+        makeBand(a, b, courtyardFence ? 1.95 : 2.52, WALL_HEIGHT);
+      } else if (opening.kind === 'gate') {
+        // Leave a wide opening from the yard onto the roadside.
       } else {
         makeBand(a, b, 0, 1.02);
         makeBand(a, b, 2.42, WALL_HEIGHT);
@@ -1052,14 +1079,13 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const joyOriginRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const storyLineIndexRef = useRef(-1);
   const storyLinesRef = useRef<string[]>([]);
-  const stateRef = useRef({ active: false, paused: false, roomId: 'courtyard' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['courtyard']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, scavengerSpots: new Map<string, { x: number; y: number }>(), hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'courtyard' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, breathIntensity: 0, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, hunterContactTime: 0, damageFlash: 0, escaped: false, caught: false });
+  const stateRef = useRef({ active: false, paused: false, roomId: 'courtyard' as RoomId, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>(['courtyard']), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, scavengerSpots: new Map<string, { x: number; y: number }>(), hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: 'courtyard' as RoomId, hunterMood: 'stalking' as 'stalking' | 'searching' | 'chasing', sanity: 100, stamina: 100, breathIntensity: 0, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, hunterContactTime: 0, damageFlash: 0, escaped: false, caught: false });
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
   const [roomId, setRoomId] = useState<RoomId>('courtyard');
   const [torchOn, setTorchOn] = useState(true);
   const [stamina, setStamina] = useState(100);
   const [battery, setBattery] = useState(100);
-  const [canInteract, setCanInteract] = useState(false);
   const [status, setStatus] = useState('');
   const [sanity, setSanity] = useState(100);
   const [bookCount, setBookCount] = useState(0);
@@ -1070,10 +1096,10 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const [storyLines, setStoryLines] = useState<string[]>([]);
   const [storyLineIndex, setStoryLineIndex] = useState(-1);
   const [endingText, setEndingText] = useState('');
-  const [hidden, setHidden] = useState(false);
   const [escaped, setEscaped] = useState(false);
   const [caught, setCaught] = useState(false);
   const [damageFlash, setDamageFlash] = useState(false);
+  const [jumpscareActive, setJumpscareActive] = useState(false);
   const [runEpoch, setRunEpoch] = useState(0);
   const [webglError, setWebglError] = useState(false);
   const [breathIntensity, setBreathIntensity] = useState(0);
@@ -1082,6 +1108,16 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     stateRef.current.status = message;
     setStatus(message);
     window.setTimeout(() => { if (stateRef.current.status === message) { stateRef.current.status = ''; setStatus(''); } }, 3600);
+  }, []);
+
+  const triggerJumpscare = useCallback((propId: string) => {
+    const game = stateRef.current;
+    const triggerId = `jumpscare:${propId}`;
+    if (game.items.has(triggerId)) return;
+    game.items.add(triggerId);
+    setJumpscareActive(true);
+    soundEngine.playBloodJumpscare();
+    window.setTimeout(() => setJumpscareActive(false), 950);
   }, []);
 
   const toggleTorch = useCallback(() => {
@@ -1182,32 +1218,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     if (document.pointerLockElement) document.exitPointerLock();
   }, [language, playerName]);
 
-  const toggleHide = useCallback(() => {
-    const game = stateRef.current;
-    if (game.hidden) {
-      game.hidden = false;
-      game.crouched = false;
-      setHidden(false);
-      soundEngine.playLockerRattle();
-      return;
-    }
-    const camera = cameraState.current;
-    if (!camera) return;
-    const room = ROOMS[game.roomId];
-    const spot = room.props.find((prop) => {
-      const type = prop.type.toLowerCase();
-      if (!prop.isHideSpot && !type.includes('locker') && !type.includes('toilet_stall')) return false;
-      const p = roomPoint(prop.x, prop.y, prop.w, prop.h, room);
-      return Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 2.35;
-    });
-    if (!spot) { showStatus(language === 'en' ? 'Find a locker or stall to hide in.' : 'Procura um cacifo ou uma casa de banho para te esconderes.'); return; }
-    game.hidden = true;
-    game.crouched = true;
-    game.noiseTimer = 0;
-    setHidden(true);
-    soundEngine.playLockerRattle();
-    showStatus(language === 'en' ? 'Hidden. Stay quiet.' : 'Escondido. Mantém o silêncio.');
-  }, [language, showStatus]);
+
 
 
   const interact = useCallback(() => {
@@ -1279,7 +1290,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       soundEngine.playItemPickup();
       return;
     }
-    if (action === 'hide_locker') { toggleHide(); return; }
     // This is a standalone Lily story: legacy seals, keys and chapter puzzles are scenery only.
     if (action) { showStatus(t.noTarget); return; }
     if (STORY_PICKUP_ITEMS[action]) {
@@ -1522,7 +1532,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     }
     // Record inspected scenery silently; never expose secret or hide-spot labels in the HUD.
     game.records.add(key);
-  }, [language, openGate, showStatus, t.noTarget, t.locked, toggleHide, storyCopy]);
+  }, [language, openGate, showStatus, t.noTarget, t.locked, storyCopy]);
 
   const cameraState = useRef<THREE.PerspectiveCamera | null>(null);
   const rayState = useRef<THREE.Raycaster | null>(null);
@@ -1554,8 +1564,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     });
     game.hunterActive = false; game.hunterWarmup = 18; game.hunterArrivalDelay = 0;
     game.hunterRoom = startRoom; game.hunterMood = 'stalking'; game.noiseTimer = 0; game.attackCooldown = 0; game.hunterContactTime = 0; game.breathIntensity = 0;
-    game.sanity = 100; game.stamina = 100; game.hidden = false; game.crouched = false; game.caught = false; game.escaped = false;
-    setRoomId(startRoom); setSanity(100); setStamina(100); setBattery(100); setBookCount(0); setBreathIntensity(0); setCanInteract(false); setHidden(false); setCaught(false); setEscaped(false); setPaused(true); setActive(true);
+    game.sanity = 100; game.stamina = 100; game.crouched = false; game.caught = false; game.escaped = false;
+    setRoomId(startRoom); setSanity(100); setStamina(100); setBattery(100); setBookCount(0); setBreathIntensity(0); setCaught(false); setEscaped(false); setJumpscareActive(false); setPaused(true); setActive(true);
     const spawn = roomPoint(room.spawnX, room.spawnY, 0, 0, room);
     cameraState.current?.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
     game.yaw = Math.PI;
@@ -1644,9 +1654,9 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
   const restartRun = useCallback(() => {
     soundEngine.stopAmbientDrone();
-    Object.assign(stateRef.current, { active: false, paused: false, roomId: LILY_BOOK_ROOM, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>([LILY_BOOK_ROOM]), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, scavengerSpots: new Map<string, { x: number; y: number }>(), hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: LILY_BOOK_ROOM, hunterMood: 'stalking', sanity: 100, stamina: 100, breathIntensity: 0, hidden: false, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, hunterContactTime: 0, damageFlash: 0, escaped: false, caught: false });
+    Object.assign(stateRef.current, { active: false, paused: false, roomId: LILY_BOOK_ROOM, yaw: Math.PI, pitch: 0, torchOn: true, status: '', visited: new Set<RoomId>([LILY_BOOK_ROOM]), records: new Set<string>(), items: new Set<string>(), openDoors: new Set<string>(), battery: 100, booksCollected: 0, scavengerSpots: new Map<string, { x: number; y: number }>(), hunterActive: false, hunterWarmup: 0, hunterArrivalDelay: 0, hunterRoom: LILY_BOOK_ROOM, hunterMood: 'stalking', sanity: 100, stamina: 100, breathIntensity: 0, crouched: false, noiseTimer: 0, noiseX: 0, noiseZ: 0, attackCooldown: 0, hunterContactTime: 0, damageFlash: 0, escaped: false, caught: false });
     keyRef.current.clear();
-    setActive(false); setPaused(false); setRoomId(LILY_BOOK_ROOM); setTorchOn(true); setStatus(''); setSanity(100); setStamina(100); setBattery(100); setBookCount(0); setBreathIntensity(0); setCanInteract(false); setHidden(false); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setRunEpoch((epoch) => epoch + 1);
+    setActive(false); setPaused(false); setRoomId(LILY_BOOK_ROOM); setTorchOn(true); setStatus(''); setSanity(100); setStamina(100); setBattery(100); setBookCount(0); setBreathIntensity(0); setEndingChoice(false); setSafeCodeOpen(false); setSafeCode(''); setStoryLines([]); storyLinesRef.current = []; setStoryLineIndex(-1); setEndingText(''); setEscaped(false); setCaught(false); setDamageFlash(false); setJumpscareActive(false); setRunEpoch((epoch) => epoch + 1);
   }, []);
 
   useEffect(() => {
@@ -1817,10 +1827,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     let last = performance.now();
     let gamepadInteractDown = false;
     let gamepadTorchDown = false;
-    let gamepadHideDown = false;
     let gamepadPauseDown = false;
     let lastHudUpdate = 0;
-    let lastInteractionUpdate = 0;
     let eyeHeight = PLAYER_HEIGHT;
     let playerIsMoving = false;
     let playerIsSprinting = false;
@@ -1834,7 +1842,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const hunterTarget = new THREE.Vector3();
     const sightDirection = new THREE.Vector3();
     const sightRay = new THREE.Raycaster();
-    const centerRay = new THREE.Raycaster();
     let lastSightCheck = 0;
     let hunterHasSight = false;
     let nextAmbientCue = performance.now() + 8500;
@@ -1896,9 +1903,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const torchDown = Boolean(pad.buttons[1]?.pressed);
           if (torchDown && !gamepadTorchDown) toggleTorch();
           gamepadTorchDown = torchDown;
-          const hideDown = Boolean(pad.buttons[2]?.pressed);
-          if (hideDown && !gamepadHideDown) toggleHide();
-          gamepadHideDown = hideDown;
           const pauseDown = Boolean(pad.buttons[9]?.pressed);
           if (pauseDown && !gamepadPauseDown) pauseGame();
           gamepadPauseDown = pauseDown;
@@ -1906,7 +1910,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         moveX = clamp(moveX, -1, 1);
         moveY = clamp(moveY, -1, 1);
         const wantsCrouch = keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight') || touchCrouchRef.current;
-        if (!state.hidden) state.crouched = wantsCrouch;
+        state.crouched = wantsCrouch;
         const wantsSprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Boolean(pad?.buttons[10]?.pressed) || touchSprintRef.current;
         const sprinting = wantsSprint && !state.crouched && state.stamina > 1 && (moveX !== 0 || moveY !== 0);
         if (sprinting) state.stamina = Math.max(0, state.stamina - dt * 24);
@@ -1919,8 +1923,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             showStatus(language === 'en' ? 'Flashlight battery depleted. Find a spare.' : 'A pilha da lanterna acabou. Procura uma bateria suplente.');
           }
         }
-        const speed = state.hidden ? 0 : sprinting ? 5.15 : state.crouched ? 1.55 : 3.05;
-        if (Math.abs(moveX) + Math.abs(moveY) > 0.05 && !state.hidden) {
+        const speed = sprinting ? 5.15 : state.crouched ? 1.55 : 3.05;
+        if (Math.abs(moveX) + Math.abs(moveY) > 0.05) {
           soundEngine.playFootstep(sprinting);
           if (sprinting && now - lastNoiseTime > 1100) {
             state.noiseTimer = 5;
@@ -1933,7 +1937,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         right.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
         direction.copy(forward).multiplyScalar(moveY).addScaledVector(right, moveX);
         if (direction.lengthSq() > 1) direction.normalize();
-        playerIsMoving = direction.lengthSq() > 0.01 && !state.hidden;
+        playerIsMoving = direction.lengthSq() > 0.01;
         previousPosition.copy(camera.position);
         const nextX = camera.position.x + direction.x * speed * dt;
         const nextZ = camera.position.z + direction.z * speed * dt;
@@ -2092,13 +2096,8 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             hunterHasSight = !sightRay.intersectObjects(group?.children ?? [], true).some((hit) => hit.distance < lineDistance - 0.55 && !isDescendantOf(hit.object, hunter));
             lastSightCheck = now;
           }
-          const baseVisibilityRange = state.crouched
-            ? (state.torchOn ? 3.8 : 2.8)
-            : sprinting
-              ? (state.torchOn ? 9.5 : 7.5)
-              : (state.torchOn ? 7 : 5.5);
-          const visibilityRange = baseVisibilityRange + state.booksCollected * 0.04;
-          const seesPlayer = hunterHasSight && !state.hidden && distance < visibilityRange;
+          const visibilityRange = getLilyHunterVisionRange(state.torchOn, state.crouched, sprinting, state.booksCollected);
+          const seesPlayer = hunterHasSight && distance < visibilityRange;
           const heardPlayer = state.noiseTimer > 0;
           const nextMood = seesPlayer ? 'chasing' : heardPlayer ? 'searching' : 'stalking';
           if (state.hunterMood !== nextMood) state.hunterMood = nextMood;
@@ -2128,7 +2127,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           soundEngine.updateHeartbeat(currentDistance * 48, false);
           soundEngine.playStalkerFootstep(state.hunterMood === 'chasing', currentDistance * 48);
           soundEngine.updateMusicState(state.hunterMood === 'chasing', false);
-          if (currentDistance < 0.68 && !state.hidden && state.attackCooldown <= 0) {
+          if (currentDistance < 0.68 && state.attackCooldown <= 0) {
             state.hunterContactTime += dt;
             if (state.hunterContactTime >= 0.9) {
               state.caught = true; state.active = false; state.paused = true; state.attackCooldown = 99;
@@ -2143,6 +2142,15 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           soundEngine.updateHeartbeat(10000, false);
           soundEngine.updateMusicState(false, false);
         }
+        for (const prop of room.props) {
+          if (!prop.hasJumpscare || state.items.has(`jumpscare:${prop.id}`)) continue;
+          const scarePoint = roomPoint(prop.x, prop.y, prop.w, prop.h, room);
+          if (Math.hypot(camera.position.x - scarePoint.x, camera.position.z - scarePoint.z) < 1.45) {
+            triggerJumpscare(prop.id);
+            state.sanity = Math.max(20, state.sanity - 5);
+            break;
+          }
+        }
         if (ROOMS[roomIdNow].isSafeRoom) state.hunterMood = 'stalking';
         const roomFear = ROOMS[roomIdNow].isSafeRoom ? -1.6 : 0.12;
         const fearDrain = roomFear + (state.hunterMood === 'chasing' ? 2.3 : state.hunterMood === 'searching' ? 0.8 : 0) + state.breathIntensity * 1.15 + (!state.torchOn ? 0.7 : 0);
@@ -2154,14 +2162,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           setBreathIntensity(state.breathIntensity);
           lastHudUpdate = now;
         }
-        // Proximity hint for doors / props that can be examined.
-        let nearDoor = false;
-        room.doors.forEach((door) => { const p = doorPoint(door, room); if (Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 2.4) nearDoor = true; });
-        centerRay.setFromCamera(new THREE.Vector2(0, 0), camera);
-        const nearProp = centerRay.intersectObjects(group?.children ?? [], true).some((hit) => hit.distance < 2.8 && hit.object.userData.prop);
-        const interactionAvailable = nearDoor || nearProp;
-        if (interactionAvailable) mount.dataset.canInteract = 'true'; else delete mount.dataset.canInteract;
-        if (now - lastInteractionUpdate > 120) { setCanInteract(interactionAvailable); lastInteractionUpdate = now; }
+
       }
       renderer.render(scene, camera);
     };
@@ -2179,7 +2180,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       else if (event.code === 'Enter' && stateRef.current.paused) resumeGame();
       else if (event.code === 'KeyE') interact();
       if (event.code === 'KeyF') toggleTorch();
-      if (event.code === 'KeyH') toggleHide();
       if (event.code === 'Escape' && stateRef.current.active) pauseGame();
     };
     const onKeyUp = (event: KeyboardEvent) => keys.delete(event.code);
@@ -2242,7 +2242,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       renderer.domElement.remove();
       cameraState.current = null; roomGroupState.current = null; rayState.current = null;
     };
-  }, [advanceStoryLine, controlMode, interact, language, pauseGame, resumeGame, runEpoch, showStatus, startGame, toggleHide, toggleTorch]);
+  }, [advanceStoryLine, controlMode, interact, language, pauseGame, resumeGame, runEpoch, showStatus, startGame, toggleTorch, triggerJumpscare]);
 
 
   return (
@@ -2260,14 +2260,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         </div>
       </div>}
       {active && !paused && <>
-        <div className="pointer-events-none absolute left-4 top-4 w-44 space-y-2 sm:left-7 sm:top-6 sm:w-52">
-          <div className="border border-amber-200/15 bg-black/50 px-3 py-2 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-[9px] font-semibold tracking-[.2em] text-amber-100"><span>{storyCopy.bookProgress}</span><span>{bookCount}/{LILY_BOOK_TOTAL}</span></div>
-            <div className="mt-1 h-1 overflow-hidden bg-black/80"><div className="h-full bg-gradient-to-r from-amber-700 to-amber-200 transition-[width] duration-300" style={{ width: `${bookCount / LILY_BOOK_TOTAL * 100}%` }} /></div>
+        <div className="pointer-events-none absolute left-4 top-4 w-36 space-y-1.5 sm:left-7 sm:top-6 sm:w-40">
+          <div className="border border-amber-200/15 bg-black/50 px-2 py-1.5 backdrop-blur-sm">
+            <div className="flex items-center justify-between text-[8px] font-semibold tracking-[.16em] text-amber-100"><span>{storyCopy.bookProgress}</span><span>{bookCount}/{LILY_BOOK_TOTAL}</span></div>
+            <div className="mt-1 h-[3px] overflow-hidden bg-black/80"><div className="h-full bg-gradient-to-r from-amber-700 to-amber-200 transition-[width] duration-300" style={{ width: `${bookCount / LILY_BOOK_TOTAL * 100}%` }} /></div>
           </div>
           <div>
-            <div className="mb-1 flex justify-between text-[9px] font-semibold tracking-[.24em] text-red-100/75"><span>{t.sanity}</span><span>{Math.round(sanity)}</span></div>
-            <div className="h-1 overflow-hidden bg-black/70"><div className={`h-full transition-[width] duration-300 ${sanity < 30 ? 'bg-red-500' : sanity < 60 ? 'bg-amber-300' : 'bg-stone-200'}`} style={{ width: `${sanity}%` }} /></div>
+            <div className="mb-0.5 flex justify-between text-[8px] font-semibold tracking-[.18em] text-red-100/75"><span>{t.sanity}</span><span>{Math.round(sanity)}</span></div>
+            <div className="h-[3px] overflow-hidden bg-black/70"><div className={`h-full transition-[width] duration-300 ${sanity < 30 ? 'bg-red-500' : sanity < 60 ? 'bg-amber-300' : 'bg-stone-200'}`} style={{ width: `${sanity}%` }} /></div>
           </div>
           <div>
             <div className="mb-1 flex justify-between text-[8px] font-semibold tracking-[.2em] text-sky-100/70"><span>{language === 'en' ? 'STAMINA' : 'FÔLEGO'}</span><span>{Math.round(stamina)}</span></div>
@@ -2283,16 +2283,30 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         </div>
         <button aria-label={t.menu} title={t.menu} onClick={pauseGame} className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center border border-white/20 bg-black/55 text-white/85 backdrop-blur hover:bg-red-950/80 sm:right-7 sm:top-6"><Pause className="h-4 w-4" /></button>
         <div className="pointer-events-none absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2"><i className="absolute left-1/2 top-0 h-2.5 w-px -translate-x-1/2 bg-white/70"/><i className="absolute left-0 top-1/2 h-px w-2.5 -translate-y-1/2 bg-white/70"/></div>
-        {canInteract && <div className="pointer-events-none absolute left-1/2 top-[calc(50%+16px)] -translate-x-1/2 border border-white/15 bg-black/65 px-3 py-1 text-[9px] font-semibold tracking-[.14em] text-white/90 shadow-lg backdrop-blur-sm">{controlMode === 'touch' ? t.inspect.toUpperCase() : `E · ${t.inspect.toUpperCase()}`}</div>}
         {status && <div className="pointer-events-none absolute bottom-16 left-1/2 max-w-[88vw] -translate-x-1/2 border border-white/10 bg-black/60 px-4 py-2 text-center text-xs text-zinc-100 shadow-lg backdrop-blur">{status}</div>}
-        {controlMode !== 'touch' && <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 border border-white/10 bg-black/45 px-3 py-1 text-[9px] tracking-wide text-white/55">{storyCopy.controls}</div>}
       </>}
+
+      {jumpscareActive && <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[95] flex animate-pulse items-center justify-center overflow-hidden bg-[#080006]" style={{ background: 'radial-gradient(circle at 50% 46%, #76202a 0%, #26080e 38%, #050307 82%)' }}>
+        <svg viewBox="0 0 500 700" className="h-[92vh] w-[min(78vw,34rem)] drop-shadow-[0_0_35px_rgba(255,20,35,.9)]" style={{ animation: 'lily-jumpscare-shake 90ms infinite' }} role="img">
+          <path d="M42 700 Q60 560 120 505 Q175 460 250 455 Q330 460 382 505 Q447 565 460 700Z" fill="#11151a" stroke="#5a2227" strokeWidth="12" />
+          <path d="M75 325 Q60 120 180 60 Q260 5 340 62 Q450 130 425 330 L390 470 Q350 535 250 550 Q140 530 105 462Z" fill="#aaa99c" stroke="#e5d5c2" strokeWidth="10" />
+          <path d="M72 250 Q62 72 190 40 L152 142 L238 46 L224 135 L322 48 L306 143 L417 85 Q455 190 425 270 L390 200 L356 257 L323 180 L280 257 L238 174 L196 258 L154 183 L119 278Z" fill="#171519" />
+          <path d="M112 302 Q168 252 224 304 Q176 360 117 335Z" fill="#17080d" />
+          <path d="M276 304 Q337 252 393 299 Q351 360 283 337Z" fill="#17080d" />
+          <ellipse cx="170" cy="310" rx="21" ry="27" fill="#e73b42" />
+          <ellipse cx="336" cy="310" rx="21" ry="27" fill="#e73b42" />
+          <path d="M221 343 Q251 325 276 346 L260 413 Q246 427 232 411Z" fill="#514945" />
+          <path d="M165 424 Q245 385 337 427 Q322 510 250 518 Q180 503 165 424Z" fill="#09070a" stroke="#3d0d14" strokeWidth="12" />
+          <path d="M187 445 L315 444 M202 470 L300 471" stroke="#d9c9b8" strokeWidth="9" />
+          <path d="M137 359 L110 410 M367 365 L398 414" stroke="#711821" strokeWidth="10" />
+        </svg>
+        <style>{'@keyframes lily-jumpscare-shake{0%{transform:translate(0,0) scale(1.04)}25%{transform:translate(-8px,5px) scale(1.08)}50%{transform:translate(7px,-4px) scale(1.02)}75%{transform:translate(-5px,-6px) scale(1.1)}100%{transform:translate(0,0) scale(1.04)}}'}</style>
+      </div>}
 
       {controlMode === 'touch' && active && !paused && storyLineIndex < 0 && <div className="absolute inset-0 pointer-events-none">
         <div className="pointer-events-none absolute bottom-10 left-7 flex h-28 w-28 items-center justify-center rounded-full border border-white/20 bg-black/25 sm:bottom-14 sm:left-12 sm:h-36 sm:w-36"><div className="h-9 w-9 rounded-full border border-white/20 bg-white/10" /></div>
         <div className="pointer-events-auto absolute bottom-10 right-5 grid grid-cols-2 gap-2 sm:bottom-14 sm:right-10">
           <button aria-label={t.inspect} onPointerDown={(e) => { e.preventDefault(); interact(); }} className="flex h-12 w-12 items-center justify-center rounded-full border border-red-200/40 bg-red-950/75 text-xs font-bold shadow-lg">E</button>
-          <button aria-label={t.hide} onPointerDown={(e) => { e.preventDefault(); toggleHide(); }} className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-100/20 bg-zinc-900/80 text-xs font-bold">H</button>
           <button aria-label={t.crouch} title={t.crouch} onPointerDown={(e) => { e.preventDefault(); touchCrouchRef.current = true; }} onPointerUp={() => { touchCrouchRef.current = false; }} onPointerCancel={() => { touchCrouchRef.current = false; }} className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-100/20 bg-zinc-900/80 text-xs font-bold active:border-sky-200/40 active:bg-sky-950/80">C</button>
           <button aria-label={t.run} title={t.run} onPointerDown={(e) => { e.preventDefault(); touchSprintRef.current = true; }} onPointerUp={() => { touchSprintRef.current = false; }} onPointerCancel={() => { touchSprintRef.current = false; }} className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-100/20 bg-zinc-900/80 text-[9px] font-bold">R</button>
           <button aria-label={t.inspect} onPointerDown={(e) => { e.preventDefault(); toggleTorch(); }} className={`flex h-11 w-11 items-center justify-center rounded-full border ${torchOn ? 'border-amber-100/30 bg-amber-950/75' : 'border-zinc-100/15 bg-zinc-950/75'}`}><Flashlight className="h-4 w-4" /></button>
@@ -2309,7 +2323,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
             {storyCopy.introLines.map((line, index) => <p key={index}>{line}</p>)}
           </div>
           <p className="mt-5 border border-amber-900/40 bg-amber-950/20 p-3 text-xs font-semibold text-amber-100">{storyCopy.objective}</p>
-          <p className="mt-4 text-[10px] leading-relaxed text-zinc-500">{storyCopy.controls}</p>
           <button onClick={startGame} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 border border-red-500/65 bg-red-950 px-5 text-sm font-semibold text-red-50 transition hover:bg-red-900"><Play className="h-4 w-4" />{storyCopy.start}</button>
           <button onClick={onBack} className="mt-2 min-h-10 px-4 text-xs text-zinc-400 hover:text-white">{storyCopy.quit}</button>
         </div>

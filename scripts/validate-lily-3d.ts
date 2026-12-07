@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ROOMS } from '../src/game/worldData';
-import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
+import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterVisionRange, LILY_BATTERY_ROOMS, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
 import type { RoomId } from '../src/types/game';
 
 const failures: string[] = [];
@@ -15,6 +15,8 @@ if (gameSource.includes('followDistance') || gameSource.includes('logicalCameraP
 if (!gameSource.includes('soundEngine.updateLilyBreathing(state.breathIntensity)') || !audioSource.includes('public updateLilyBreathing(proximity: number)')) {
   failures.push('Slow breathing feedback is not connected to the janitor ghost proximity.');
 }
+if (gameSource.includes('toggleHide') || gameSource.includes('storyCopy.controls')) failures.push('Visible hide/control tips or the locker hide mechanic are still wired into the Lily mode.');
+if (!gameSource.includes('soundEngine.playBloodJumpscare()') || !gameSource.includes('prop.hasJumpscare')) failures.push('Courtyard jumpscare audio or proximity triggers are missing.');
 const root: RoomId = LILY_BOOK_ROOM;
 const distances = new Map<RoomId, number>([[root, 0]]);
 const queue: RoomId[] = [root];
@@ -42,6 +44,8 @@ if (!courtyard) failures.push(`Book room ${LILY_BOOK_ROOM} is missing from the c
 else {
   if (courtyard.width < 38 || courtyard.height < 26) failures.push('The Lily courtyard is not large enough to read as a broad schoolyard.');
   if (!courtyard.floorZones?.some((zone) => zone.style === 'asphalt' && zone.w >= courtyard.width * 0.9)) failures.push('The schoolyard is missing its broad street/road area.');
+  if (courtyard.props.some((prop) => /locker|wardrobe/i.test(prop.type))) failures.push('The Lily courtyard still contains a locker/wardrobe prop.');
+  if (courtyard.props.filter((prop) => prop.hasJumpscare).length < 3) failures.push('The courtyard does not have enough one-shot jumpscare triggers.');
   const solids = courtyard.props.filter((prop) => prop.solid);
   const samples = [0, 0.1, 0.22, 0.37, 0.5, 0.63, 0.78, 0.91, 0.999];
   const placementSets = samples.map((seed) => findLilyBookSpots(courtyard, solids, LILY_BOOK_TOTAL, () => seed));
@@ -80,6 +84,11 @@ else {
   if (Math.hypot(target.x - detoured.x, target.z - detoured.z) >= Math.hypot(target.x - start.x, target.z - start.z)) failures.push('The janitor collision recovery step did not make progress toward the target.');
   const blocked = getHunterStepToward(start, target, 1, () => false);
   if (blocked.x !== start.x || blocked.z !== start.z) failures.push('The janitor moved into a fully blocked location.');
+  const flashlightRange = getLilyHunterVisionRange(true, false, false);
+  const darkRange = getLilyHunterVisionRange(false, false, false);
+  if (darkRange > 2.3 || darkRange >= flashlightRange) failures.push('The janitor can see too far when Lily switches the flashlight off.');
+  if (getLilyHunterVisionRange(false, false, true, LILY_BOOK_TOTAL) > 2.3) failures.push('Sprinting or book progress incorrectly exposes Lily at long range in darkness.');
+  if (getLilyHunterVisionRange(true, false, true) <= flashlightRange) failures.push('The flashlight-on detection rule no longer increases visibility.');
 }
 
 if (new Set(LILY_BATTERY_ROOMS).size !== LILY_BATTERY_ROOMS.length) failures.push('Battery placement list contains duplicate rooms.');

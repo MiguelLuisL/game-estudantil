@@ -17,7 +17,6 @@ export interface Lily3DStoryCopy {
   caughtStatus: string;
   bookFound: string;
   batteryFound: string;
-  controls: string;
 }
 
 export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
@@ -36,7 +35,6 @@ export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
     escapedTitle: 'A MALDIÇÃO ACABOU',
     escapedMessage: 'Com os 14 livros reunidos, Lily selou a maldição, deteve o Zelador novamente e conseguiu escapar da escola.',
     bookProgress: 'LIVROS', caughtStatus: 'O Fantasma do Zelador apanhou Lily!', bookFound: 'Livro recuperado', batteryFound: 'Pilha da lanterna encontrada',
-    controls: 'WASD mover · rato olhar · E abrir portas / apanhar livros · F lanterna · Shift correr · H esconder · Esc pausa',
   },
   'pt-BR': {
     menuButton: 'DLC 3D · A Fuga de Lily', title: 'A FUGA DE LILY',
@@ -46,7 +44,6 @@ export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
     gameOverTitle: 'GAME OVER · LILY FOI CAPTURADA', gameOverMessage: 'O Fantasma do Zelador voltou a fechar a escola. A fuga falhou desta vez.',
     escapedTitle: 'A MALDIÇÃO ACABOU', escapedMessage: 'Com os 14 livros reunidos, Lily selou a maldição, deteve o Zelador novamente e conseguiu escapar da escola.',
     bookProgress: 'LIVROS', caughtStatus: 'O Fantasma do Zelador pegou Lily!', bookFound: 'Livro recuperado', batteryFound: 'Pilha da lanterna encontrada',
-    controls: 'WASD mover · mouse olhar · E abrir portas / pegar livros · F lanterna · Shift correr · H esconder · Esc pausa',
   },
   es: {
     menuButton: 'DLC 3D · La huida de Lily', title: 'LA HUIDA DE LILY',
@@ -56,7 +53,6 @@ export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
     gameOverTitle: 'GAME OVER · LILY HA SIDO ATRAPADA', gameOverMessage: 'El fantasma del Conserje ha cerrado la escuela otra vez. La huida ha fallado.',
     escapedTitle: 'LA MALDICIÓN HA TERMINADO', escapedMessage: 'Con los 14 libros reunidos, Lily selló la maldición, volvió a detener al Conserje y logró escapar de la escuela.',
     bookProgress: 'LIBROS', caughtStatus: '¡El fantasma del Conserje atrapó a Lily!', bookFound: 'Libro recuperado', batteryFound: 'Pila de linterna encontrada',
-    controls: 'WASD mover · ratón mirar · E abrir puertas / recoger libros · F linterna · Shift correr · H esconderse · Esc pausa',
   },
   fr: {
     menuButton: 'DLC 3D · La fuite de Lily', title: 'LA FUITE DE LILY',
@@ -66,7 +62,6 @@ export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
     gameOverTitle: 'GAME OVER · LILY A ÉTÉ ATTRAPÉE', gameOverMessage: 'Le fantôme du Concierge a refermé l’école. La fuite a échoué cette fois.',
     escapedTitle: 'LA MALÉDICTION EST BRISÉE', escapedMessage: 'Avec les 14 livres réunis, Lily a scellé la malédiction, a de nouveau arrêté le Concierge et a réussi à s’échapper.',
     bookProgress: 'LIVRES', caughtStatus: 'Le fantôme du Concierge a attrapé Lily !', bookFound: 'Livre récupéré', batteryFound: 'Pile de lampe trouvée',
-    controls: 'WASD se déplacer · souris regarder · E ouvrir / prendre les livres · F lampe · Shift courir · H se cacher · Échap pause',
   },
   en: {
     menuButton: '3D DLC · Lily’s Escape', title: 'LILY’S ESCAPE',
@@ -76,7 +71,6 @@ export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
     gameOverTitle: 'GAME OVER · LILY WAS CAUGHT', gameOverMessage: 'The Janitor Ghost has sealed the school again. This escape attempt has failed.',
     escapedTitle: 'THE CURSE IS OVER', escapedMessage: 'With all 14 books gathered, Lily sealed the curse, contained the Janitor again, and escaped the school.',
     bookProgress: 'BOOKS', caughtStatus: 'The Janitor Ghost caught Lily!', bookFound: 'Book recovered', batteryFound: 'Flashlight battery found',
-    controls: 'WASD move · mouse look · E open doors / collect books · F flashlight · Shift sprint · H hide · Esc pause',
   },
   it: {
     menuButton: 'DLC 3D · La fuga di Lily', title: 'LA FUGA DI LILY',
@@ -86,7 +80,6 @@ export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
     gameOverTitle: 'GAME OVER · LILY È STATA CATTURATA', gameOverMessage: 'Il fantasma del Bidello ha sigillato di nuovo la scuola. Questa fuga è fallita.',
     escapedTitle: 'LA MALEDIZIONE È FINITA', escapedMessage: 'Con tutti i 14 libri, Lily ha sigillato la maledizione, fermato di nuovo il Bidello ed è riuscita a fuggire.',
     bookProgress: 'LIBRI', caughtStatus: 'Il fantasma del Bidello ha catturato Lily!', bookFound: 'Libro recuperato', batteryFound: 'Batteria della torcia trovata',
-    controls: 'WASD muovi · mouse visuale · E apri / raccogli libri · F torcia · Shift corri · H nasconditi · Esc pausa',
   },
   'zh-CN': {
     menuButton: '3D DLC · 莉莉逃生', title: '莉莉逃生',
@@ -96,6 +89,5 @@ export const LILY_3D_TRANSLATIONS: Record<Language, Lily3DStoryCopy> = {
     gameOverTitle: '游戏结束 · 莉莉被抓住了', gameOverMessage: '校工幽灵再次封锁了学校。这次逃跑失败了。',
     escapedTitle: '诅咒终结', escapedMessage: '找齐14本书后，莉莉封印了诅咒，再次制伏校工，并成功逃离学校。',
     bookProgress: '书籍', caughtStatus: '校工幽灵抓住了莉莉！', bookFound: '已找到一本书', batteryFound: '找到手电筒电池',
-    controls: 'WASD移动 · 鼠标视角 · E开门/拾取书本 · F手电筒 · Shift奔跑 · H躲藏 · Esc暂停',
   },
 };

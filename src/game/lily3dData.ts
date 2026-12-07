@@ -9,6 +9,12 @@ export const LILY_BOOK_IDS = Array.from({ length: LILY_BOOK_TOTAL }, (_, index) 
 );
 
 /** Scales Lily's slow panic breathing smoothly with the ghost's distance. */
+export function getLilyHunterVisionRange(torchOn: boolean, crouched: boolean, sprinting: boolean, booksCollected = 0): number {
+  if (!torchOn) return crouched ? 1.8 : 2.3;
+  const baseRange = crouched ? 4.5 : sprinting ? 12 : 8.5;
+  return baseRange + Math.max(0, Math.min(LILY_BOOK_TOTAL - 1, booksCollected)) * 0.04;
+}
+
 export function getLilyBreathIntensity(distance: number): number {
   if (!Number.isFinite(distance) || distance < 0) return 0;
   return Math.max(0, Math.min(1, 1 - distance / LILY_BREATH_RANGE));
