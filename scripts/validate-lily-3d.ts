@@ -16,6 +16,9 @@ if (!gameSource.includes('soundEngine.updateLilyBreathing(state.breathIntensity)
   failures.push('Slow breathing feedback is not connected to the janitor ghost proximity.');
 }
 if (gameSource.includes('toggleHide') || gameSource.includes('storyCopy.controls')) failures.push('Visible hide/control tips or the locker hide mechanic are still wired into the Lily mode.');
+if (gameSource.includes('freeHand') || gameSource.includes('freePalm')) failures.push('A second first-person hand is still rendered beside the flashlight hand.');
+if (!gameSource.includes('const moonLight = new THREE.DirectionalLight') || !gameSource.includes('FogExp2(0x080b10, 0.014)')) failures.push('The outdoor 3D scene is missing its subdued moonlight and atmospheric depth fog.');
+if (gameSource.includes('object.userData.lilyBook) object.position.y =') || gameSource.includes('object.userData.lilyBattery) object.position.y =')) failures.push('Grounded book and battery props are still bobbing in a visibly artificial way.');
 if (!gameSource.includes('soundEngine.playBloodJumpscare()') || !gameSource.includes('prop.hasJumpscare')) failures.push('Courtyard jumpscare audio or proximity triggers are missing.');
 const root: RoomId = LILY_BOOK_ROOM;
 const distances = new Map<RoomId, number>([[root, 0]]);

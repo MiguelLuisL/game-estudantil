@@ -115,7 +115,7 @@ function buildLilyBook(prop: WorldProp, room: RoomDefinition, index: number): TH
   pickup.userData.prop = prop;
   pickup.userData.lilyBook = true;
   const point = roomPoint(prop.x, prop.y, 0, 0, room);
-  pickup.position.set(point.x, 0.42, point.z);
+  pickup.position.set(point.x, 0.14, point.z);
   pickup.rotation.y = (index % 5 - 2) * 0.16;
   const cover = new THREE.MeshStandardMaterial({ color: [0x713e39, 0x41556b, 0x74633d, 0x503c5d][index % 4], roughness: 0.78, metalness: 0.04, emissive: 0x261316, emissiveIntensity: 0.18 });
   const pages = new THREE.MeshStandardMaterial({ color: 0xc7b99b, roughness: 0.95 });
@@ -127,7 +127,7 @@ function buildLilyBook(prop: WorldProp, room: RoomDefinition, index: number): TH
   front.position.set(0.02, 0.1, 0);
   const back = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.3), cover);
   back.position.set(0.02, -0.1, 0);
-  const seal = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), new THREE.MeshBasicMaterial({ color: 0xe9d19b }));
+  const seal = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), new THREE.MeshStandardMaterial({ color: 0x9c8054, metalness: 0.18, roughness: 0.64, emissive: 0x21180c, emissiveIntensity: 0.16 }));
   seal.rotation.x = -Math.PI / 2;
   seal.position.set(0.03, 0.115, 0);
   [spine, block, front, back, seal].forEach((mesh) => {
@@ -136,13 +136,6 @@ function buildLilyBook(prop: WorldProp, room: RoomDefinition, index: number): TH
     mesh.receiveShadow = true;
     pickup.add(mesh);
   });
-  const glow = new THREE.Mesh(
-    new THREE.RingGeometry(0.14, 0.23, 16),
-    new THREE.MeshBasicMaterial({ color: 0xe6bd73, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
-  );
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.y = 0.025;
-  pickup.add(glow);
   return pickup;
 }
 function buildLilyBattery(prop: WorldProp, room: RoomDefinition, index: number): THREE.Group {
@@ -151,8 +144,8 @@ function buildLilyBattery(prop: WorldProp, room: RoomDefinition, index: number):
   pickup.userData.prop = prop;
   pickup.userData.lilyBattery = true;
   const point = roomPoint(prop.x, prop.y, 0, 0, room);
-  pickup.position.set(point.x, 0.38, point.z);
-  const body = new THREE.MeshStandardMaterial({ color: 0xc5b66d, emissive: 0x8a641e, emissiveIntensity: 0.75, metalness: 0.32, roughness: 0.38 });
+  pickup.position.set(point.x, 0.14, point.z);
+  const body = new THREE.MeshStandardMaterial({ color: 0x92855a, emissive: 0x241b0c, emissiveIntensity: 0.16, metalness: 0.48, roughness: 0.46 });
   const cap = new THREE.MeshStandardMaterial({ color: 0x7c8583, metalness: 0.7, roughness: 0.32 });
   const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.34, 10), body);
   cell.rotation.z = Math.PI / 2;
@@ -161,7 +154,7 @@ function buildLilyBattery(prop: WorldProp, room: RoomDefinition, index: number):
   const negative = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.035, 8), cap);
   negative.rotation.z = Math.PI / 2; negative.position.x = -0.185;
   [cell, positive, negative].forEach((mesh) => { mesh.userData.prop = prop; mesh.castShadow = true; pickup.add(mesh); });
-  const glow = new THREE.PointLight(0xf0c762, 0.55, 2.8);
+  const glow = new THREE.PointLight(0xbba46e, 0.12, 1.4);
   glow.position.y = 0.2 + (index % 2) * 0.04;
   pickup.add(glow);
   return pickup;
@@ -711,15 +704,37 @@ function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
       addBox(width * 0.26, 0.08, 0.2, 0, 1.25, 0.14, trim);
     }
   } else if (/plant|tree/.test(type)) {
-    addCylinder(0.22, 0.28, 0.3, 0, 0.15, 0, new THREE.MeshStandardMaterial({ color: 0x43352d, roughness: 0.98 }));
-    addCylinder(0.07, 0.1, 0.65, 0, 0.58, 0, new THREE.MeshStandardMaterial({ color: 0x49372a, roughness: 1 }));
-    const leafMat = new THREE.MeshStandardMaterial({ color: /dead/.test(type) ? 0x45423a : 0x334735, roughness: 0.94 });
-    for (let i = 0; i < 6; i++) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.3 + (i % 2) * 0.08, 8, 6), leafMat);
-      leaf.scale.set(0.7, 1.2, 0.7);
-      leaf.position.set(Math.cos(i * Math.PI / 3) * 0.28, 0.95 + (i % 3) * 0.25, Math.sin(i * Math.PI / 3) * 0.28);
-      leaf.castShadow = true;
-      group.add(leaf);
+    const isDeadTree = /dead_tree/.test(type);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: isDeadTree ? 0x292623 : 0x43352d, roughness: 0.98 });
+    if (isDeadTree) {
+      const trunk = addCylinder(0.065, 0.19, 2.8, 0, 1.4, 0, trunkMat, 10);
+      trunk.rotation.z = -0.035;
+      for (let branch = 0; branch < 7; branch++) {
+        const side = branch % 2 ? 1 : -1;
+        const height = 0.92 + Math.floor(branch / 2) * 0.42;
+        const length = 0.72 + (branch % 3) * 0.17;
+        const limb = addCylinder(0.018, 0.062 - Math.floor(branch / 2) * 0.008, length, side * (0.18 + length * 0.24), height + length * 0.18, (branch % 3 - 1) * 0.08, trunkMat, 7);
+        limb.rotation.z = side * (0.55 + (branch % 3) * 0.2);
+        limb.rotation.x = (branch % 3 - 1) * 0.22;
+        if (branch % 2 === 0) {
+          const twig = addCylinder(0.008, 0.03, 0.46, side * (0.42 + length * 0.48), height + length * 0.44, 0.12, trunkMat, 6);
+          twig.rotation.z = side * -0.62;
+        }
+      }
+      for (const side of [-1, 1]) {
+        const root = addCylinder(0.025, 0.09, 0.65, side * 0.22, 0.13, 0, trunkMat, 7);
+        root.rotation.z = side * 1.1;
+      }
+    } else {
+      addCylinder(0.07, 0.1, 0.65, 0, 0.58, 0, trunkMat, 10);
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x26362a, roughness: 1 });
+      for (let i = 0; i < 8; i++) {
+        const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + (i % 3) * 0.08, 1), leafMat);
+        leaf.scale.set(0.9, 1.25, 0.9);
+        leaf.position.set(Math.cos(i * Math.PI / 4) * 0.3, 0.92 + (i % 3) * 0.24, Math.sin(i * Math.PI / 4) * 0.3);
+        leaf.castShadow = true;
+        group.add(leaf);
+      }
     }
   } else if (/clock/.test(type)) {
     const body = addBox(Math.min(0.9, width), /grandfather/.test(type) ? 2.25 : 0.68, 0.32, 0, /grandfather/.test(type) ? 1.12 : 2.45, 0, wood);
@@ -877,22 +892,6 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = WALL_HEIGHT;
     group.add(ceiling);
-  } else {
-    // The courtyard is open to a moonless sky; sparse fixed stars keep it legible without lifting the horror darkness.
-    const starPositions = new Float32Array(210 * 3);
-    for (let index = 0; index < 210; index++) {
-      starPositions[index * 3] = (Math.random() - 0.5) * width * 1.8;
-      starPositions[index * 3 + 1] = 5.2 + Math.random() * 13;
-      starPositions[index * 3 + 2] = (Math.random() - 0.5) * depth * 1.8;
-    }
-    const starsGeometry = new THREE.BufferGeometry();
-    starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const stars = new THREE.Points(starsGeometry, new THREE.PointsMaterial({ color: 0x92a5bf, size: 0.035, transparent: true, opacity: 0.34, depthWrite: false, sizeAttenuation: false }));
-    stars.name = 'courtyard-night-sky';
-    group.add(stars);
-    const brokenMoon = new THREE.Mesh(new THREE.SphereGeometry(0.72, 16, 12), new THREE.MeshBasicMaterial({ color: 0x8491a3, transparent: true, opacity: 0.26, fog: false }));
-    brokenMoon.position.set(width * 0.34, 10.4, -depth * 0.48);
-    group.add(brokenMoon);
   }
   const wallMat = new THREE.MeshStandardMaterial({ color: (roomId === 'courtyard' || roomId === LILY_BOOK_ROOM) ? 0x48454b : room.floor && room.floor > 1 ? 0xb5aa9a : 0xc5b9a5, map: wallTexture(room.floorStyle, Math.max(1, room.width / 8), Math.max(1, room.height / 4)), roughness: 0.96, side: THREE.DoubleSide });
   const addWall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
@@ -1632,7 +1631,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       const pickup = roomGroupState.current?.getObjectByName(bookId);
       if (pickup) {
         const point = roomPoint(spot.x, spot.y, 0, 0, room);
-        pickup.position.set(point.x, 0.42, point.z);
+        pickup.position.set(point.x, 0.14, point.z);
         pickup.visible = true;
       }
     });
@@ -1747,11 +1746,11 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const mount = mountRef.current;
     if (!mount) return;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x02040a);
-    scene.fog = new THREE.FogExp2(0x050811, 0.025);
-    const hemisphere = new THREE.HemisphereLight(0x9aa8bb, 0x171116, 0.52);
+    scene.background = new THREE.Color(0x070a0e);
+    scene.fog = new THREE.FogExp2(0x080b10, 0.014);
+    const hemisphere = new THREE.HemisphereLight(0x788895, 0x100d0c, 0.34);
     scene.add(hemisphere);
-    const camera = new THREE.PerspectiveCamera(74, 1, 0.06, 90);
+    const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 90);
     const initialRoom = ROOMS[LILY_BOOK_ROOM];
     const spawn = roomPoint(initialRoom.spawnX, initialRoom.spawnY, 0, 0, initialRoom);
     camera.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
@@ -1768,58 +1767,89 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, controlMode === 'touch' ? 1.1 : 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 0.94;
     renderer.shadowMap.enabled = controlMode !== 'touch';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.className = 'block h-full w-full outline-none';
     renderer.domElement.setAttribute('aria-label', 'Lily first-person school courtyard survival game');
     mount.appendChild(renderer.domElement);
-    const flashlight = new THREE.SpotLight(0xffe7c4, 34, 18, Math.PI / 6.2, 0.78, 1.55);
-    flashlight.position.set(0.2, -0.17, -0.02);
+    const flashlight = new THREE.SpotLight(0xffe8ce, 27, 23, Math.PI / 8, 0.62, 1.75);
+    flashlight.position.set(0.405, -0.265, -1.13);
     flashlight.castShadow = true;
     flashlight.shadow.mapSize.set(controlMode === 'touch' ? 256 : 512, controlMode === 'touch' ? 256 : 512);
     flashlight.shadow.camera.near = 0.3;
     flashlight.shadow.camera.far = 18;
     const beamTarget = new THREE.Object3D();
-    beamTarget.position.set(0, -0.25, -1);
+    beamTarget.position.set(0.405, -0.265, -18);
     camera.add(flashlight, beamTarget);
     flashlight.target = beamTarget;
-    const fill = new THREE.PointLight(0xffd9ad, 1.4, 5.5, 2);
-    fill.position.set(0.18, -0.12, -0.18);
+    const fill = new THREE.PointLight(0xffdfc2, 0.52, 3.8, 2);
+    fill.position.set(0.405, -0.265, -1.08);
     camera.add(fill);
     scene.add(camera);
     // First-person hands and flashlight stay attached to the camera; the world character model is intentionally not rendered.
     const hand = new THREE.Group();
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.085, 0.29, 7), new THREE.MeshStandardMaterial({ color: 0x25212a, roughness: 0.96 }));
+    const sleeveMaterial = new THREE.MeshStandardMaterial({ color: 0x171a1d, roughness: 0.94, metalness: 0.01 });
+    const skinMaterial = new THREE.MeshStandardMaterial({ color: 0x80695d, roughness: 0.82, metalness: 0.01 });
+    const cuffMaterial = new THREE.MeshStandardMaterial({ color: 0x292d30, roughness: 0.88 });
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.095, 0.36, 14), sleeveMaterial);
     sleeve.rotation.z = -0.22;
-    sleeve.position.set(0.31, -0.39, -0.71);
+    sleeve.position.set(0.31, -0.42, -0.68);
+    sleeve.castShadow = true;
     hand.add(sleeve);
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.074, 8, 6), new THREE.MeshStandardMaterial({ color: 0x9b7261, roughness: 0.9 }));
-    palm.scale.set(1.15, 0.66, 0.82);
-    palm.position.set(0.31, -0.265, -0.75);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.075, 14), cuffMaterial);
+    cuff.rotation.z = -0.22; cuff.position.set(0.335, -0.285, -0.755); hand.add(cuff);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 12), skinMaterial);
+    palm.scale.set(1.08, 0.68, 0.92);
+    palm.position.set(0.34, -0.245, -0.805);
+    palm.castShadow = true;
     hand.add(palm);
-    const torchBody = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.058, 0.23, 9), new THREE.MeshStandardMaterial({ color: 0x25292a, metalness: 0.5, roughness: 0.52 }));
-    torchBody.rotation.x = Math.PI / 2.1;
-    torchBody.rotation.z = -0.18;
-    torchBody.position.set(0.39, -0.26, -0.83);
+    const flashlightBodyMaterial = new THREE.MeshStandardMaterial({ color: 0x171a1b, metalness: 0.68, roughness: 0.34 });
+    const flashlightGripMaterial = new THREE.MeshStandardMaterial({ color: 0x242729, metalness: 0.18, roughness: 0.82 });
+    const torchBody = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.31, 16), flashlightBodyMaterial);
+    torchBody.rotation.x = -Math.PI / 2;
+    torchBody.rotation.z = -0.12;
+    torchBody.position.set(0.405, -0.265, -0.91);
+    torchBody.castShadow = true;
     hand.add(torchBody);
-    const lensMaterial = new THREE.MeshStandardMaterial({ color: 0xffdfa0, emissive: 0xffb74d, emissiveIntensity: 0.85, side: THREE.DoubleSide });
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.043, 10), lensMaterial);
-    lens.position.set(0.39, -0.26, -0.96);
-    hand.add(lens);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.12, 16), flashlightGripMaterial);
+    grip.rotation.x = -Math.PI / 2; grip.position.set(0.405, -0.265, -0.78); hand.add(grip);
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.052, 0.075, 20), flashlightBodyMaterial);
+    bezel.rotation.x = -Math.PI / 2; bezel.position.set(0.405, -0.265, -1.095); hand.add(bezel);
+    const lensMaterial = new THREE.MeshStandardMaterial({ color: 0xffe8be, emissive: 0xffc36e, emissiveIntensity: 0.72, roughness: 0.2, metalness: 0.05, side: THREE.DoubleSide });
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.051, 20), lensMaterial);
+    lens.rotation.y = Math.PI; lens.position.set(0.405, -0.265, -1.135); hand.add(lens);
+    const bezelRing = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.009, 8, 24), flashlightGripMaterial);
+    bezelRing.position.set(0.405, -0.265, -1.137); hand.add(bezelRing);
+    const flashlightSwitch = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.028, 10), cuffMaterial);
+    flashlightSwitch.position.set(0.405, -0.205, -0.88); hand.add(flashlightSwitch);
+    for (let finger = 0; finger < 4; finger++) {
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), skinMaterial);
+      knuckle.position.set(0.31 + finger * 0.045, -0.205, -0.925);
+      knuckle.castShadow = true; hand.add(knuckle);
+      const segment = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.065, 3, 7), skinMaterial);
+      segment.rotation.z = Math.PI / 2;
+      segment.position.set(0.332 + finger * 0.045, -0.222, -0.945);
+      segment.castShadow = true; hand.add(segment);
+    }
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.075, 3, 8), skinMaterial);
+    thumb.rotation.z = -0.65; thumb.position.set(0.485, -0.248, -0.86); thumb.castShadow = true; hand.add(thumb);
     camera.add(hand);
     hand.visible = true;
-    const freeHand = new THREE.Group();
-    const freeSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.083, 0.3, 7), new THREE.MeshStandardMaterial({ color: 0x25212a, roughness: 0.96 }));
-    freeSleeve.rotation.z = 0.2; freeSleeve.position.set(-0.31, -0.42, -0.68); freeHand.add(freeSleeve);
-    const freePalm = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: 0x9b7261, roughness: 0.9 }));
-    freePalm.scale.set(1.1, 0.68, 0.82); freePalm.position.set(-0.31, -0.29, -0.72); freeHand.add(freePalm);
-    camera.add(freeHand);
-    freeHand.visible = true;
     const raycaster = new THREE.Raycaster();
     rayState.current = raycaster;
-    const ambient = new THREE.AmbientLight(0x68717e, 0.24);
+    const ambient = new THREE.AmbientLight(0x53606c, 0.16);
     scene.add(ambient);
+    const moonLight = new THREE.DirectionalLight(0x8293a3, 0.34);
+    moonLight.position.set(-24, 31, -18);
+    moonLight.target.position.set(0, 0, 0);
+    moonLight.castShadow = controlMode !== 'touch';
+    moonLight.shadow.mapSize.set(1024, 1024);
+    moonLight.shadow.camera.left = -39; moonLight.shadow.camera.right = 39;
+    moonLight.shadow.camera.top = 30; moonLight.shadow.camera.bottom = -30;
+    moonLight.shadow.camera.near = 1; moonLight.shadow.camera.far = 80;
+    moonLight.shadow.bias = -0.00018; moonLight.shadow.radius = 3;
+    scene.add(moonLight, moonLight.target);
     let roomIdNow: RoomId = LILY_BOOK_ROOM;
     let patrolDoorIndex = 0;
     let nextPatrolAt = 0;
@@ -1834,15 +1864,17 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       }
       const room = ROOMS[id];
       if (id === 'courtyard' || id === LILY_BOOK_ROOM) {
-        scene.background = new THREE.Color(0x02040a);
-        scene.fog = new THREE.FogExp2(0x050811, 0.025);
-        hemisphere.intensity = 0.34;
-        ambient.intensity = 0.1;
+        scene.background = new THREE.Color(0x070a0e);
+        scene.fog = new THREE.FogExp2(0x080b10, 0.014);
+        hemisphere.intensity = 0.22;
+        ambient.intensity = 0.09;
+        moonLight.visible = true;
       } else {
         scene.background = new THREE.Color(0x09090d);
         scene.fog = new THREE.FogExp2(0x09090d, 0.0105);
         hemisphere.intensity = 0.52;
         ambient.intensity = 0.24;
+        moonLight.visible = false;
       }
       const built = buildRoom(scene, id, stateRef.current.visited, stateRef.current.openDoors, language);
       group = built.group;
@@ -1954,8 +1986,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           const briefDrop = Math.sin(now * 0.005 + phase * 3) > 0.992 ? 0.18 : 1;
           object.intensity = baseIntensity * flutter * briefDrop;
         }
-        if (object.userData.lilyBook) object.position.y = 0.42 + Math.sin(now / 360 + object.position.x) * 0.07;
-        if (object.userData.lilyBattery) object.position.y = 0.38 + Math.sin(now / 310 + object.position.z) * 0.055;
         if (object.name.startsWith('door-leaf:') && Number.isFinite(object.userData.targetAngle)) {
           const targetAngle = Number(object.userData.targetAngle);
           const angleDelta = targetAngle - object.rotation.y;
@@ -1963,14 +1993,12 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         }
       });
       const lowBatteryMultiplier = 0.58 + 0.42 * (state.battery / 100);
-      flashlight.intensity = state.torchOn ? (32 + Math.sin(now / 210) * 0.65 - (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 18 : 0)) * lowBatteryMultiplier : 0;
-      fill.intensity = state.torchOn ? (state.sanity < 38 && Math.sin(now / 37) > 0.9 ? 0.15 : 1.15) * lowBatteryMultiplier : 0.08;
-      lensMaterial.emissiveIntensity = state.torchOn ? 0.85 * lowBatteryMultiplier : 0.02;
+      flashlight.intensity = state.torchOn ? (27 + Math.sin(now / 260) * 0.35 - (state.sanity < 38 && Math.sin(now / 41) > 0.94 ? 14 : 0)) * lowBatteryMultiplier : 0;
+      fill.intensity = state.torchOn ? (state.sanity < 38 && Math.sin(now / 41) > 0.94 ? 0.08 : 0.52) * lowBatteryMultiplier : 0.035;
+      lensMaterial.emissiveIntensity = state.torchOn ? 0.72 * lowBatteryMultiplier : 0.015;
       const handSway = Math.sin(now * (playerIsMoving ? (playerIsSprinting ? 0.018 : 0.012) : 0.0015));
       hand.position.set(handSway * (playerIsMoving ? 0.018 : 0.004), Math.abs(handSway) * (playerIsMoving ? 0.018 : 0.005), 0);
       hand.rotation.z = handSway * (playerIsMoving ? 0.025 : 0.008);
-      freeHand.position.set(-hand.position.x * 0.65, hand.position.y * 0.8, 0);
-      freeHand.rotation.z = -hand.rotation.z * 0.55;
       if (state.active && !state.paused) {
         if (state.roomId !== roomIdNow) loadRoom(state.roomId);
         let moveX = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
