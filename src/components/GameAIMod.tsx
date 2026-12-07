@@ -9,7 +9,7 @@ interface GameAIModProps {
   onSecretTetris: () => void;
 }
 
-type ChatMessage = { role: 'user' | 'assistant'; text: string; sources?: { title: string; uri: string }[] };
+type ChatMessage = { role: 'user' | 'assistant'; text: string; sources?: { title: string; uri: string }[]; gameMode?: boolean };
 type AgentServiceProblem = 'api-key' | 'unavailable' | null;
 type AgentProvider = 'server' | 'free' | null;
 
@@ -19,15 +19,18 @@ const COPY: Record<Language, {
   apiKeyMissing: string;
   placeholder: string; send: string; back: string; intro: string; offlineNote: string;
   freeOnline: string; freePrivacy: string;
+  chatMode: string; gameMode: string; gameModeHint: string; gamePlaceholder: string;
+  previewGame: string; hidePreview: string; copyHtml: string; codeCopied: string; copyFailed: string;
   unavailable: string; remember: string; remembered: string; secret: string;
 }> = {
   'pt-PT': {
     title: 'Mod IA do Jogo', subtitle: 'A tua companheira digital — curiosa, útil e ligeiramente suspeita.',
-    online: 'IA pronta', offline: 'Modo local · sem Internet', checking: 'A verificar ligação…', networkOnline: 'Internet ligada', networkOffline: 'Sem Internet', serviceUnavailable: 'IA online indisponível', serviceUnavailableNote: 'A Internet está ligada, mas nenhum serviço de IA online respondeu. Continuarei em modo local até ficar disponível.', apiKeyMissing: 'O servidor está online, mas falta configurar a chave Gemini nele.',
+    online: 'Google Gemini pronta', offline: 'Modo local · sem Internet', checking: 'A verificar ligação…', networkOnline: 'Internet ligada', networkOffline: 'Sem Internet', serviceUnavailable: 'IA online indisponível', serviceUnavailableNote: 'A Internet está ligada, mas nenhum serviço de IA online respondeu. Continuarei em modo local até ficar disponível.', apiKeyMissing: 'O servidor está online, mas falta configurar a chave Gemini nele.',
     placeholder: 'Pergunta algo, pede código ou uma ideia…', send: 'Enviar', back: 'Voltar',
     intro: 'Olá! Posso ajudar com perguntas, código, pesquisa na Web e ideias. Sem ligação, continuo por aqui com memória local e algumas piadas duvidosas. Escreve “lembra:” para me ensinares algo.',
     offlineNote: 'Offline: conversas e factos que me ensinares ficam guardados neste dispositivo. A pesquisa Web e as respostas avançadas só funcionam online.',
     freeOnline: 'IA grátis ativa · pesquisa rápida limitada', freePrivacy: 'Serviço gratuito externo: evita partilhar dados pessoais. A pesquisa gratuita pode não encontrar respostas para todos os temas.',
+    chatMode: 'Conversar', gameMode: 'Gerar jogo', gameModeHint: 'Descreve a ideia. A IA cria um mini-jogo HTML jogável e isolado.', gamePlaceholder: 'Descreve o jogo que queres criar…', previewGame: 'Pré-visualizar jogo', hidePreview: 'Fechar pré-visualização', copyHtml: 'Copiar HTML', codeCopied: 'HTML copiado.', copyFailed: 'Não foi possível copiar o HTML.',
     unavailable: 'Não consegui chegar à IA online. Vou responder em modo local por agora.',
     remember: 'Não tenho nenhuma memória guardada ainda. Diz “lembra: …” para me ensinares uma coisa.',
     remembered: 'Anotado na minha memória local. O meu cérebro cabe num telemóvel, mas está a esforçar-se.',
@@ -35,11 +38,12 @@ const COPY: Record<Language, {
   },
   'pt-BR': {
     title: 'Mod IA do Jogo', subtitle: 'Sua companheira digital — curiosa, útil e um pouquinho suspeita.',
-    online: 'IA pronta', offline: 'Modo local · sem Internet', checking: 'Verificando conexão…', networkOnline: 'Internet conectada', networkOffline: 'Sem Internet', serviceUnavailable: 'IA online indisponível', serviceUnavailableNote: 'A Internet está conectada, mas nenhum serviço de IA online respondeu. Continuarei no modo local até ficar disponível.', apiKeyMissing: 'O servidor está online, mas falta configurar a chave Gemini nele.',
+    online: 'Google Gemini ativo', offline: 'Modo local · sem Internet', checking: 'Verificando conexão…', networkOnline: 'Internet conectada', networkOffline: 'Sem Internet', serviceUnavailable: 'IA online indisponível', serviceUnavailableNote: 'A Internet está conectada, mas nenhum serviço de IA online respondeu. Continuarei no modo local até ficar disponível.', apiKeyMissing: 'O servidor está online, mas falta configurar a chave Gemini nele.',
     placeholder: 'Pergunte algo, peça código ou uma ideia…', send: 'Enviar', back: 'Voltar',
     intro: 'Oi! Posso ajudar com perguntas, código, pesquisa na web e ideias. Sem conexão, continuo por aqui com memória local e algumas piadas duvidosas. Escreva “lembra:” para me ensinar algo.',
     offlineNote: 'Offline: conversas e fatos que você me ensinar ficam salvos neste dispositivo. Pesquisa na web e respostas avançadas só funcionam online.',
     freeOnline: 'IA grátis ativa · pesquisa rápida limitada', freePrivacy: 'Serviço gratuito externo: evite compartilhar dados pessoais. A busca gratuita pode não encontrar respostas para todos os temas.',
+    chatMode: 'Conversar', gameMode: 'Gerar jogo', gameModeHint: 'Descreva a ideia. A IA cria um minijogo HTML jogável e isolado.', gamePlaceholder: 'Descreva o jogo que quer criar…', previewGame: 'Pré-visualizar jogo', hidePreview: 'Fechar pré-visualização', copyHtml: 'Copiar HTML', codeCopied: 'HTML copiado.', copyFailed: 'Não foi possível copiar o HTML.',
     unavailable: 'Não consegui acessar a IA online. Vou responder localmente por enquanto.',
     remember: 'Ainda não guardei nenhuma memória. Diga “lembra: …” para me ensinar algo.',
     remembered: 'Anotado na minha memória local. Meu cérebro cabe num celular, mas está se esforçando.',
@@ -47,11 +51,12 @@ const COPY: Record<Language, {
   },
   es: {
     title: 'Mod IA del Juego', subtitle: 'Tu compañera digital: curiosa, útil y un poco sospechosa.',
-    online: 'IA lista', offline: 'Modo local · sin Internet', checking: 'Comprobando conexión…', networkOnline: 'Internet conectada', networkOffline: 'Sin Internet', serviceUnavailable: 'IA en línea no disponible', serviceUnavailableNote: 'Internet está conectada, pero ningún servicio de IA respondió. Seguiré en modo local hasta que vuelva a estar disponible.', apiKeyMissing: 'El servidor está disponible, pero falta configurar la clave Gemini.',
+    online: 'Google Gemini lista', offline: 'Modo local · sin Internet', checking: 'Comprobando conexión…', networkOnline: 'Internet conectada', networkOffline: 'Sin Internet', serviceUnavailable: 'IA en línea no disponible', serviceUnavailableNote: 'Internet está conectada, pero ningún servicio de IA respondió. Seguiré en modo local hasta que vuelva a estar disponible.', apiKeyMissing: 'El servidor está disponible, pero falta configurar la clave Gemini.',
     placeholder: 'Pregunta algo, pide código o una idea…', send: 'Enviar', back: 'Volver',
     intro: '¡Hola! Puedo ayudar con preguntas, código, búsquedas web e ideas. Sin conexión, sigo aquí con memoria local y chistes dudosos. Escribe «recuerda:» para enseñarme algo.',
     offlineNote: 'Sin conexión: las conversaciones y los datos que me enseñes se guardan en este dispositivo. La búsqueda web y las respuestas avanzadas requieren conexión.',
     freeOnline: 'IA gratuita activa · búsqueda rápida limitada', freePrivacy: 'Servicio gratuito externo: no compartas datos personales. La búsqueda gratuita puede no encontrar respuestas para todos los temas.',
+    chatMode: 'Conversar', gameMode: 'Crear juego', gameModeHint: 'Describe la idea. La IA crea un minijuego HTML jugable y aislado.', gamePlaceholder: 'Describe el juego que quieres crear…', previewGame: 'Vista previa del juego', hidePreview: 'Cerrar vista previa', copyHtml: 'Copiar HTML', codeCopied: 'HTML copiado.', copyFailed: 'No se pudo copiar el HTML.',
     unavailable: 'No pude conectar con la IA en línea. Responderé localmente por ahora.',
     remember: 'Aún no guardé recuerdos. Escribe «recuerda: …» para enseñarme algo.',
     remembered: 'Anotado en mi memoria local. Mi cerebro cabe en un móvil, pero hace lo que puede.',
@@ -59,11 +64,12 @@ const COPY: Record<Language, {
   },
   fr: {
     title: 'Mod IA du Jeu', subtitle: 'Ta compagne numérique : curieuse, utile et légèrement suspecte.',
-    online: 'IA prête', offline: 'Mode local · sans Internet', checking: 'Vérification de la connexion…', networkOnline: 'Internet connecté', networkOffline: 'Pas d’Internet', serviceUnavailable: 'IA en ligne indisponible', serviceUnavailableNote: 'Internet est connecté, mais aucun service IA en ligne ne répond. Je reste en mode local jusqu’à son retour.', apiKeyMissing: 'Le serveur est en ligne, mais sa clé Gemini n’est pas configurée.',
+    online: 'Google Gemini prêt', offline: 'Mode local · sans Internet', checking: 'Vérification de la connexion…', networkOnline: 'Internet connecté', networkOffline: 'Pas d’Internet', serviceUnavailable: 'IA en ligne indisponible', serviceUnavailableNote: 'Internet est connecté, mais aucun service IA en ligne ne répond. Je reste en mode local jusqu’à son retour.', apiKeyMissing: 'Le serveur est en ligne, mais sa clé Gemini n’est pas configurée.',
     placeholder: 'Pose une question, demande du code ou une idée…', send: 'Envoyer', back: 'Retour',
     intro: 'Salut ! Je peux aider avec des questions, du code, des recherches Web et des idées. Hors ligne, je reste là avec ma mémoire locale et des blagues discutables. Écris « retiens : » pour m’apprendre quelque chose.',
     offlineNote: 'Hors ligne : les conversations et les faits appris restent sur cet appareil. La recherche Web et les réponses avancées nécessitent une connexion.',
     freeOnline: 'IA gratuite active · recherche rapide limitée', freePrivacy: 'Service externe gratuit : ne partage pas de données personnelles. La recherche gratuite peut ne pas trouver de réponse à tous les sujets.',
+    chatMode: 'Discuter', gameMode: 'Créer un jeu', gameModeHint: 'Décris ton idée. L’IA crée un mini-jeu HTML jouable et isolé.', gamePlaceholder: 'Décris le jeu que tu veux créer…', previewGame: 'Prévisualiser le jeu', hidePreview: 'Fermer l’aperçu', copyHtml: 'Copier le HTML', codeCopied: 'HTML copié.', copyFailed: 'Impossible de copier le HTML.',
     unavailable: 'Impossible de joindre l’IA en ligne. Je réponds localement pour le moment.',
     remember: 'Je n’ai encore rien mémorisé. Écris « retiens : … » pour m’apprendre quelque chose.',
     remembered: 'Noté dans ma mémoire locale. Mon cerveau tient dans un téléphone, mais il fait de son mieux.',
@@ -71,11 +77,12 @@ const COPY: Record<Language, {
   },
   en: {
     title: 'Game AI Mod', subtitle: 'Your digital sidekick: curious, helpful, and slightly suspicious.',
-    online: 'AI ready', offline: 'Local mode · no Internet', checking: 'Checking connection…', networkOnline: 'Internet connected', networkOffline: 'No Internet', serviceUnavailable: 'Online AI unavailable', serviceUnavailableNote: 'Internet is connected, but no online AI service responded. I will stay in local mode until one is available.', apiKeyMissing: 'The server is reachable, but its Gemini API key is not configured.',
+    online: 'Google Gemini ready', offline: 'Local mode · no Internet', checking: 'Checking connection…', networkOnline: 'Internet connected', networkOffline: 'No Internet', serviceUnavailable: 'Online AI unavailable', serviceUnavailableNote: 'Internet is connected, but no online AI service responded. I will stay in local mode until one is available.', apiKeyMissing: 'The server is reachable, but its Gemini API key is not configured.',
     placeholder: 'Ask a question, request code, or brainstorm…', send: 'Send', back: 'Back',
     intro: 'Hi! I can help with questions, code, web research, and ideas. Offline, I’m still here with local memory and questionable jokes. Type “remember:” to teach me something.',
     offlineNote: 'Offline: chats and facts you teach me stay on this device. Web search and advanced answers need a connection.',
     freeOnline: 'Free AI active · limited quick search', freePrivacy: 'Free external service: do not share personal data. Free search may not find answers for every topic.',
+    chatMode: 'Chat', gameMode: 'Generate game', gameModeHint: 'Describe your idea. The AI creates a playable, isolated HTML mini-game.', gamePlaceholder: 'Describe the game you want to create…', previewGame: 'Preview game', hidePreview: 'Close preview', copyHtml: 'Copy HTML', codeCopied: 'HTML copied.', copyFailed: 'Could not copy the HTML.',
     unavailable: 'I could not reach the online AI. I will answer locally for now.',
     remember: 'I have no saved memories yet. Type “remember: …” to teach me something.',
     remembered: 'Saved to my local memory. My brain fits in a phone, but it is doing its best.',
@@ -83,11 +90,12 @@ const COPY: Record<Language, {
   },
   it: {
     title: 'Mod IA del Gioco', subtitle: 'La tua compagna digitale: curiosa, utile e un po’ sospetta.',
-    online: 'IA pronta', offline: 'Modalità locale · senza Internet', checking: 'Verifica della connessione…', networkOnline: 'Internet connesso', networkOffline: 'Nessun Internet', serviceUnavailable: 'IA online non disponibile', serviceUnavailableNote: 'Internet è connesso, ma nessun servizio IA online ha risposto. Resto in modalità locale finché non sarà disponibile.', apiKeyMissing: 'Il server è raggiungibile, ma non è configurata la chiave API Gemini.',
+    online: 'Google Gemini pronta', offline: 'Modalità locale · senza Internet', checking: 'Verifica della connessione…', networkOnline: 'Internet connesso', networkOffline: 'Nessun Internet', serviceUnavailable: 'IA online non disponibile', serviceUnavailableNote: 'Internet è connesso, ma nessun servizio IA online ha risposto. Resto in modalità locale finché non sarà disponibile.', apiKeyMissing: 'Il server è raggiungibile, ma non è configurata la chiave API Gemini.',
     placeholder: 'Fai una domanda, chiedi codice o un’idea…', send: 'Invia', back: 'Indietro',
     intro: 'Ciao! Posso aiutarti con domande, codice, ricerche Web e idee. Offline resto qui con memoria locale e battute discutibili. Scrivi «ricorda:» per insegnarmi qualcosa.',
     offlineNote: 'Offline: chat e informazioni che mi insegni restano su questo dispositivo. Ricerca Web e risposte avanzate richiedono una connessione.',
     freeOnline: 'IA gratuita attiva · ricerca rapida limitata', freePrivacy: 'Servizio esterno gratuito: non condividere dati personali. La ricerca gratuita potrebbe non trovare risposte per tutti gli argomenti.',
+    chatMode: 'Chat', gameMode: 'Crea gioco', gameModeHint: 'Descrivi l’idea. L’IA crea un minigioco HTML giocabile e isolato.', gamePlaceholder: 'Descrivi il gioco che vuoi creare…', previewGame: 'Anteprima gioco', hidePreview: 'Chiudi anteprima', copyHtml: 'Copia HTML', codeCopied: 'HTML copiato.', copyFailed: 'Impossibile copiare l’HTML.',
     unavailable: 'Non riesco a raggiungere l’IA online. Per ora risponderò localmente.',
     remember: 'Non ho ancora ricordi salvati. Scrivi «ricorda: …» per insegnarmi qualcosa.',
     remembered: 'Salvato nella memoria locale. Il mio cervello sta in un telefono, ma ce la mette tutta.',
@@ -95,11 +103,12 @@ const COPY: Record<Language, {
   },
   'zh-CN': {
     title: '游戏 AI 模组', subtitle: '你的数字伙伴：好奇、乐于助人，还有一点可疑。',
-    online: 'AI 已就绪', offline: '本地模式 · 无互联网', checking: '正在检查连接…', networkOnline: '互联网已连接', networkOffline: '无互联网连接', serviceUnavailable: '在线 AI 不可用', serviceUnavailableNote: '互联网已连接，但没有在线 AI 服务响应。服务恢复前将继续使用本地模式。', apiKeyMissing: '服务器已连接，但尚未配置 Gemini API 密钥。',
+    online: 'Google Gemini 已就绪', offline: '本地模式 · 无互联网', checking: '正在检查连接…', networkOnline: '互联网已连接', networkOffline: '无互联网连接', serviceUnavailable: '在线 AI 不可用', serviceUnavailableNote: '互联网已连接，但没有在线 AI 服务响应。服务恢复前将继续使用本地模式。', apiKeyMissing: '服务器已连接，但尚未配置 Gemini API 密钥。',
     placeholder: '提问、请求代码或一起构思…', send: '发送', back: '返回',
     intro: '你好！我可以回答问题、协助编写代码、搜索网页和构思创意。离线时我也会用本地记忆陪你聊天，偶尔讲些冷笑话。输入“记住：”来教我新东西。',
     offlineNote: '离线时，你教我的内容和对话会保存在此设备上。网页搜索和高级回答需要联网。',
     freeOnline: '免费 AI 已启用 · 快速搜索有限', freePrivacy: '免费外部服务：请勿分享个人数据。免费搜索可能无法找到所有主题的答案。',
+    chatMode: '聊天', gameMode: '生成游戏', gameModeHint: '描述你的创意。AI 会创建可玩的隔离 HTML 小游戏。', gamePlaceholder: '描述你想创建的游戏…', previewGame: '预览游戏', hidePreview: '关闭预览', copyHtml: '复制 HTML', codeCopied: 'HTML 已复制。', copyFailed: '无法复制 HTML。',
     unavailable: '暂时无法连接在线 AI，我先用本地模式回答。',
     remember: '还没有保存的记忆。输入“记住：…”来教我新东西。',
     remembered: '已记入本地记忆。我的大脑装在手机里，不过还在努力。',
@@ -167,12 +176,25 @@ function needsWebResearch(prompt: string): boolean {
   return /(pesquis|procura|search|web|internet|not[ií]cia|news|atual|current|latest|today|hoje|agora|pre[cç]o|price|cotação|vers[aã]o|version|quem ganhou|who won)/i.test(prompt);
 }
 
+function extractGeneratedGame(text: string): string | null {
+  return text.match(/```html\s*([\s\S]*?)```/i)?.[1]?.trim() || null;
+}
+
+function sandboxGeneratedGame(html: string): string {
+  const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
+  if (/<head(?:\s[^>]*)?>/i.test(html)) return html.replace(/<head(?:\s[^>]*)?>/i, (head) => `${head}${policy}`);
+  if (/<html(?:\s[^>]*)?>/i.test(html)) return html.replace(/<html(?:\s[^>]*)?>/i, (root) => `${root}<head>${policy}<meta name="viewport" content="width=device-width,initial-scale=1"></head>`);
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${policy}</head><body>${html}</body></html>`;
+}
+
 export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecretTetris }) => {
   const copy = COPY[language] ?? COPY['pt-PT'];
   const storedMessages = readLocal<ChatMessage[]>(STORAGE_KEY, []);
   const [messages, setMessages] = useState<ChatMessage[]>(storedMessages.length ? storedMessages : [{ ...INITIAL_MESSAGES[0], text: copy.intro }]);
   const [memory, setMemory] = useState<string[]>(() => readLocal<string[]>(MEMORY_KEY, []));
   const [input, setInput] = useState('');
+  const [gameGenerationMode, setGameGenerationMode] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [checking, setChecking] = useState(true);
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator !== 'undefined' && detectInternetConnection());
   const [serviceReady, setServiceReady] = useState(false);
@@ -300,7 +322,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
     if (!text || sending) return;
     if (checking && text !== '1984') { setNotice(copy.checking); return; }
     setInput('');
-    const userMessage: ChatMessage = { role: 'user', text };
+    const userMessage: ChatMessage = { role: 'user', text, gameMode: gameGenerationMode };
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
     setNotice('');
@@ -321,27 +343,30 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
             nextMessages.slice(-12).map(({ role, text: messageText }) => ({ role, text: messageText })),
             LANGUAGE_NAMES[language] || 'Portuguese',
             webResearch,
+            gameGenerationMode,
           );
-          setMessages((current) => [...current, { role: 'assistant', text: result.text, sources: result.sources }]);
+          setMessages((current) => [...current, { role: 'assistant', text: result.text, sources: result.sources, gameMode: gameGenerationMode }]);
         } else {
           const response = await fetch(aiApiUrl('/api/assistant'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               language,
+              mode: gameGenerationMode ? 'game' : 'chat',
+              webResearch: needsWebResearch(text) ? await searchFreeWeb(text, aiApiUrl, true) : null,
               messages: nextMessages.slice(-18).map(({ role, text: messageText }) => ({ role, text: messageText })),
             }),
             signal: AbortSignal.timeout(45000),
           });
           const data = await response.json() as { text?: string; sources?: ChatMessage['sources']; error?: string };
           if (!response.ok || !data.text) throw new Error(data.error || 'assistant_unavailable');
-          setMessages((current) => [...current, { role: 'assistant', text: data.text!, sources: data.sources }]);
+          setMessages((current) => [...current, { role: 'assistant', text: data.text!, sources: data.sources, gameMode: gameGenerationMode }]);
         }
       } else {
         if (networkOnline) setNotice(serviceProblemText);
         const result = offlineReply(text, memory, copy);
         if (result.memory) setMemory((current) => [...current, result.memory!].slice(-80));
-        setMessages((current) => [...current, { role: 'assistant', text: result.text }]);
+        setMessages((current) => [...current, { role: 'assistant', text: result.text, gameMode: gameGenerationMode }]);
       }
     } catch {
       setNetworkOnline(detectInternetConnection());
@@ -351,11 +376,21 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
       setNotice(copy.unavailable);
       const result = offlineReply(text, memory, copy);
       if (result.memory) setMemory((current) => [...current, result.memory!].slice(-80));
-      setMessages((current) => [...current, { role: 'assistant', text: result.text }]);
+      setMessages((current) => [...current, { role: 'assistant', text: result.text, gameMode: gameGenerationMode }]);
     } finally {
       setSending(false);
     }
-  }, [checking, copy, input, language, memory, messages, networkOnline, onSecretTetris, provider, sending, serviceReady]);
+  }, [checking, copy, input, language, memory, messages, networkOnline, onSecretTetris, provider, sending, serviceReady, gameGenerationMode]);
+
+  const copyGeneratedHtml = async (html: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(html);
+      setNotice(copy.codeCopied);
+    } catch {
+      setNotice(copy.copyFailed);
+    }
+  };
 
   return (
     <main className="w-full h-[100dvh] bg-[#08070c] text-zinc-100 flex flex-col">
@@ -378,13 +413,23 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
 
       <section className="flex-1 min-h-0 w-full max-w-4xl mx-auto flex flex-col px-3 sm:px-6 py-3">
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1" aria-live="polite">
-          {provider === 'free' && <div className="mx-auto max-w-2xl text-center text-[10px] text-zinc-500 px-3">{copy.freePrivacy}</div>}
+          {provider && <div className="mx-auto max-w-2xl text-center text-[10px] text-zinc-500 px-3">{copy.freePrivacy}</div>}
           {!networkOnline ? <div className="mx-auto max-w-2xl text-center text-[11px] text-zinc-500 px-3">{copy.offlineNote}</div> : networkOnline && !serviceReady && !checking ? <div className="mx-auto max-w-2xl text-center text-[11px] text-amber-200/80 px-3">{serviceProblem === 'api-key' ? copy.apiKeyMissing : copy.serviceUnavailableNote}</div> : null}
           {notice && <div role="status" className="mx-auto max-w-2xl text-xs text-amber-200 bg-amber-950/40 border border-amber-800/50 px-3 py-2">{notice}</div>}
           {messages.map((message, index) => (
             <div key={`${index}-${message.role}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <article className={`max-w-[88%] sm:max-w-[78%] px-3.5 py-2.5 border whitespace-pre-wrap break-words text-sm leading-relaxed ${message.role === 'user' ? 'bg-purple-950/60 border-purple-700/60 text-purple-50' : 'bg-[#15121b] border-[#322b3a] text-zinc-100'}`}>
-                {message.text}
+                {message.gameMode && extractGeneratedGame(message.text) ? (
+                  <>
+                    {message.text.replace(/```html\s*[\s\S]*?```/i, '').trim() && <p>{message.text.replace(/```html\s*[\s\S]*?```/i, '').trim()}</p>}
+                    <pre className="mt-2 max-h-64 overflow-auto bg-black/50 border border-zinc-700 p-3 text-[11px] leading-relaxed"><code>{extractGeneratedGame(message.text)}</code></pre>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" onClick={() => setPreviewIndex(previewIndex === index ? null : index)} className="min-h-9 px-3 border border-cyan-700 bg-cyan-950/50 text-xs text-cyan-100">{previewIndex === index ? copy.hidePreview : copy.previewGame}</button>
+                      <button type="button" onClick={() => { const html = extractGeneratedGame(message.text); if (html) void copyGeneratedHtml(html); }} className="min-h-9 px-3 border border-zinc-600 bg-black/30 text-xs text-zinc-200">{copy.copyHtml}</button>
+                    </div>
+                    {previewIndex === index && <iframe title={copy.previewGame} sandbox="allow-scripts" srcDoc={sandboxGeneratedGame(extractGeneratedGame(message.text)!)} className="mt-3 w-full h-80 bg-white border border-zinc-600" />}
+                  </>
+                ) : message.text}
                 {message.sources?.length ? <ul className="mt-2 pt-2 border-t border-zinc-700/70 space-y-1">{message.sources.map((source) => <li key={source.uri}><a href={source.uri} target="_blank" rel="noreferrer" className="text-xs text-sky-300 underline underline-offset-2">{source.title || source.uri}</a></li>)}</ul> : null}
               </article>
             </div>
@@ -394,9 +439,14 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
         </div>
 
         <div className="shrink-0 mt-3 border-t border-[#292237] pt-3">
+          <div className="flex gap-2 mb-2">
+            <button type="button" onClick={() => setGameGenerationMode(false)} className={`min-h-9 px-3 border text-xs font-semibold ${!gameGenerationMode ? 'bg-purple-800/70 border-purple-400 text-white' : 'bg-[#15121b] border-[#393045] text-zinc-400'}`}>{copy.chatMode}</button>
+            <button type="button" onClick={() => setGameGenerationMode(true)} className={`min-h-9 px-3 border text-xs font-semibold ${gameGenerationMode ? 'bg-cyan-900/70 border-cyan-400 text-cyan-100' : 'bg-[#15121b] border-[#393045] text-zinc-400'}`}>{copy.gameMode}</button>
+          </div>
+          {gameGenerationMode && <p className="mb-2 text-[11px] text-cyan-200/80">{copy.gameModeHint}</p>}
           <form onSubmit={(event) => void send(event)} className="flex gap-2">
             <label className="sr-only" htmlFor="game-ai-input">{copy.placeholder}</label>
-            <input id="game-ai-input" value={input} onChange={(event) => setInput(event.target.value)} maxLength={4000} placeholder={copy.placeholder} disabled={sending} className="min-w-0 flex-1 min-h-12 bg-[#15121b] border border-[#393045] px-4 text-sm outline-none focus:border-purple-400" autoComplete="off" />
+            <input id="game-ai-input" value={input} onChange={(event) => setInput(event.target.value)} maxLength={4000} placeholder={gameGenerationMode ? copy.gamePlaceholder : copy.placeholder} disabled={sending} className="min-w-0 flex-1 min-h-12 bg-[#15121b] border border-[#393045] px-4 text-sm outline-none focus:border-purple-400" autoComplete="off" />
             <button type="submit" disabled={!input.trim() || sending} className="min-h-12 px-4 sm:px-6 flex items-center gap-2 bg-purple-800 hover:bg-purple-700 disabled:opacity-40 border border-purple-500 text-sm font-semibold"><Send className="w-4 h-4" /><span className="hidden sm:inline">{copy.send}</span></button>
           </form>
           <div className="flex items-center justify-between gap-2 pt-2 text-[10px] text-zinc-500"><span className="flex items-center gap-1"><MessageCircle className="w-3 h-3" />{memory.length} {language === 'en' ? 'local memories' : 'memórias locais'}</span>{networkOnline && serviceReady && <span className="flex items-center gap-1"><Globe2 className="w-3 h-3" />{provider === 'free' ? copy.freeOnline : language === 'en' ? 'Web search enabled' : 'Pesquisa Web ativa'}</span>}</div>
