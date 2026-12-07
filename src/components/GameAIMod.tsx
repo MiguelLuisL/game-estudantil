@@ -12,12 +12,13 @@ type ChatMessage = { role: 'user' | 'assistant'; text: string; sources?: { title
 
 const COPY: Record<Language, {
   title: string; subtitle: string; online: string; offline: string; checking: string;
+  networkOnline: string; networkOffline: string; serviceUnavailable: string; serviceUnavailableNote: string;
   placeholder: string; send: string; back: string; intro: string; offlineNote: string;
   unavailable: string; remember: string; remembered: string; secret: string;
 }> = {
   'pt-PT': {
     title: 'Mod IA do Jogo', subtitle: 'A tua companheira digital — curiosa, útil e ligeiramente suspeita.',
-    online: 'IA online', offline: 'Modo offline · memória local', checking: 'A verificar ligação…',
+    online: 'IA pronta', offline: 'Modo local · sem Internet', checking: 'A verificar ligação…', networkOnline: 'Internet ligada', networkOffline: 'Sem Internet', serviceUnavailable: 'Servidor IA indisponível', serviceUnavailableNote: 'A Internet está ligada, mas o servidor da IA não está configurado ou não respondeu. Vou continuar em modo local até o serviço estar disponível.',
     placeholder: 'Pergunta algo, pede código ou uma ideia…', send: 'Enviar', back: 'Voltar',
     intro: 'Olá! Posso ajudar com perguntas, código, pesquisa na Web e ideias. Sem ligação, continuo por aqui com memória local e algumas piadas duvidosas. Escreve “lembra:” para me ensinares algo.',
     offlineNote: 'Offline: conversas e factos que me ensinares ficam guardados neste dispositivo. A pesquisa Web e as respostas avançadas só funcionam online.',
@@ -28,7 +29,7 @@ const COPY: Record<Language, {
   },
   'pt-BR': {
     title: 'Mod IA do Jogo', subtitle: 'Sua companheira digital — curiosa, útil e um pouquinho suspeita.',
-    online: 'IA online', offline: 'Modo offline · memória local', checking: 'Verificando conexão…',
+    online: 'IA pronta', offline: 'Modo local · sem Internet', checking: 'Verificando conexão…', networkOnline: 'Internet conectada', networkOffline: 'Sem Internet', serviceUnavailable: 'Servidor de IA indisponível', serviceUnavailableNote: 'A Internet está conectada, mas o servidor da IA não está configurado ou não respondeu. Vou continuar no modo local até o serviço ficar disponível.',
     placeholder: 'Pergunte algo, peça código ou uma ideia…', send: 'Enviar', back: 'Voltar',
     intro: 'Oi! Posso ajudar com perguntas, código, pesquisa na web e ideias. Sem conexão, continuo por aqui com memória local e algumas piadas duvidosas. Escreva “lembra:” para me ensinar algo.',
     offlineNote: 'Offline: conversas e fatos que você me ensinar ficam salvos neste dispositivo. Pesquisa na web e respostas avançadas só funcionam online.',
@@ -39,7 +40,7 @@ const COPY: Record<Language, {
   },
   es: {
     title: 'Mod IA del Juego', subtitle: 'Tu compañera digital: curiosa, útil y un poco sospechosa.',
-    online: 'IA en línea', offline: 'Modo sin conexión · memoria local', checking: 'Comprobando conexión…',
+    online: 'IA lista', offline: 'Modo local · sin Internet', checking: 'Comprobando conexión…', networkOnline: 'Internet conectada', networkOffline: 'Sin Internet', serviceUnavailable: 'Servidor de IA no disponible', serviceUnavailableNote: 'Internet está conectada, pero el servidor de IA no está configurado o no respondió. Seguiré en modo local hasta que el servicio esté disponible.',
     placeholder: 'Pregunta algo, pide código o una idea…', send: 'Enviar', back: 'Volver',
     intro: '¡Hola! Puedo ayudar con preguntas, código, búsquedas web e ideas. Sin conexión, sigo aquí con memoria local y chistes dudosos. Escribe «recuerda:» para enseñarme algo.',
     offlineNote: 'Sin conexión: las conversaciones y los datos que me enseñes se guardan en este dispositivo. La búsqueda web y las respuestas avanzadas requieren conexión.',
@@ -50,7 +51,7 @@ const COPY: Record<Language, {
   },
   fr: {
     title: 'Mod IA du Jeu', subtitle: 'Ta compagne numérique : curieuse, utile et légèrement suspecte.',
-    online: 'IA en ligne', offline: 'Hors ligne · mémoire locale', checking: 'Vérification de la connexion…',
+    online: 'IA prête', offline: 'Mode local · sans Internet', checking: 'Vérification de la connexion…', networkOnline: 'Internet connecté', networkOffline: 'Pas d’Internet', serviceUnavailable: 'Serveur IA indisponible', serviceUnavailableNote: 'Internet est connecté, mais le serveur IA n’est pas configuré ou ne répond pas. Je reste en mode local jusqu’à ce que le service soit disponible.',
     placeholder: 'Pose une question, demande du code ou une idée…', send: 'Envoyer', back: 'Retour',
     intro: 'Salut ! Je peux aider avec des questions, du code, des recherches Web et des idées. Hors ligne, je reste là avec ma mémoire locale et des blagues discutables. Écris « retiens : » pour m’apprendre quelque chose.',
     offlineNote: 'Hors ligne : les conversations et les faits appris restent sur cet appareil. La recherche Web et les réponses avancées nécessitent une connexion.',
@@ -61,7 +62,7 @@ const COPY: Record<Language, {
   },
   en: {
     title: 'Game AI Mod', subtitle: 'Your digital sidekick: curious, helpful, and slightly suspicious.',
-    online: 'AI online', offline: 'Offline mode · local memory', checking: 'Checking connection…',
+    online: 'AI ready', offline: 'Local mode · no Internet', checking: 'Checking connection…', networkOnline: 'Internet connected', networkOffline: 'No Internet', serviceUnavailable: 'AI server unavailable', serviceUnavailableNote: 'Internet is connected, but the AI server is not configured or did not respond. I will stay in local mode until the service is available.',
     placeholder: 'Ask a question, request code, or brainstorm…', send: 'Send', back: 'Back',
     intro: 'Hi! I can help with questions, code, web research, and ideas. Offline, I’m still here with local memory and questionable jokes. Type “remember:” to teach me something.',
     offlineNote: 'Offline: chats and facts you teach me stay on this device. Web search and advanced answers need a connection.',
@@ -72,7 +73,7 @@ const COPY: Record<Language, {
   },
   it: {
     title: 'Mod IA del Gioco', subtitle: 'La tua compagna digitale: curiosa, utile e un po’ sospetta.',
-    online: 'IA online', offline: 'Modalità offline · memoria locale', checking: 'Verifica della connessione…',
+    online: 'IA pronta', offline: 'Modalità locale · senza Internet', checking: 'Verifica della connessione…', networkOnline: 'Internet connesso', networkOffline: 'Nessun Internet', serviceUnavailable: 'Server IA non disponibile', serviceUnavailableNote: 'Internet è connesso, ma il server IA non è configurato o non risponde. Resto in modalità locale finché il servizio non sarà disponibile.',
     placeholder: 'Fai una domanda, chiedi codice o un’idea…', send: 'Invia', back: 'Indietro',
     intro: 'Ciao! Posso aiutarti con domande, codice, ricerche Web e idee. Offline resto qui con memoria locale e battute discutibili. Scrivi «ricorda:» per insegnarmi qualcosa.',
     offlineNote: 'Offline: chat e informazioni che mi insegni restano su questo dispositivo. Ricerca Web e risposte avanzate richiedono una connessione.',
@@ -83,7 +84,7 @@ const COPY: Record<Language, {
   },
   'zh-CN': {
     title: '游戏 AI 模组', subtitle: '你的数字伙伴：好奇、乐于助人，还有一点可疑。',
-    online: 'AI 在线', offline: '离线模式 · 本地记忆', checking: '正在检查连接…',
+    online: 'AI 已就绪', offline: '本地模式 · 无互联网', checking: '正在检查连接…', networkOnline: '互联网已连接', networkOffline: '无互联网连接', serviceUnavailable: 'AI 服务器不可用', serviceUnavailableNote: '互联网已连接，但 AI 服务器尚未配置或没有响应。服务恢复前将继续使用本地模式。',
     placeholder: '提问、请求代码或一起构思…', send: '发送', back: '返回',
     intro: '你好！我可以回答问题、协助编写代码、搜索网页和构思创意。离线时我也会用本地记忆陪你聊天，偶尔讲些冷笑话。输入“记住：”来教我新东西。',
     offlineNote: '离线时，你教我的内容和对话会保存在此设备上。网页搜索和高级回答需要联网。',
@@ -132,6 +133,19 @@ function offlineReply(prompt: string, memories: string[], copy: (typeof COPY)[La
   return { text: funny[Math.floor(Math.random() * funny.length)] };
 }
 
+function detectInternetConnection(): boolean {
+  try {
+    const raw = window.androidNativeApp?.getNetworkInfo?.();
+    if (raw) {
+      const nativeStatus = JSON.parse(raw) as { connected?: unknown; internet?: unknown };
+      if (typeof nativeStatus.internet === 'boolean') return nativeStatus.internet;
+      if (typeof nativeStatus.connected === 'boolean') return nativeStatus.connected;
+    }
+  } catch { /* use browser signals outside the Android APK */ }
+  const connection = (navigator as Navigator & { connection?: { type?: string } }).connection;
+  return navigator.onLine && connection?.type !== 'none';
+}
+
 export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecretTetris }) => {
   const copy = COPY[language] ?? COPY['pt-PT'];
   const storedMessages = readLocal<ChatMessage[]>(STORAGE_KEY, []);
@@ -139,32 +153,74 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
   const [memory, setMemory] = useState<string[]>(() => readLocal<string[]>(MEMORY_KEY, []));
   const [input, setInput] = useState('');
   const [checking, setChecking] = useState(true);
-  const [online, setOnline] = useState(typeof navigator !== 'undefined' && navigator.onLine);
+  const [networkOnline, setNetworkOnline] = useState(() => typeof navigator !== 'undefined' && detectInternetConnection());
   const [serviceReady, setServiceReady] = useState(false);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    let disposed = false;
+    let checkingService = false;
+    const refreshNetwork = () => {
+      const connected = detectInternetConnection();
+      if (!disposed) {
+        setNetworkOnline(connected);
+        if (!connected) setServiceReady(false);
+      }
+      return connected;
+    };
     const checkService = async () => {
-      setOnline(navigator.onLine);
-      if (!navigator.onLine) { setChecking(false); setServiceReady(false); return; }
-      try {
-        const response = await fetch(aiApiUrl('/api/assistant/status'), { signal: AbortSignal.timeout(3500) });
-        const status = await response.json() as { configured?: boolean };
-        setServiceReady(Boolean(response.ok && status.configured));
-      } catch {
+      if (checkingService || disposed) return;
+      const connected = refreshNetwork();
+      if (!connected) {
         setServiceReady(false);
-      } finally {
         setChecking(false);
+        return;
+      }
+      checkingService = true;
+      try {
+        const response = await fetch(aiApiUrl('/api/assistant/status'), { signal: AbortSignal.timeout(4500), cache: 'no-store' });
+        const status = await response.json() as { configured?: boolean };
+        const stillConnected = detectInternetConnection();
+        if (!disposed) {
+          setNetworkOnline(stillConnected);
+          setServiceReady(Boolean(stillConnected && response.ok && status.configured));
+        }
+      } catch {
+        if (!disposed) setServiceReady(false);
+      } finally {
+        checkingService = false;
+        if (!disposed) setChecking(false);
       }
     };
-    const handleOnline = () => { setOnline(true); void checkService(); };
-    const handleOffline = () => { setOnline(false); setServiceReady(false); setChecking(false); };
+    const handleNetworkChange = () => { void checkService(); };
+    const handleOffline = () => {
+      setNetworkOnline(false);
+      setServiceReady(false);
+      setChecking(false);
+    };
+    const connection = (navigator as Navigator & { connection?: EventTarget }).connection;
     void checkService();
-    window.addEventListener('online', handleOnline);
+    window.addEventListener('online', handleNetworkChange);
     window.addEventListener('offline', handleOffline);
-    return () => { window.removeEventListener('online', handleOnline); window.removeEventListener('offline', handleOffline); };
+    window.addEventListener('native-network-change', handleNetworkChange);
+    window.addEventListener('focus', handleNetworkChange);
+    document.addEventListener('visibilitychange', handleNetworkChange);
+    connection?.addEventListener('change', handleNetworkChange);
+    const networkPoll = window.setInterval(refreshNetwork, 2000);
+    const servicePoll = window.setInterval(() => { void checkService(); }, 15000);
+    return () => {
+      disposed = true;
+      window.clearInterval(networkPoll);
+      window.clearInterval(servicePoll);
+      window.removeEventListener('online', handleNetworkChange);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('native-network-change', handleNetworkChange);
+      window.removeEventListener('focus', handleNetworkChange);
+      document.removeEventListener('visibilitychange', handleNetworkChange);
+      connection?.removeEventListener('change', handleNetworkChange);
+    };
   }, []);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, sending]);
@@ -178,6 +234,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
     event?.preventDefault();
     const text = input.trim();
     if (!text || sending) return;
+    if (checking && text !== '1984') { setNotice(copy.checking); return; }
     setInput('');
     const userMessage: ChatMessage = { role: 'user', text };
     const nextMessages = [...messages, userMessage];
@@ -192,7 +249,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
 
     setSending(true);
     try {
-      if (online && serviceReady) {
+      if (networkOnline && serviceReady) {
         const response = await fetch(aiApiUrl('/api/assistant'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -206,11 +263,14 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
         if (!response.ok || !data.text) throw new Error(data.error || 'assistant_unavailable');
         setMessages((current) => [...current, { role: 'assistant', text: data.text!, sources: data.sources }]);
       } else {
+        if (networkOnline) setNotice(copy.serviceUnavailable);
         const result = offlineReply(text, memory, copy);
         if (result.memory) setMemory((current) => [...current, result.memory!].slice(-80));
         setMessages((current) => [...current, { role: 'assistant', text: result.text }]);
       }
     } catch {
+      setNetworkOnline(detectInternetConnection());
+      setServiceReady(false);
       setNotice(copy.unavailable);
       const result = offlineReply(text, memory, copy);
       if (result.memory) setMemory((current) => [...current, result.memory!].slice(-80));
@@ -218,7 +278,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
     } finally {
       setSending(false);
     }
-  }, [copy, input, language, memory, messages, onSecretTetris, online, sending, serviceReady]);
+  }, [checking, copy, input, language, memory, messages, networkOnline, onSecretTetris, sending, serviceReady]);
 
   return (
     <main className="w-full h-[100dvh] bg-[#08070c] text-zinc-100 flex flex-col">
@@ -228,15 +288,20 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
           <div className="w-10 h-10 rounded-full bg-purple-950 border border-purple-500/60 flex items-center justify-center"><Bot className="w-5 h-5 text-purple-200" /></div>
           <div className="min-w-0"><h1 className="font-display text-xl sm:text-2xl truncate">{copy.title}</h1><p className="text-xs text-zinc-400 truncate">{copy.subtitle}</p></div>
         </div>
-        <div className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 text-xs border ${online && serviceReady ? 'text-emerald-200 border-emerald-800 bg-emerald-950/40' : 'text-amber-200 border-amber-900 bg-amber-950/35'}`}>
-          {online && serviceReady ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-          <span>{checking ? copy.checking : online && serviceReady ? copy.online : copy.offline}</span>
+        <div className="shrink-0 flex flex-col items-end gap-1">
+          <div className={`flex items-center gap-1.5 border px-2 py-1 text-[10px] sm:text-xs ${networkOnline ? 'text-emerald-200 border-emerald-800 bg-emerald-950/40' : 'text-zinc-300 border-zinc-700 bg-zinc-900/60'}`}>
+            {networkOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+            <span>{checking ? copy.checking : networkOnline ? copy.networkOnline : copy.networkOffline}</span>
+          </div>
+          <div className={`text-[9px] sm:text-[10px] ${serviceReady ? 'text-emerald-300' : networkOnline ? 'text-amber-300' : 'text-zinc-500'}`}>
+            {serviceReady ? copy.online : networkOnline ? copy.serviceUnavailable : copy.offline}
+          </div>
         </div>
       </header>
 
       <section className="flex-1 min-h-0 w-full max-w-4xl mx-auto flex flex-col px-3 sm:px-6 py-3">
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1" aria-live="polite">
-          {!online || !serviceReady ? <div className="mx-auto max-w-2xl text-center text-[11px] text-zinc-500 px-3">{copy.offlineNote}</div> : null}
+          {!networkOnline ? <div className="mx-auto max-w-2xl text-center text-[11px] text-zinc-500 px-3">{copy.offlineNote}</div> : networkOnline && !serviceReady && !checking ? <div className="mx-auto max-w-2xl text-center text-[11px] text-amber-200/80 px-3">{copy.serviceUnavailableNote}</div> : null}
           {notice && <div role="status" className="mx-auto max-w-2xl text-xs text-amber-200 bg-amber-950/40 border border-amber-800/50 px-3 py-2">{notice}</div>}
           {messages.map((message, index) => (
             <div key={`${index}-${message.role}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -256,7 +321,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
             <input id="game-ai-input" value={input} onChange={(event) => setInput(event.target.value)} maxLength={4000} placeholder={copy.placeholder} disabled={sending} className="min-w-0 flex-1 min-h-12 bg-[#15121b] border border-[#393045] px-4 text-sm outline-none focus:border-purple-400" autoComplete="off" />
             <button type="submit" disabled={!input.trim() || sending} className="min-h-12 px-4 sm:px-6 flex items-center gap-2 bg-purple-800 hover:bg-purple-700 disabled:opacity-40 border border-purple-500 text-sm font-semibold"><Send className="w-4 h-4" /><span className="hidden sm:inline">{copy.send}</span></button>
           </form>
-          <div className="flex items-center justify-between gap-2 pt-2 text-[10px] text-zinc-500"><span className="flex items-center gap-1"><MessageCircle className="w-3 h-3" />{memory.length} {language === 'en' ? 'local memories' : 'memórias locais'}</span>{online && serviceReady && <span className="flex items-center gap-1"><Globe2 className="w-3 h-3" />{language === 'en' ? 'Web search enabled' : 'Pesquisa Web ativa'}</span>}</div>
+          <div className="flex items-center justify-between gap-2 pt-2 text-[10px] text-zinc-500"><span className="flex items-center gap-1"><MessageCircle className="w-3 h-3" />{memory.length} {language === 'en' ? 'local memories' : 'memórias locais'}</span>{networkOnline && serviceReady && <span className="flex items-center gap-1"><Globe2 className="w-3 h-3" />{language === 'en' ? 'Web search enabled' : 'Pesquisa Web ativa'}</span>}</div>
         </div>
       </section>
     </main>
