@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ArrowLeft, Eye, Flashlight, Pause, Play, RotateCcw } from 'lucide-react';
 import { ROOMS } from '../game/worldData';
+import { isVisibleToRaycast } from '../game/sceneInteraction';
 import { canLilyBookOccupy, collectLilyBook, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_IDS, LILY_BATTERY_TOTAL, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../game/lily3dData';
 import { soundEngine } from '../audio/soundEngine';
 import { ControlMode, Language, RoomDefinition, RoomId, WorldProp } from '../types/game';
@@ -1438,7 +1439,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const camera = cameraState.current;
     if (!camera || !rayState.current) return;
     rayState.current.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const hit = rayState.current.intersectObjects(roomGroupState.current?.children ?? [], true).find((h) => h.distance < 3.4 && h.object.userData.prop);
+    const hit = rayState.current.intersectObjects(roomGroupState.current?.children ?? [], true).find((h) => {
+      if (h.distance >= 3.4 || !h.object.userData.prop || !isVisibleToRaycast(h.object, roomGroupState.current)) return false;
+      const targetProp = h.object.userData.prop as WorldProp;
+      const targetAction = targetProp.interactId ?? '';
+      if ((targetAction.startsWith('lily_book_') || targetAction.startsWith('lily_battery_')) && game.items.has(targetAction)) return false;
+      const storyItem = STORY_PICKUP_ITEMS[targetAction];
+      return !storyItem || !game.items.has(storyItem);
+    });
     // Aim at a visible prop first; only use the nearby doorway when no prop is targeted.
     if (!hit && closestDoor) {
       const { door } = closestDoor;

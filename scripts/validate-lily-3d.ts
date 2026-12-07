@@ -1,11 +1,21 @@
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { ROOMS } from '../src/game/worldData';
+import { isVisibleToRaycast } from '../src/game/sceneInteraction';
 import { canLilyBookOccupy, collectLilyBook, findLilyBookSpot, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_IDS, LILY_BATTERY_TOTAL, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../src/game/lily3dData';
 import type { RoomId } from '../src/types/game';
 
 const failures: string[] = [];
 const gameSource = readFileSync(new URL('../src/components/ThreeDModGame.tsx', import.meta.url), 'utf8');
 const audioSource = readFileSync(new URL('../src/audio/soundEngine.ts', import.meta.url), 'utf8');
+if (!gameSource.includes('isVisibleToRaycast(h.object, roomGroupState.current)') || !gameSource.includes('game.items.has(targetAction)') || !gameSource.includes('game.items.has(storyItem)')) failures.push('Interaction raycasts do not ignore hidden or already-collected pickup objects.');
+const raycastRoot = new THREE.Group();
+const raycastParent = new THREE.Group();
+const raycastMesh = new THREE.Mesh();
+raycastRoot.add(raycastParent); raycastParent.add(raycastMesh);
+if (!isVisibleToRaycast(raycastMesh, raycastRoot)) failures.push('Visible pickup meshes are not recognized as interactable.');
+raycastParent.visible = false;
+if (isVisibleToRaycast(raycastMesh, raycastRoot)) failures.push('Invisible collected pickup meshes still block interaction raycasts.');
 if (!gameSource.includes('const startRoom = LILY_BOOK_ROOM;') || !gameSource.includes('const initialRoom = ROOMS[LILY_BOOK_ROOM];')) {
   failures.push('Lily does not start in the courtyard.');
 }
