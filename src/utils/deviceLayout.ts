@@ -6,14 +6,15 @@ import {
   DualScreenMode,
 } from '../types/game';
 import {
-  DUAL_SCREEN_DEVICE_PRESETS,
   isPresentationDisplayAvailable,
-  probePresentationAvailability,
   subscribeCompanionConnection,
   subscribePresentationAvailability,
 } from './dualScreenBridge';
 import { detectPlatformOS, getPlatformOSLabel, PlatformOS } from './usePWA';
 import { getLayoutFromAvailableViewport } from './viewportSizeClass';
+import { resolveDualScreenInfo, type DualScreenInfo } from './dualScreenLayout';
+export { resolveDualScreenInfo } from './dualScreenLayout';
+export type { DualScreenInfo } from './dualScreenLayout';
 
 export type ScreenOrientation = 'portrait' | 'landscape';
 
@@ -63,6 +64,11 @@ function notifyMultiScreenListeners(): void {
       cb();
     } catch {}
   });
+}
+
+function subscribeMultiScreenChanges(listener: () => void): () => void {
+  multiScreenListeners.add(listener);
+  return () => { multiScreenListeners.delete(listener); };
 }
 
 export async function probeMultiScreenDisplays(requestIfNeeded = false): Promise<boolean> {
@@ -123,24 +129,6 @@ export async function probeMultiScreenDisplays(requestIfNeeded = false): Promise
   } catch {
     return Boolean((window.screen as Screen & { isExtended?: boolean } | undefined)?.isExtended);
   }
-}
-
-export interface DualScreenInfo {
-  detected: boolean;
-  active: boolean;
-  mode: DualScreenMode;
-  deviceProfile: DualScreenDeviceProfile;
-  orientation: 'vertical' | 'horizontal';
-  handheldModel: string | null;
-  topPanePx: number;
-  hingePx: number;
-  bottomPanePx: number;
-  isCompactHandheld: boolean;
-  screenCount: number;
-  isExtendedScreen: boolean;
-  presentationAvailable: boolean;
-  companionConnected: boolean;
-  externalDisplayActive: boolean;
 }
 
 export function isDualCompanionWindow(): boolean {
@@ -400,17 +388,27 @@ export function detectDeviceMetrics(): ViewportMetrics {
   const osLabel = getPlatformOSLabel(os, layout === 'tablet');
   const orientation: ScreenOrientation = width >= height ? 'landscape' : 'portrait';
 
-  const handheldModel: string | null = null;
-  const isCompactHandheld = false;
-  const hasSpannedSegments = false;
-  const isVerticalSpannedSegments = false;
-  const dualScreenDetected = false;
-  const isDualScreenHandheld = false;
-  const dualOrientation: 'vertical' | 'horizontal' = 'vertical';
-  const segmentHingeGap = 0;
-  const segmentTopHeight = height;
-  const segmentBottomHeight = 0;
-  const screenCount = 1;
+  const handheldModel = detectHandheldModelName(sig.ua, sig.uaModel);
+  const isCompactHandheld = isCompactHandheldResolution(width, height) && (layout === 'smartphone' || layout === 'tablet' || Boolean(handheldModel));
+  const hasSpannedSegments = sig.segments.length >= 2 || sig.cssDualVertical || sig.cssDualHorizontal || sig.cssFoldVertical || sig.cssFoldHorizontal;
+  const isVerticalSpannedSegments = sig.cssDualHorizontal || sig.cssFoldHorizontal || (sig.segments.length >= 2 && Math.abs(sig.segments[1].top - sig.segments[0].top) > Math.abs(sig.segments[1].left - sig.segments[0].left));
+  const dualScreenDetected = hasSpannedSegments || Boolean(handheldModel) || sig.screenExtended || sig.externalScreenCount >= 2;
+  const isDualScreenHandheld = hasSpannedSegments || Boolean(handheldModel);
+  const dualOrientation: 'vertical' | 'horizontal' = isVerticalSpannedSegments ? 'vertical' : 'horizontal';
+  let segmentTopHeight = height;
+  let segmentBottomHeight = 0;
+  let segmentHingeGap = 0;
+  if (sig.segments.length >= 2 && isVerticalSpannedSegments) {
+    const ordered = [...sig.segments].sort((a, b) => a.top - b.top);
+    segmentTopHeight = Math.max(1, Math.round(ordered[0].height));
+    segmentBottomHeight = Math.max(1, Math.round(ordered[1].height));
+    segmentHingeGap = Math.max(0, Math.round(ordered[1].top - (ordered[0].top + ordered[0].height)));
+  } else if (hasSpannedSegments && isVerticalSpannedSegments) {
+    segmentTopHeight = Math.round(height * 0.5);
+    segmentBottomHeight = height - segmentTopHeight;
+    segmentHingeGap = 8;
+  }
+  const screenCount = Math.max(1, sig.externalScreenCount, sig.segments.length >= 2 || sig.cssDualVertical || sig.cssDualHorizontal || sig.cssFoldVertical || sig.cssFoldHorizontal ? 2 : handheldModel ? 2 : 1);
 
   const isTouchDevice =
     sig.coarsePrimary ||
@@ -443,7 +441,7 @@ export function detectDeviceMetrics(): ViewportMetrics {
     segmentHingeGap,
     segmentBottomHeight,
     screenCount,
-    isExtendedScreen: false,
+    isExtendedScreen: sig.screenExtended,
     recommendedControlMode,
   };
 }
@@ -517,6 +515,11 @@ export function useViewportLayout(): ViewportMetrics {
     };
 
     sync();
+    const unsubscribeMultiScreen = subscribeMultiScreenChanges(sync);
+    if (!autoProbeAttempted) {
+      autoProbeAttempted = true;
+      void probeMultiScreenDisplays(false).then(sync).catch(() => undefined);
+    }
     window.addEventListener('resize', sync);
     window.addEventListener('orientationchange', sync);
     window.visualViewport?.addEventListener('resize', sync);
@@ -528,6 +531,7 @@ export function useViewportLayout(): ViewportMetrics {
     fineMq?.addEventListener?.('change', sync);
 
     return () => {
+      unsubscribeMultiScreen();
       window.removeEventListener('resize', sync);
       window.removeEventListener('orientationchange', sync);
       window.visualViewport?.removeEventListener('resize', sync);
@@ -538,43 +542,6 @@ export function useViewportLayout(): ViewportMetrics {
   }, []);
 
   return metrics;
-}
-
-function mapHandheldModelToPresetKey(
-  handheldModel: string | null
-): Exclude<DualScreenDeviceProfile, 'auto'> | null {
-  if (!handheldModel) return null;
-  if (/AYN/i.test(handheldModel)) return 'ayn_thor';
-  if (/Retroid/i.test(handheldModel)) return 'retroid_duo';
-  if (/RG\s*DDS/i.test(handheldModel)) return 'anbernic_rg_dds';
-  if (/RG\s*DS/i.test(handheldModel)) return 'anbernic_rg_ds';
-  return null;
-}
-
-export function resolveDualScreenInfo(
-  metrics: ViewportMetrics,
-  _mode: DualScreenMode = 'single',
-  _companionConnected = false,
-  _deviceProfile: DualScreenDeviceProfile = 'auto',
-  _presentationAvailable = false
-): DualScreenInfo {
-  return {
-    detected: false,
-    active: false,
-    mode: 'single',
-    deviceProfile: 'auto',
-    orientation: 'vertical',
-    handheldModel: null,
-    topPanePx: metrics.height,
-    hingePx: 0,
-    bottomPanePx: 0,
-    isCompactHandheld: false,
-    screenCount: 1,
-    isExtendedScreen: false,
-    presentationAvailable: false,
-    companionConnected: false,
-    externalDisplayActive: false,
-  };
 }
 
 const DEFAULT_DUAL_SCREEN_INFO: DualScreenInfo = {

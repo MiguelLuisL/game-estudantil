@@ -32,7 +32,7 @@ export const LILY_BATTERY_TOTAL = 5;
 export const LILY_BATTERY_IDS = Array.from({ length: LILY_BATTERY_TOTAL }, (_, index) =>
   `lily_battery_${String(index + 1).padStart(2, '0')}`,
 );
-const WORLD_SCALE = 0.62;
+const WORLD_SCALE = 0.58;
 const CLEARANCE_RADIUS = 0.34;
 const PROP_CLEARANCE = 0.25;
 

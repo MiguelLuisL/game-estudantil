@@ -8,7 +8,10 @@ import type { RoomId } from '../src/types/game';
 const failures: string[] = [];
 const gameSource = readFileSync(new URL('../src/components/ThreeDModGame.tsx', import.meta.url), 'utf8');
 const audioSource = readFileSync(new URL('../src/audio/soundEngine.ts', import.meta.url), 'utf8');
+const lilyDataSource = readFileSync(new URL('../src/game/lily3dData.ts', import.meta.url), 'utf8');
 if (!gameSource.includes('isVisibleToRaycast(h.object, roomGroupState.current)') || !gameSource.includes('game.items.has(targetAction)') || !gameSource.includes('game.items.has(storyItem)')) failures.push('Interaction raycasts do not ignore hidden or already-collected pickup objects.');
+if (!gameSource.includes('webglcontextlost') || !gameSource.includes('A atualização 3D foi interrompida') || !gameSource.includes('setWebglErrorReason')) failures.push('The 3D renderer does not surface graphics-context loss and frame-loop errors.');
+if (!gameSource.includes('const SCALE = 0.58;') || !lilyDataSource.includes('const WORLD_SCALE = 0.58;')) failures.push('The reduced 3D scale is inconsistent between the world and gameplay collision data.');
 const raycastRoot = new THREE.Group();
 const raycastParent = new THREE.Group();
 const raycastMesh = new THREE.Mesh();
@@ -76,7 +79,7 @@ else {
   const startIndex = startRow * gridColumns + startColumn;
   const canWalk = (column: number, row: number) => {
     const x = column / 2; const y = row / 2;
-    return canLilyBookOccupy(courtyard, solids, (x - courtyard.width / 2) * 0.62, (y - courtyard.height / 2) * 0.62);
+    return canLilyBookOccupy(courtyard, solids, (x - courtyard.width / 2) * 0.58, (y - courtyard.height / 2) * 0.58);
   };
   let queueRead = 0; let queueWrite = 0;
   if (canWalk(startColumn, startRow)) { reachable[startIndex] = 1; queue[queueWrite++] = startIndex; }
@@ -116,21 +119,21 @@ else {
     spots.forEach((spot) => { booksPerArea[(spot.x >= courtyard.width / 2 ? 1 : 0) + (spot.y >= courtyard.height / 2 ? 2 : 0)]++; });
     if (booksPerArea.some((count) => count < 3)) failures.push(`Seed ${seedIndex} did not distribute at least three books to every yard area (${booksPerArea.join('/')}).`);
     for (const spot of spots) {
-      const x = (spot.x - courtyard.width / 2) * 0.62;
-      const z = (spot.y - courtyard.height / 2) * 0.62;
+      const x = (spot.x - courtyard.width / 2) * 0.58;
+      const z = (spot.y - courtyard.height / 2) * 0.58;
       if (!canLilyBookOccupy(courtyard, solids, x, z)) failures.push(`Seed ${seedIndex} generated a book spot intersecting a prop, wall, or floor void.`);
       if (courtyard.floorZones?.some((zone) => zone.style === 'asphalt' && spot.x >= zone.x && spot.x < zone.x + zone.w && spot.y >= zone.y && spot.y < zone.y + zone.h)) failures.push(`Seed ${seedIndex} placed a book in the road instead of the schoolyard.`);
       const nearestCover = solids.reduce((nearest, prop) => {
         const dx = Math.max(0, Math.abs(spot.x - (prop.x + prop.w / 2)) - prop.w * 0.39);
         const dy = Math.max(0, Math.abs(spot.y - (prop.y + prop.h / 2)) - prop.h * 0.39);
-        return Math.min(nearest, Math.hypot(dx, dy) * 0.62);
+        return Math.min(nearest, Math.hypot(dx, dy) * 0.58);
       }, Number.POSITIVE_INFINITY);
       if (nearestCover > 2.11) failures.push(`Seed ${seedIndex} placed a book out in the open (${nearestCover.toFixed(2)}m from cover).`);
     }
     for (let first = 0; first < spots.length; first++) {
       for (let second = first + 1; second < spots.length; second++) {
-        const dx = (spots[first].x - spots[second].x) * 0.62;
-        const dz = (spots[first].y - spots[second].y) * 0.62;
+        const dx = (spots[first].x - spots[second].x) * 0.58;
+        const dz = (spots[first].y - spots[second].y) * 0.58;
         if (Math.hypot(dx, dz) < 0.94) failures.push(`Seed ${seedIndex} placed books too close together (${first + 1}, ${second + 1}).`);
       }
     }
@@ -164,8 +167,8 @@ if (LILY_BATTERY_IDS.length !== LILY_BATTERY_TOTAL || new Set(LILY_BATTERY_IDS).
 const pickupLayout = findLilyBookSpots(courtyard, courtyard.props.filter((prop) => prop.solid), LILY_BOOK_TOTAL + LILY_BATTERY_TOTAL, () => 0.5);
 if (pickupLayout.length !== LILY_BOOK_TOTAL + LILY_BATTERY_TOTAL) failures.push('The outdoor map cannot fit all books and flashlight batteries in collision-free cover.');
 for (const spot of pickupLayout.slice(LILY_BOOK_TOTAL)) {
-  const x = (spot.x - courtyard.width / 2) * 0.62;
-  const z = (spot.y - courtyard.height / 2) * 0.62;
+  const x = (spot.x - courtyard.width / 2) * 0.58;
+  const z = (spot.y - courtyard.height / 2) * 0.58;
   if (!canLilyBookOccupy(courtyard, courtyard.props.filter((prop) => prop.solid), x, z)) failures.push('An outdoor flashlight battery spot intersects a solid prop.');
 }
 

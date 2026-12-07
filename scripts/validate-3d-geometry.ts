@@ -3,7 +3,7 @@ import { ROOMS } from '../src/game/worldData';
 import type { RoomDefinition } from '../src/types/game';
 
 // Keep in sync with ThreeDModGame's metric world scale and capsule collision radius.
-const SCALE = 0.62;
+const SCALE = 0.58;
 const PLAYER_RADIUS = 0.26;
 const failures: string[] = [];
 type OpeningSide = 'west' | 'east' | 'north' | 'south' | 'inner';

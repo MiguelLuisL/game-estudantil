@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowLeft, Eye, Flashlight, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Eye, Flashlight, Monitor, Pause, Play, RotateCcw } from 'lucide-react';
+import { probeMultiScreenDisplays, useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { DUAL_SCREEN_DEVICE_PRESETS } from '../utils/dualScreenBridge';
 import { ROOMS } from '../game/worldData';
 import { isVisibleToRaycast } from '../game/sceneInteraction';
 import { canLilyBookOccupy, collectLilyBook, findLilyBookSpots, getHunterStepToward, getLilyBreathIntensity, getLilyHunterSpeed, getLilyHunterVisionRange, LILY_BATTERY_IDS, LILY_BATTERY_TOTAL, LILY_BOOK_IDS, LILY_BOOK_ROOM, LILY_BOOK_TOTAL } from '../game/lily3dData';
@@ -16,7 +18,7 @@ interface ThreeDModGameProps {
   playerName: string;
 }
 
-const SCALE = 0.62;
+const SCALE = 0.58;
 const WALL_HEIGHT = 3.25;
 const PLAYER_HEIGHT = 1.68;
 const doorStateId = (roomId: RoomId, doorId: string) => `${roomId}:${doorId}`;
@@ -36,6 +38,9 @@ const STORY_PICKUP_ITEMS: Readonly<Record<string, string>> = {
   secret_3_flashlight: 'flashlight_battery', es_sec1_flashlight: 'flashlight_battery_2',
 };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+function disposeMaterial(material: THREE.Material): void {
+  material.dispose();
+}
 const roomPoint = (x: number, y: number, w: number, h: number, room: RoomDefinition) => ({
   x: (x + w / 2 - room.width / 2) * SCALE,
   z: (y + h / 2 - room.height / 2) * SCALE,
@@ -473,6 +478,15 @@ function wallTexture(style: string, repeatX: number, repeatY: number): THREE.Can
   texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX, repeatY);
   return texture;
+}
+
+function disposeCachedSceneTextures(): void {
+  for (const cache of [FLOOR_TEXTURES, WALL_TEXTURES, SIGN_TEXTURES]) {
+    cache.forEach((texture) => texture.dispose());
+    cache.clear();
+  }
+  MOON_SURFACE_TEXTURE?.dispose(); MOON_SURFACE_TEXTURE = null;
+  MOON_HALO_TEXTURE?.dispose(); MOON_HALO_TEXTURE = null;
 }
 
 function buildProp(prop: WorldProp, room: RoomDefinition, target: THREE.Group) {
@@ -1260,6 +1274,10 @@ function buildRoom(scene: THREE.Scene, roomId: RoomId, visited: Set<RoomId>, ope
 }
 
 export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlMode, onBack, playerName }) => {
+  const viewport = useViewportLayout();
+  const dualScreen = useDualScreen();
+  const dualScreenPreset = dualScreen.deviceProfile !== 'auto' ? DUAL_SCREEN_DEVICE_PRESETS[dualScreen.deviceProfile] : null;
+  const screenSizeValid = viewport.width >= 280 && viewport.height >= 320;
   const t = UI[language] ?? UI.en;
   const storyCopy = LILY_3D_TRANSLATIONS[language] ?? LILY_3D_TRANSLATIONS['pt-PT'];
   const mountRef = useRef<HTMLDivElement>(null);
@@ -1294,6 +1312,11 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
   const [jumpscareActive, setJumpscareActive] = useState(false);
   const [runEpoch, setRunEpoch] = useState(0);
   const [webglError, setWebglError] = useState(false);
+  const [webglErrorReason, setWebglErrorReason] = useState('');
+  const [webglReady, setWebglReady] = useState(false);
+  const [screenCheckOpen, setScreenCheckOpen] = useState(false);
+  const [screenCheckBusy, setScreenCheckBusy] = useState(false);
+  const [fps, setFps] = useState(0);
   const [breathIntensity, setBreathIntensity] = useState(0);
 
   const showStatus = useCallback((message: string) => {
@@ -1893,9 +1916,15 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       renderer = new THREE.WebGLRenderer({ antialias: controlMode !== 'touch', alpha: false, powerPreference: 'high-performance' });
     } catch (error) {
       console.error('Não foi possível inicializar o renderer WebGL do jogo 3D:', error);
+      setWebglErrorReason(error instanceof Error ? error.message : 'WebGL não suportado neste dispositivo.');
       setWebglError(true);
+      setWebglReady(false);
       return;
     }
+    setWebglReady(true);
+    setWebglError(false);
+    setWebglErrorReason('');
+    let running = true;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, controlMode === 'touch' ? 1 : 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1905,6 +1934,18 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     renderer.domElement.className = 'block h-full w-full outline-none';
     renderer.domElement.setAttribute('aria-label', 'Lily first-person school courtyard survival game');
     mount.appendChild(renderer.domElement);
+    const onWebGLContextLost = (event: Event) => {
+      event.preventDefault();
+      running = false;
+      stateRef.current.active = false;
+      stateRef.current.paused = true;
+      setActive(false);
+      setPaused(true);
+      setWebglReady(false);
+      setWebglErrorReason('O contexto gráfico WebGL foi perdido. Feche outras aplicações ou reduza a carga gráfica e tente novamente.');
+      setWebglError(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onWebGLContextLost);
     const flashlight = new THREE.SpotLight(0xffe8ce, 27, 23, Math.PI / 8, 0.62, 1.75);
     flashlight.position.set(0.405, -0.265, -1.13);
     flashlight.castShadow = true;
@@ -1988,16 +2029,20 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     let patrolDoorIndex = 0;
     let nextPatrolAt = 0;
     let group: THREE.Group | null = null;
+    let currentHunter: THREE.Object3D | null = null;
+    let hunterParts: { leftLeg: THREE.Object3D | null; rightLeg: THREE.Object3D | null; leftArm: THREE.Object3D | null; rightArm: THREE.Object3D | null } = { leftLeg: null, rightLeg: null, leftArm: null, rightArm: null };
     let solids: WorldProp[] = [];
+    let flickerLights: THREE.PointLight[] = [];
+    let animatedDoorLeaves: THREE.Object3D[] = [];
     const loadRoom = (id: RoomId) => {
       if (group) {
         scene.remove(group);
         group.traverse((object) => {
           if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
             object.geometry.dispose();
-            if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
-            else object.material.dispose();
-          } else if (object instanceof THREE.Sprite) object.material.dispose();
+            if (Array.isArray(object.material)) object.material.forEach(disposeMaterial);
+            else disposeMaterial(object.material);
+          } else if (object instanceof THREE.Sprite) disposeMaterial(object.material);
         });
       }
       const room = ROOMS[id];
@@ -2016,6 +2061,12 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       }
       const built = buildRoom(scene, id, stateRef.current.visited, stateRef.current.openDoors, language);
       group = built.group;
+      flickerLights = [];
+      animatedDoorLeaves = [];
+      group.traverse((object) => {
+        if (object instanceof THREE.PointLight && object.userData.flicker) flickerLights.push(object);
+        if (object.name.startsWith('door-leaf:') && Number.isFinite(object.userData.targetAngle)) animatedDoorLeaves.push(object);
+      });
       ROOMS[id].props.forEach((prop) => {
         const item = prop.interactId ? STORY_PICKUP_ITEMS[prop.interactId] : undefined;
         if (item && stateRef.current.items.has(item)) {
@@ -2049,7 +2100,14 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           group?.add(buildLilyBattery({ id: batteryId, type: 'desk', x: spot.x, y: spot.y, w: 0.36, h: 0.36, solid: false, interactId: batteryId }, room, index));
         });
       }
-      const hunter = group.getObjectByName('3d-hunter');
+      currentHunter = group.getObjectByName('3d-hunter') ?? null;
+      hunterParts = {
+        leftLeg: currentHunter?.getObjectByName('hunter-leg-left') ?? null,
+        rightLeg: currentHunter?.getObjectByName('hunter-leg-right') ?? null,
+        leftArm: currentHunter?.getObjectByName('hunter-arm-left') ?? null,
+        rightArm: currentHunter?.getObjectByName('hunter-arm-right') ?? null,
+      };
+      const hunter = currentHunter;
       if (hunter) {
         const state = stateRef.current;
         const hunterInRoom = state.hunterActive && state.hunterArrivalDelay <= 0 && state.hunterRoom === id && !room.isSafeRoom;
@@ -2073,14 +2131,19 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     const resize = () => {
       const rect = mount.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
+      const targetPixelRatio = Math.min(window.devicePixelRatio || 1, controlMode === 'touch' ? 1 : 1.5);
+      if (renderer.getPixelRatio() !== targetPixelRatio) renderer.setPixelRatio(targetPixelRatio);
       renderer.setSize(rect.width, rect.height, false);
       camera.aspect = rect.width / rect.height;
       camera.updateProjectionMatrix();
       renderer.getSize(size);
     };
     resize();
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(mount);
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    resizeObserver?.observe(mount);
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', resize);
+    window.visualViewport?.addEventListener('resize', resize);
     let last = performance.now();
     let gamepadInteractDown = false;
     let gamepadTorchDown = false;
@@ -2090,7 +2153,6 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     let playerIsMoving = false;
     let playerIsSprinting = false;
     let lastNoiseTime = 0;
-    let running = true;
     const direction = new THREE.Vector3();
     const forward = new THREE.Vector3();
     const right = new THREE.Vector3();
@@ -2103,9 +2165,18 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     let hunterHasSight = false;
     let nextAmbientCue = performance.now() + 8500;
     let animationId = 0;
+    let fpsFrameCount = 0;
+    let lastFpsSample = performance.now();
     const animate = (now: number) => {
       if (!running) return;
+      try {
       animationId = requestAnimationFrame(animate);
+      fpsFrameCount++;
+      if (now - lastFpsSample >= 1000) {
+        setFps(Math.round(fpsFrameCount * 1000 / (now - lastFpsSample)));
+        fpsFrameCount = 0;
+        lastFpsSample = now;
+      }
       const dt = Math.min(0.045, Math.max(0.001, (now - last) / 1000));
       last = now;
       const state = stateRef.current;
@@ -2116,20 +2187,18 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       if (!state.active && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; startGame(); }
       if (state.active && state.paused && startPressed && !gamepadInteractDown) { gamepadInteractDown = true; if (storyLineIndexRef.current >= 0) advanceStoryLine(); else resumeGame(); }
       if (!startPressed) gamepadInteractDown = false;
-      group?.traverse((object) => {
-        if (object instanceof THREE.PointLight && object.userData.flicker) {
-          const phase = Number(object.userData.phase) || 0;
-          const baseIntensity = Number(object.userData.baseIntensity) || 1.8;
-          const flutter = 0.88 + Math.sin(now * 0.012 + phase) * 0.08 + Math.sin(now * 0.037 + phase * 1.7) * 0.035;
-          const briefDrop = Math.sin(now * 0.005 + phase * 3) > 0.992 ? 0.18 : 1;
-          object.intensity = baseIntensity * flutter * briefDrop;
-        }
-        if (object.name.startsWith('door-leaf:') && Number.isFinite(object.userData.targetAngle)) {
-          const targetAngle = Number(object.userData.targetAngle);
-          const angleDelta = targetAngle - object.rotation.y;
-          object.rotation.y += Math.sign(angleDelta) * Math.min(Math.abs(angleDelta), dt * 1.9);
-        }
-      });
+      for (const light of flickerLights) {
+        const phase = Number(light.userData.phase) || 0;
+        const baseIntensity = Number(light.userData.baseIntensity) || 1.8;
+        const flutter = 0.88 + Math.sin(now * 0.012 + phase) * 0.08 + Math.sin(now * 0.037 + phase * 1.7) * 0.035;
+        const briefDrop = Math.sin(now * 0.005 + phase * 3) > 0.992 ? 0.18 : 1;
+        light.intensity = baseIntensity * flutter * briefDrop;
+      }
+      for (const leaf of animatedDoorLeaves) {
+        const targetAngle = Number(leaf.userData.targetAngle);
+        const angleDelta = targetAngle - leaf.rotation.y;
+        leaf.rotation.y += Math.sign(angleDelta) * Math.min(Math.abs(angleDelta), dt * 1.9);
+      }
       const lowBatteryMultiplier = 0.58 + 0.42 * (state.battery / 100);
       flashlight.intensity = state.torchOn ? (27 + Math.sin(now / 260) * 0.35 - (state.sanity < 38 && Math.sin(now / 41) > 0.94 ? 14 : 0)) * lowBatteryMultiplier : 0;
       fill.intensity = state.torchOn ? (state.sanity < 38 && Math.sin(now / 41) > 0.94 ? 0.08 : 0.52) * lowBatteryMultiplier : 0.035;
@@ -2297,7 +2366,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           nextAmbientCue = now + 11500 + Math.random() * 14000;
         }
         state.damageFlash = Math.max(0, state.damageFlash - dt);
-        const hunter = group?.getObjectByName('3d-hunter');
+        const hunter = currentHunter;
         if (state.hunterArrivalDelay > 0) {
           state.hunterArrivalDelay = Math.max(0, state.hunterArrivalDelay - dt);
           if (state.hunterArrivalDelay === 0 && state.hunterRoom === roomIdNow && hunter && !ROOMS[roomIdNow].isSafeRoom) {
@@ -2321,10 +2390,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         if (hunter && hunterPresent) {
           const gaitSpeed = state.hunterMood === 'chasing' ? 0.017 : state.hunterMood === 'searching' ? 0.01 : 0.006;
           const gait = Math.sin(now * gaitSpeed);
-          const leftLeg = hunter.getObjectByName('hunter-leg-left');
-          const rightLeg = hunter.getObjectByName('hunter-leg-right');
-          const leftArm = hunter.getObjectByName('hunter-arm-left');
-          const rightArm = hunter.getObjectByName('hunter-arm-right');
+          const { leftLeg, rightLeg, leftArm, rightArm } = hunterParts;
           if (leftLeg) leftLeg.rotation.x = gait * (state.hunterMood === 'chasing' ? 0.5 : 0.24);
           if (rightLeg) rightLeg.rotation.x = -gait * (state.hunterMood === 'chasing' ? 0.5 : 0.24);
           if (leftArm) leftArm.rotation.x = -gait * 0.22 - (state.hunterMood === 'chasing' ? 0.16 : 0);
@@ -2422,6 +2488,18 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
 
       }
       renderer.render(scene, camera);
+      } catch (error) {
+        running = false;
+        stateRef.current.active = false;
+        stateRef.current.paused = true;
+        const detail = error instanceof Error ? error.message : String(error);
+        console.error('A atualização 3D foi interrompida:', error);
+        setActive(false);
+        setPaused(true);
+        setWebglReady(false);
+        setWebglErrorReason(`A atualização 3D foi interrompida: ${detail}`);
+        setWebglError(true);
+      }
     };
     animationId = requestAnimationFrame(animate);
     const onKeyDown = (event: KeyboardEvent) => {
@@ -2481,7 +2559,11 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
     return () => {
       running = false;
       cancelAnimationFrame(animationId);
-      resizeObserver.disconnect();
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
+      renderer.domElement.removeEventListener('webglcontextlost', onWebGLContextLost);
       mount.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -2493,8 +2575,10 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       soundEngine.stopAmbientDrone();
       soundEngine.updateMusicState(false, false);
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((m) => m.dispose()); else object.material.dispose(); }
+        if (object instanceof THREE.Mesh || object instanceof THREE.Points) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach(disposeMaterial); else disposeMaterial(object.material); }
+        else if (object instanceof THREE.Sprite) disposeMaterial(object.material);
       });
+      disposeCachedSceneTextures();
       renderer.dispose();
       renderer.domElement.remove();
       cameraState.current = null; roomGroupState.current = null; rayState.current = null;
@@ -2510,11 +2594,32 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
       {active && !paused && breathIntensity > 0.58 && <p className="pointer-events-none absolute bottom-14 left-1/2 z-20 -translate-x-1/2 text-[9px] tracking-[.28em] text-red-100/70 drop-shadow-[0_1px_5px_rgba(0,0,0,.95)]">{language === 'en' ? 'LILY IS BREATHING SLOWLY' : language === 'es' ? 'LILY RESPIRA CON DIFICULTAD' : language === 'fr' ? 'LILY RESPIRE LENTEMENT' : language === 'it' ? 'LILY RESPIRA LENTAMENTE' : language === 'zh-CN' ? '莉莉的呼吸越来越缓慢' : 'LILY RESPIRA CADA VEZ MAIS DEVAGAR'}</p>}
       {webglError && <div role="alert" className="absolute inset-0 z-[80] flex flex-col items-center justify-center gap-4 bg-[#08090d]/95 p-6 text-center">
         <h2 className="font-display text-xl text-red-300">O jogo 3D não conseguiu iniciar</h2>
-        <p className="max-w-md text-sm leading-relaxed text-zinc-300">Este dispositivo ou esta versão da aplicação não disponibilizou WebGL. Feche outras aplicações e tente novamente; se continuar, volte ao menu.</p>
+        <p className="max-w-md text-sm leading-relaxed text-zinc-300">{webglErrorReason || 'O WebGL ou o ciclo de desenho 3D parou. Verifica o ecrã e tenta reiniciar.'}</p>
         <div className="flex flex-wrap justify-center gap-3">
           <button type="button" onClick={() => window.location.reload()} className="min-h-11 border border-red-700 bg-red-950 px-5 text-sm font-semibold text-white">Tentar novamente</button>
+          <button type="button" onClick={() => setScreenCheckOpen(true)} className="min-h-11 border border-sky-800 bg-sky-950/40 px-5 text-sm text-sky-100">Verificar ecrã</button>
           <button type="button" onClick={onBack} className="min-h-11 border border-zinc-700 bg-zinc-900 px-5 text-sm text-zinc-200">Voltar ao menu</button>
         </div>
+      </div>}
+      {screenCheckOpen && <div role="dialog" aria-modal="true" aria-labelledby="screen-check-title" className="absolute inset-0 z-[90] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+        <section className="w-full max-w-md border border-sky-900/60 bg-[#090d13] p-5 text-left shadow-2xl">
+          <div className="flex items-center gap-2"><Monitor className="h-5 w-5 text-sky-300"/><h2 id="screen-check-title" className="text-lg font-semibold text-white">Verificação do ecrã</h2></div>
+          <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+            <div className="border border-white/10 bg-black/30 p-2"><span className="block text-zinc-500">Área visível</span><strong className="text-zinc-100">{viewport.width} × {viewport.height} px</strong><span className="mt-1 block text-[10px] text-zinc-500">Físico estimado: {Math.round(viewport.width * viewport.dpr)} × {Math.round(viewport.height * viewport.dpr)}</span></div>
+            <div className="border border-white/10 bg-black/30 p-2"><span className="block text-zinc-500">Orientação / densidade</span><strong className="text-zinc-100">{viewport.orientation} · {viewport.dpr.toFixed(1)}×</strong></div>
+            <div className="border border-white/10 bg-black/30 p-2"><span className="block text-zinc-500">Renderização 3D</span><strong className={webglError ? 'text-red-300' : webglReady ? 'text-emerald-300' : 'text-amber-200'}>{webglError ? 'Erro detetado' : webglReady ? `WebGL ativo · ${fps || '…'} FPS` : 'A verificar'}</strong></div>
+            <div className="border border-white/10 bg-black/30 p-2"><span className="block text-zinc-500">Ecrãs / dispositivo</span><strong className="text-zinc-100">{dualScreen.detected ? `${dualScreen.screenCount} · ${dualScreen.handheldModel ?? 'dual-screen'}` : `${viewport.screenCount} · ${viewport.osLabel}`}</strong></div>
+          </div>
+          {!screenSizeValid && <p className="mt-3 border border-amber-800/50 bg-amber-950/20 p-2 text-xs text-amber-100">Área visível muito pequena para o jogo 3D. Roda o dispositivo ou sai do modo de janela dividida.</p>}
+          {webglReady && active && fps > 0 && fps < 18 && <p className="mt-3 border border-amber-800/50 bg-amber-950/20 p-2 text-xs text-amber-100">Desempenho baixo ({fps} FPS). Fecha outras aplicações 3D ou reduz a resolução do ecrã.</p>}
+          {dualScreen.detected && <p className="mt-3 border border-sky-900/40 bg-sky-950/20 p-2 text-xs text-sky-100">Dispositivo de dois ecrãs detetado · {dualScreenPreset?.name ?? dualScreen.handheldModel ?? 'dispositivo dobrável'}{dualScreenPreset ? ` · ${dualScreenPreset.specs}` : ''} · orientação {dualScreen.orientation} · painel superior {dualScreen.topPanePx}px · dobradiça {dualScreen.hingePx}px · painel inferior {dualScreen.bottomPanePx}px{dualScreen.isCompactHandheld ? ' · formato compacto' : ''}</p>}
+          {webglErrorReason && <p className="mt-3 break-words border border-red-900/50 bg-red-950/25 p-2 text-xs text-red-200">{webglErrorReason}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" disabled={screenCheckBusy} onClick={async () => { setScreenCheckBusy(true); await probeMultiScreenDisplays(true); setScreenCheckBusy(false); }} className="min-h-10 flex-1 border border-sky-800 bg-sky-950/50 px-3 text-xs text-sky-100 disabled:opacity-50">{screenCheckBusy ? 'A verificar…' : 'Detetar ecrãs ligados'}</button>
+            {active && !webglError && <button type="button" onClick={() => { setScreenCheckOpen(false); stateRef.current.paused = false; setPaused(false); }} className="min-h-10 border border-emerald-800 bg-emerald-950/50 px-4 text-xs text-emerald-100">Retomar</button>}
+            <button type="button" onClick={() => setScreenCheckOpen(false)} className="min-h-10 border border-zinc-700 px-4 text-xs text-zinc-300">Fechar</button>
+          </div>
+        </section>
       </div>}
       {active && !paused && <>
         <div className="pointer-events-none absolute left-4 top-4 w-36 space-y-1.5 sm:left-7 sm:top-6 sm:w-40">
@@ -2538,6 +2643,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
         <div className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 border border-white/10 bg-black/40 px-3 py-1 text-center text-[9px] tracking-[.2em] text-zinc-200/75 backdrop-blur-sm">
           <span className="text-red-200/80">{roomId === LILY_BOOK_ROOM ? (language === 'en' ? 'COURTYARD' : 'PÁTIO') : language === 'en' ? `FLOOR ${ROOMS[roomId].floor ?? 1}` : `PISO ${ROOMS[roomId].floor ?? 1}`}</span><span className="mx-2 text-white/30">/</span>{TRANSLATIONS[language].rooms[roomId] ?? roomId.replaceAll('_', ' ')}
         </div>
+        <button aria-label="Verificar ecrã" title="Verificar ecrã" onClick={() => { stateRef.current.paused = true; setPaused(true); setScreenCheckOpen(true); }} className="absolute right-16 top-4 flex h-10 items-center justify-center gap-1 border border-sky-200/20 bg-black/55 px-2 text-[9px] text-sky-100 backdrop-blur hover:bg-sky-950/80 sm:right-20 sm:top-6"><Monitor className="h-4 w-4"/><span>ECRÃ</span></button>
         <button aria-label={t.menu} title={t.menu} onClick={pauseGame} className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center border border-white/20 bg-black/55 text-white/85 backdrop-blur hover:bg-red-950/80 sm:right-7 sm:top-6"><Pause className="h-4 w-4" /></button>
         <div className="pointer-events-none absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2"><i className="absolute left-1/2 top-0 h-2.5 w-px -translate-x-1/2 bg-white/70"/><i className="absolute left-0 top-1/2 h-px w-2.5 -translate-y-1/2 bg-white/70"/></div>
         {status && <div className="pointer-events-none absolute bottom-16 left-1/2 max-w-[88vw] -translate-x-1/2 border border-white/10 bg-black/60 px-4 py-2 text-center text-xs text-zinc-100 shadow-lg backdrop-blur">{status}</div>}
@@ -2581,6 +2687,7 @@ export const ThreeDModGame: React.FC<ThreeDModGameProps> = ({ language, controlM
           </div>
           <p className="mt-5 border border-amber-900/40 bg-amber-950/20 p-3 text-xs font-semibold text-amber-100">{storyCopy.objective}</p>
           <button onClick={startGame} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 border border-red-500/65 bg-red-950 px-5 text-sm font-semibold text-red-50 transition hover:bg-red-900"><Play className="h-4 w-4" />{storyCopy.start}</button>
+          <button type="button" onClick={() => setScreenCheckOpen(true)} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 border border-sky-900/50 bg-sky-950/20 text-xs text-sky-100"><Monitor className="h-4 w-4"/>Verificar ecrã e dispositivo</button>
           <button onClick={onBack} className="mt-2 min-h-10 px-4 text-xs text-zinc-400 hover:text-white">{storyCopy.quit}</button>
         </div>
       </div>}

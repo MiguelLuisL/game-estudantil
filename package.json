@@ -23,7 +23,8 @@
     "validate:lily-3d": "tsx scripts/validate-lily-3d.ts",
     "validate:3d-mod": "tsx scripts/validate-3d-mod.ts",
     "validate:3d-geometry": "tsx scripts/validate-3d-geometry.ts",
-    "validate:deferred-components": "node scripts/validate-deferred-components.mjs"
+    "validate:deferred-components": "node scripts/validate-deferred-components.mjs",
+    "validate:screens": "tsx scripts/validate-screen-layout.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
