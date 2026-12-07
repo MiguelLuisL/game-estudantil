@@ -1,5 +1,5 @@
 import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bot, Globe2, LoaderCircle, MessageCircle, Send, Wifi, WifiOff } from 'lucide-react';
+import { ArrowLeft, Bot, ExternalLink, Globe2, LoaderCircle, MessageCircle, Send, Wifi, WifiOff } from 'lucide-react';
 import { Language } from '../types/game';
 import { askFreeOnlineAI, isFreeOnlineAIAvailable, searchFreeWeb } from '../utils/freeOnlineAI';
 
@@ -21,7 +21,7 @@ const COPY: Record<Language, {
   freeOnline: string; freePrivacy: string;
   chatMode: string; gameMode: string; gameModeHint: string; gamePlaceholder: string;
   previewGame: string; hidePreview: string; copyHtml: string; codeCopied: string; copyFailed: string;
-  unavailable: string; gameOffline: string; remember: string; remembered: string; secret: string;
+  unavailable: string; gameOffline: string; arenaOpen: string; arenaNotice: string; remember: string; remembered: string; secret: string;
 }> = {
   'pt-PT': {
     title: 'Mod IA do Jogo', subtitle: 'A tua companheira digital — curiosa, útil e ligeiramente suspeita.',
@@ -32,7 +32,8 @@ const COPY: Record<Language, {
     freeOnline: 'IA grátis OVHcloud · jogos, código e conversa', freePrivacy: 'Modelo GPT-OSS alojado na UE. Sem chave; anónimo, limitado a 2 pedidos/minuto por IP e modelo. Evita dados pessoais.',
     chatMode: 'Conversar', gameMode: 'Gerar jogo', gameModeHint: 'Descreve a ideia. A IA grátis online cria um mini-jogo HTML jogável e isolado.', gameOffline: 'Para gerar um jogo é necessária Internet e o serviço gratuito OVHcloud. Está limitado a 2 pedidos por minuto; tenta novamente daqui a pouco.', gamePlaceholder: 'Descreve o jogo que queres criar…', previewGame: 'Pré-visualizar jogo', hidePreview: 'Fechar pré-visualização', copyHtml: 'Copiar HTML', codeCopied: 'HTML copiado.', copyFailed: 'Não foi possível copiar o HTML.',
     unavailable: 'Não consegui chegar à IA online. Vou responder em modo local por agora.',
-    remember: 'Não tenho nenhuma memória guardada ainda. Diz “lembra: …” para me ensinares uma coisa.',
+ arenaOpen: 'Abrir Arena.ai', arenaNotice: 'O Arena.ai abre fora do jogo: os termos não permitem incorporá-lo numa iframe. Os prompts podem ser partilhados com fornecedores de IA e para investigação; não envies dados pessoais ou confidenciais.',
+        remember: 'Não tenho nenhuma memória guardada ainda. Diz “lembra: …” para me ensinares uma coisa.',
     remembered: 'Anotado na minha memória local. O meu cérebro cabe num telemóvel, mas está a esforçar-se.',
     secret: '1984? Esse número abriu uma porta escondida. Preparado para uma partida de Tetris contra mim?',
   },
@@ -45,7 +46,8 @@ const COPY: Record<Language, {
     freeOnline: 'IA grátis OVHcloud · jogos, código e conversa', freePrivacy: 'Modelo GPT-OSS hospedado na UE. Sem chave; anônimo, limitado a 2 pedidos/minuto por IP e modelo. Evite dados pessoais.',
     chatMode: 'Conversar', gameMode: 'Gerar jogo', gameModeHint: 'Descreva a ideia. A IA grátis online cria um minijogo HTML jogável e isolado.', gameOffline: 'Para gerar um jogo é necessária Internet e o serviço gratuito OVHcloud. Está limitado a 2 pedidos por minuto; tente novamente daqui a pouco.', gamePlaceholder: 'Descreva o jogo que quer criar…', previewGame: 'Pré-visualizar jogo', hidePreview: 'Fechar pré-visualização', copyHtml: 'Copiar HTML', codeCopied: 'HTML copiado.', copyFailed: 'Não foi possível copiar o HTML.',
     unavailable: 'Não consegui acessar a IA online. Vou responder localmente por enquanto.',
-    remember: 'Ainda não guardei nenhuma memória. Diga “lembra: …” para me ensinar algo.',
+ arenaOpen: 'Abrir Arena.ai', arenaNotice: 'O Arena.ai abre fora do jogo: os termos não permitem incorporá-lo em um iframe. Os prompts podem ser compartilhados com provedores de IA e para pesquisa; não envie dados pessoais ou confidenciais.',
+        remember: 'Ainda não guardei nenhuma memória. Diga “lembra: …” para me ensinar algo.',
     remembered: 'Anotado na minha memória local. Meu cérebro cabe num celular, mas está se esforçando.',
     secret: '1984? Esse número abriu uma passagem secreta. Preparado para jogar Tetris contra mim?',
   },
@@ -58,7 +60,8 @@ const COPY: Record<Language, {
     freeOnline: 'IA gratuita de OVHcloud · juegos, código y chat', freePrivacy: 'Modelo GPT-OSS alojado en la UE. Sin clave; anónimo, limitado a 2 solicitudes/minuto por IP y modelo. No compartas datos personales.',
     chatMode: 'Conversar', gameMode: 'Crear juego', gameModeHint: 'Describe la idea. La IA gratuita en línea crea un minijuego HTML jugable y aislado.', gameOffline: 'Para crear un juego se necesita Internet y el servicio gratuito de OVHcloud. Está limitado a 2 solicitudes por minuto; inténtalo más tarde.', gamePlaceholder: 'Describe el juego que quieres crear…', previewGame: 'Vista previa del juego', hidePreview: 'Cerrar vista previa', copyHtml: 'Copiar HTML', codeCopied: 'HTML copiado.', copyFailed: 'No se pudo copiar el HTML.',
     unavailable: 'No pude conectar con la IA en línea. Responderé localmente por ahora.',
-    remember: 'Aún no guardé recuerdos. Escribe «recuerda: …» para enseñarme algo.',
+ arenaOpen: 'Abrir Arena.ai', arenaNotice: 'Arena.ai se abre fuera del juego: sus términos no permiten incrustarlo en un iframe. Los mensajes pueden compartirse con proveedores de IA y para investigación; no envíes datos personales ni confidenciales.',
+        remember: 'Aún no guardé recuerdos. Escribe «recuerda: …» para enseñarme algo.',
     remembered: 'Anotado en mi memoria local. Mi cerebro cabe en un móvil, pero hace lo que puede.',
     secret: '¿1984? Ese número abrió una puerta oculta. ¿Listo para jugar Tetris contra mí?',
   },
@@ -71,7 +74,8 @@ const COPY: Record<Language, {
     freeOnline: 'IA gratuite OVHcloud · jeux, code et chat', freePrivacy: 'Modèle GPT-OSS hébergé dans l’UE. Sans clé ; anonyme, limité à 2 requêtes/minute par IP et modèle. Ne partage pas de données personnelles.',
     chatMode: 'Discuter', gameMode: 'Créer un jeu', gameModeHint: 'Décris ton idée. L’IA gratuite en ligne crée un mini-jeu HTML jouable et isolé.', gameOffline: 'La création de jeux nécessite Internet et le service gratuit OVHcloud. Limite de 2 requêtes par minute ; réessaie dans un instant.', gamePlaceholder: 'Décris le jeu que tu veux créer…', previewGame: 'Prévisualiser le jeu', hidePreview: 'Fermer l’aperçu', copyHtml: 'Copier le HTML', codeCopied: 'HTML copié.', copyFailed: 'Impossible de copier le HTML.',
     unavailable: 'Impossible de joindre l’IA en ligne. Je réponds localement pour le moment.',
-    remember: 'Je n’ai encore rien mémorisé. Écris « retiens : … » pour m’apprendre quelque chose.',
+ arenaOpen: 'Ouvrir Arena.ai', arenaNotice: 'Arena.ai s’ouvre hors du jeu : ses conditions interdisent l’intégration dans une iframe. Les prompts peuvent être partagés avec des fournisseurs d’IA et à des fins de recherche ; n’envoie pas de données personnelles ou confidentielles.',
+        remember: 'Je n’ai encore rien mémorisé. Écris « retiens : … » pour m’apprendre quelque chose.',
     remembered: 'Noté dans ma mémoire locale. Mon cerveau tient dans un téléphone, mais il fait de son mieux.',
     secret: '1984 ? Ce nombre vient d’ouvrir un passage secret. Prêt à jouer à Tetris contre moi ?',
   },
@@ -84,7 +88,8 @@ const COPY: Record<Language, {
     freeOnline: 'Free OVHcloud AI · games, code, and chat', freePrivacy: 'GPT-OSS model hosted in the EU. No key; anonymous access is limited to 2 requests/minute per IP and model. Avoid personal data.',
     chatMode: 'Chat', gameMode: 'Generate game', gameModeHint: 'Describe your idea. Free online AI creates a playable, isolated HTML mini-game.', gameOffline: 'Game generation needs an internet connection and the free OVHcloud service. It is limited to 2 requests per minute; try again shortly.', gamePlaceholder: 'Describe the game you want to create…', previewGame: 'Preview game', hidePreview: 'Close preview', copyHtml: 'Copy HTML', codeCopied: 'HTML copied.', copyFailed: 'Could not copy the HTML.',
     unavailable: 'I could not reach the online AI. I will answer locally for now.',
-    remember: 'I have no saved memories yet. Type “remember: …” to teach me something.',
+ arenaOpen: 'Open Arena.ai', arenaNotice: 'Arena.ai opens outside the game: its terms prohibit embedding it in an iframe. Prompts may be shared with AI providers and for research; do not send personal or confidential data.',
+        remember: 'I have no saved memories yet. Type “remember: …” to teach me something.',
     remembered: 'Saved to my local memory. My brain fits in a phone, but it is doing its best.',
     secret: '1984? That number opened a hidden passage. Ready to play Tetris against me?',
   },
@@ -97,7 +102,8 @@ const COPY: Record<Language, {
     freeOnline: 'IA gratuita OVHcloud · giochi, codice e chat', freePrivacy: 'Modello GPT-OSS ospitato nell’UE. Senza chiave; anonimo, limite di 2 richieste/minuto per IP e modello. Non condividere dati personali.',
     chatMode: 'Chat', gameMode: 'Crea gioco', gameModeHint: 'Descrivi l’idea. L’IA gratuita online crea un minigioco HTML giocabile e isolato.', gameOffline: 'Per generare un gioco servono Internet e il servizio gratuito OVHcloud. Limite di 2 richieste al minuto; riprova tra poco.', gamePlaceholder: 'Descrivi il gioco che vuoi creare…', previewGame: 'Anteprima gioco', hidePreview: 'Chiudi anteprima', copyHtml: 'Copia HTML', codeCopied: 'HTML copiato.', copyFailed: 'Impossibile copiare l’HTML.',
     unavailable: 'Non riesco a raggiungere l’IA online. Per ora risponderò localmente.',
-    remember: 'Non ho ancora ricordi salvati. Scrivi «ricorda: …» per insegnarmi qualcosa.',
+ arenaOpen: 'Apri Arena.ai', arenaNotice: 'Arena.ai si apre fuori dal gioco: i suoi termini vietano l’incorporamento in un iframe. I prompt possono essere condivisi con fornitori di IA e per la ricerca; non inviare dati personali o riservati.',
+        remember: 'Non ho ancora ricordi salvati. Scrivi «ricorda: …» per insegnarmi qualcosa.',
     remembered: 'Salvato nella memoria locale. Il mio cervello sta in un telefono, ma ce la mette tutta.',
     secret: '1984? Quel numero ha aperto un passaggio segreto. Pronto a giocare a Tetris contro di me?',
   },
@@ -110,7 +116,8 @@ const COPY: Record<Language, {
     freeOnline: 'OVHcloud 免费 AI · 游戏、代码和聊天', freePrivacy: 'GPT-OSS 模型托管于欧盟。无需密钥；匿名访问限制为每个 IP 和模型每分钟 2 次请求。请勿提交个人数据。',
     chatMode: '聊天', gameMode: '生成游戏', gameModeHint: '描述你的创意。免费在线 AI 会创建可玩的隔离 HTML 小游戏。', gameOffline: '生成游戏需要联网并使用免费的 OVHcloud 服务。每分钟限 2 次请求，请稍后重试。', gamePlaceholder: '描述你想创建的游戏…', previewGame: '预览游戏', hidePreview: '关闭预览', copyHtml: '复制 HTML', codeCopied: 'HTML 已复制。', copyFailed: '无法复制 HTML。',
     unavailable: '暂时无法连接在线 AI，我先用本地模式回答。',
-    remember: '还没有保存的记忆。输入“记住：…”来教我新东西。',
+ arenaOpen: '打开 Arena.ai', arenaNotice: 'Arena.ai 将在游戏外打开：其条款禁止通过 iframe 嵌入。提示内容可能会与 AI 提供商及研究项目共享；请勿提交个人或机密信息。',
+        remember: '还没有保存的记忆。输入“记住：…”来教我新东西。',
     remembered: '已记入本地记忆。我的大脑装在手机里，不过还在努力。',
     secret: '1984？这个数字打开了一条隐藏通道。准备好和我来一场俄罗斯方块对战了吗？',
   },
@@ -402,6 +409,15 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
     }
   }, [checking, copy, input, language, memory, messages, networkOnline, onSecretTetris, provider, sending, serviceReady, gameGenerationMode]);
 
+  const openArena = () => {
+    if (window.androidNativeApp?.openArena) {
+      window.androidNativeApp.openArena();
+      return;
+    }
+    const opened = window.open('https://arena.ai/chat', '_blank', 'noopener,noreferrer');
+    if (!opened) window.location.assign('https://arena.ai/chat');
+  };
+
   const copyGeneratedHtml = async (html: string) => {
     try {
       if (!navigator.clipboard) throw new Error('clipboard unavailable');
@@ -459,10 +475,12 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
         </div>
 
         <div className="shrink-0 mt-3 border-t border-[#292237] pt-3">
-          <div className="flex gap-2 mb-2">
+          <div className="flex flex-wrap gap-2 mb-2">
             <button type="button" onClick={() => setGameGenerationMode(false)} className={`min-h-9 px-3 border text-xs font-semibold ${!gameGenerationMode ? 'bg-purple-800/70 border-purple-400 text-white' : 'bg-[#15121b] border-[#393045] text-zinc-400'}`}>{copy.chatMode}</button>
             <button type="button" onClick={() => setGameGenerationMode(true)} className={`min-h-9 px-3 border text-xs font-semibold ${gameGenerationMode ? 'bg-cyan-900/70 border-cyan-400 text-cyan-100' : 'bg-[#15121b] border-[#393045] text-zinc-400'}`}>{copy.gameMode}</button>
+            <button type="button" onClick={openArena} className="min-h-9 px-3 border border-sky-700 bg-sky-950/40 text-xs font-semibold text-sky-100 flex items-center gap-1.5"><ExternalLink className="w-3.5 h-3.5" />{copy.arenaOpen}</button>
           </div>
+          <p className="mb-2 text-[10px] leading-relaxed text-zinc-500">{copy.arenaNotice}</p>
           {gameGenerationMode && <p className="mb-2 text-[11px] text-cyan-200/80">{copy.gameModeHint}</p>}
           <form onSubmit={(event) => void send(event)} className="flex gap-2">
             <label className="sr-only" htmlFor="game-ai-input">{copy.placeholder}</label>

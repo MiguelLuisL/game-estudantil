@@ -25,6 +25,10 @@ A pesquisa gratuita é limitada: o jogo consulta respostas rápidas da API públ
 
 Na versão Web servida pelo Express, o servidor usa o mesmo domínio. O Mod IA tenta primeiro o modelo gratuito sem chave. O Gemini é usado apenas como alternativa de conversa; a geração de jogos não recorre ao Gemini, mesmo quando o servidor está configurado.
 
+## Acesso ao Arena.ai
+
+O Mod IA inclui um botão para abrir `https://arena.ai/chat` fora da app — no navegador do dispositivo — sem iframe nem chave de API. Não incorporamos o site porque os Termos oficiais do Arena proíbem framing/iframes ([Termos de Uso](https://help.arena.ai/articles/5629909088-terms-of-use)). Antes do botão, a app avisa que os prompts podem ser partilhados com fornecedores de IA e para investigação; evita enviar dados pessoais ou confidenciais.
+
 ## Segurança, privacidade e limites
 
 - Nenhuma chave Gemini ou outra credencial é incluída no cliente ou no APK.
