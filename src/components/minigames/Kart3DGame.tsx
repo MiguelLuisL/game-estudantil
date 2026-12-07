@@ -445,6 +445,104 @@ const LEVELS: LevelSpec[] = [
   },
 ];
 
+
+function buildKartScareLandmark(theme: HorrorTheme, accentColor: number): THREE.Group {
+  const group = new THREE.Group();
+  const shadow = new THREE.MeshBasicMaterial({ color: 0x08060d, transparent: true, opacity: 0.92 });
+  const glow = new THREE.MeshBasicMaterial({ color: accentColor });
+  const bone = new THREE.MeshStandardMaterial({ color: 0xc8c1b4, roughness: 0.92 });
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], scale = 1) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(...position);
+    mesh.scale.setScalar(scale);
+    group.add(mesh);
+    return mesh;
+  };
+
+  // Each circuit gets its own quick roadside apparition rather than a generic jump-scare prop.
+  switch (theme) {
+    case 'school_courtyard': {
+      add(new THREE.ConeGeometry(1.15, 3.8, 7), shadow, [0, 1.9, 0]);
+      add(new THREE.SphereGeometry(0.58, 10, 8), shadow, [0, 4.05, 0.08]);
+      add(new THREE.BoxGeometry(1.8, 0.16, 0.2), glow, [0, 3.45, 0.48]);
+      break;
+    }
+    case 'cemetery': {
+      add(new THREE.BoxGeometry(2.2, 3.5, 0.42), bone, [0, 1.8, 0]);
+      add(new THREE.BoxGeometry(0.28, 1.9, 0.5), glow, [0, 3.35, 0]);
+      add(new THREE.BoxGeometry(1.4, 0.25, 0.5), glow, [0, 3.75, 0]);
+      add(new THREE.SphereGeometry(0.34, 8, 8), shadow, [0, 3.95, 0.28]);
+      break;
+    }
+    case 'cursed_woods': {
+      add(new THREE.CylinderGeometry(0.5, 0.9, 5.2, 7), shadow, [0, 2.6, 0]);
+      [-1, 1].forEach((side) => {
+        const branch = add(new THREE.CylinderGeometry(0.13, 0.24, 2.8, 5), shadow, [side * 1.25, 2.9, 0]);
+        branch.rotation.z = side * 0.74;
+      });
+      add(new THREE.SphereGeometry(0.17, 8, 8), glow, [-0.3, 3.75, 0.5]);
+      add(new THREE.SphereGeometry(0.17, 8, 8), glow, [0.3, 3.75, 0.5]);
+      break;
+    }
+    case 'asylum_ward': {
+      add(new THREE.BoxGeometry(1.5, 4.2, 0.9), shadow, [0, 2.1, 0]);
+      add(new THREE.SphereGeometry(0.66, 10, 8), bone, [0, 4.35, 0.1]);
+      for (let bar = -2; bar <= 2; bar++) add(new THREE.CylinderGeometry(0.055, 0.055, 1.8, 5), glow, [bar * 0.22, 4.3, 0.62]);
+      break;
+    }
+    case 'blood_lake': {
+      add(new THREE.SphereGeometry(1.25, 10, 8), shadow, [0, 0.8, 0]);
+      for (let finger = -2; finger <= 2; finger++) {
+        const claw = add(new THREE.CylinderGeometry(0.09, 0.16, 2.8 - Math.abs(finger) * 0.32, 5), glow, [finger * 0.36, 2.2, 0]);
+        claw.rotation.z = -finger * 0.14;
+      }
+      break;
+    }
+    case 'catacombs': {
+      add(new THREE.SphereGeometry(1.05, 10, 8), bone, [0, 3.7, 0]);
+      add(new THREE.BoxGeometry(1.05, 0.72, 0.82), bone, [0, 2.85, 0.12]);
+      add(new THREE.SphereGeometry(0.2, 8, 8), shadow, [-0.38, 3.85, 0.88]);
+      add(new THREE.SphereGeometry(0.2, 8, 8), shadow, [0.38, 3.85, 0.88]);
+      for (let rib = -2; rib <= 2; rib++) add(new THREE.CylinderGeometry(0.07, 0.07, 2.6, 5), glow, [rib * 0.28, 1.5, 0]);
+      break;
+    }
+    case 'forbidden_library': {
+      add(new THREE.BoxGeometry(1.45, 0.18, 2.2), shadow, [-0.78, 2.2, 0]);
+      add(new THREE.BoxGeometry(1.45, 0.18, 2.2), glow, [0.78, 2.2, 0]);
+      add(new THREE.CylinderGeometry(0.08, 0.08, 2.7, 6), shadow, [0, 3.5, 0]);
+      for (let page = -1; page <= 1; page++) add(new THREE.PlaneGeometry(1.1, 1.55), bone, [page * 0.95, 3.9 + Math.abs(page) * 0.25, 0.1]);
+      break;
+    }
+    case 'boiler_hell': {
+      add(new THREE.CylinderGeometry(0.8, 1.5, 3.3, 8), shadow, [0, 1.55, 0]);
+      add(new THREE.ConeGeometry(1.0, 3.8, 7), glow, [0, 4.9, 0]);
+      add(new THREE.SphereGeometry(0.48, 8, 8), shadow, [0, 2.6, 0.8]);
+      break;
+    }
+    case 'crimson_cathedral': {
+      add(new THREE.SphereGeometry(0.72, 10, 8), bone, [0, 3.7, 0]);
+      [-1, 1].forEach((side) => {
+        const wing = add(new THREE.ConeGeometry(1.2, 3.8, 6), shadow, [side * 1.4, 2.7, -0.12]);
+        wing.rotation.z = side * -0.56;
+        const horn = add(new THREE.ConeGeometry(0.32, 1.5, 5), glow, [side * 0.55, 4.7, 0.15]);
+        horn.rotation.z = side * -0.24;
+      });
+      break;
+    }
+    case 'final_abyss': {
+      add(new THREE.ConeGeometry(1.75, 5.2, 8), shadow, [0, 2.6, 0]);
+      add(new THREE.SphereGeometry(0.8, 12, 10), glow, [0, 4.5, 0.45]);
+      add(new THREE.SphereGeometry(0.34, 10, 8), shadow, [0, 4.5, 1.1]);
+      for (let shard = 0; shard < 5; shard++) {
+        const piece = add(new THREE.OctahedronGeometry(0.42), glow, [Math.cos(shard * 1.25) * 1.5, 2.2 + (shard % 3) * 0.9, Math.sin(shard * 1.25) * 0.8]);
+        piece.rotation.set(shard, shard * 0.7, 0.3);
+      }
+      break;
+    }
+  }
+  return group;
+}
+
 const TOTAL_LAPS = 3;
 
 // Pre-allocated scratch vectors for zero GC pressure in the animation loop
@@ -2368,6 +2466,21 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       }
     }
 
+    // Every themed circuit has a signature roadside scare, staged away from the racing line.
+    const scareU = 0.56;
+    const scareTrackPoint = curve.getPointAt(scareU);
+    const scareTrackTangent = curve.getTangentAt(scareU).normalize();
+    const scareSideVector = new THREE.Vector3().crossVectors(scareTrackTangent, _vUp).normalize();
+    const scareSide = levelIdx % 2 === 0 ? 1 : -1;
+    const scareLandmark = buildKartScareLandmark(spec.horrorTheme, spec.lampColor);
+    const scareBasePosition = scareTrackPoint.clone().addScaledVector(scareSideVector, scareSide * (halfRoad + 8.5));
+    const scareRevealPosition = scareBasePosition.clone().addScaledVector(scareSideVector, -scareSide * 4.2);
+    scareLandmark.position.copy(scareBasePosition);
+    scareLandmark.rotation.y = Math.atan2(scareTrackTangent.x, scareTrackTangent.z);
+    scareLandmark.scale.setScalar(0.01);
+    scareLandmark.visible = false;
+    scene.add(scareLandmark);
+
     // 9. Spawn Player + 3 AI Racing Karts
     const shadowTex = createContactShadowTexture();
     const carbonTex = createCarbonFiberTextures(maxAniso);
@@ -2638,6 +2751,9 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     let lastHudUpdate = 0;
     let terminalHudSynced = false;
     let bumpCooldown = 0;
+    let scareTriggeredLap = 0;
+    let scareTimeRemaining = 0;
+    let scareSequenceActive = false;
     let camShake = 0;
     let smokeTimer = 0;
     let prevTimeMs = performance.now();
@@ -2864,6 +2980,33 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
           fl.scale.set(1, flamePulse, 1);
         });
       });
+
+      // A short, non-colliding apparition jumps out once each lap, with visuals keyed to the track.
+      if (!player.finished && raceElapsed > 0 && scareTriggeredLap !== player.lap && player.pos.distanceToSquared(scareBasePosition) < 24 * 24) {
+        scareTriggeredLap = player.lap;
+        scareSequenceActive = true;
+        scareTimeRemaining = 0.78;
+        scareLandmark.visible = true;
+        scareLandmark.position.copy(scareBasePosition);
+        scareLandmark.scale.setScalar(0.08);
+        camShake = Math.max(camShake, 0.48);
+        soundEngine.playVintageJumpscare();
+      }
+      if (scareSequenceActive) {
+        scareTimeRemaining = Math.max(0, scareTimeRemaining - dt);
+        const reveal = 1 - scareTimeRemaining / 0.78;
+        const pop = Math.min(1, reveal * 5);
+        const settle = reveal > 0.62 ? 1 - (reveal - 0.62) / 0.38 : 1;
+        scareLandmark.position.lerpVectors(scareBasePosition, scareRevealPosition, pop);
+        scareLandmark.position.y = Math.sin(reveal * Math.PI) * 0.55;
+        scareLandmark.scale.setScalar(Math.max(0.01, (0.08 + settle * 1.12) * Math.min(1, reveal * 7)));
+        scareLandmark.rotation.y = Math.atan2(player.pos.x - scareLandmark.position.x, player.pos.z - scareLandmark.position.z);
+        if (scareTimeRemaining <= 0) {
+          scareSequenceActive = false;
+          scareLandmark.visible = false;
+          scareLandmark.scale.setScalar(0.01);
+        }
+      }
 
       // Animate gantry lanterns, boost pads & spinning crystals
       const animClock = performance.now() * 0.001;
