@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: '22'
       - name: Install & build web
+        env:
+          VITE_GAME_AI_API_URL: ${{ vars.GAME_AI_API_URL }}
         run: |
           npm install --legacy-peer-deps
           npm run lint

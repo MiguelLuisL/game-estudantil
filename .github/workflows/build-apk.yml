@@ -31,6 +31,8 @@ jobs:
         run: npm run lint
 
       - name: Build web bundle
+        env:
+          VITE_GAME_AI_API_URL: ${{ vars.GAME_AI_API_URL }}
         run: npm run build
 
       - name: Sync web assets to Android project
