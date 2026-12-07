@@ -99,6 +99,7 @@ const Kart3DGame = deferComponent(() => import('./components/minigames/Kart3DGam
 const MinigamesHub = deferComponent(() => import('./components/minigames/MinigamesHub'), 'MinigamesHub');
 const SlenderLibraryGame = deferComponent(() => import('./components/minigames/SlenderLibraryGame'), 'SlenderLibraryGame');
 const SpookyTetrisGame = deferComponent(() => import('./components/minigames/SpookyTetrisGame'), 'SpookyTetrisGame');
+const CrishdoomGame = deferComponent(() => import('./components/minigames/CrishdoomGame'), 'CrishdoomGame');
 
 const STORAGE_PROGRESS_KEY = 'maldicao_estudantil_progress_v1';
 const STORAGE_SETTINGS_KEY = 'maldicao_estudantil_settings_v1';
@@ -1853,18 +1854,6 @@ function MainGameApp() {
           </span>
         </button>
 
-        <button
-          data-gp-item="true"
-          onClick={() => {
-            soundEngine.playUiClick();
-            openArenaAI();
-          }}
-          className="min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#11131d] hover:bg-[#1a1d2c] border border-sky-800/60 text-left text-sm font-semibold text-sky-100 transition-colors cursor-pointer flex items-center justify-between"
-          aria-label={settings.language === 'zh-CN' ? '打开 Arena.ai' : settings.language === 'en' ? 'Open Arena.ai' : 'Abrir Arena.ai'}
-        >
-          <span className="flex items-center gap-2"><ExternalLink className="w-4 h-4 text-sky-300" />Arena.ai</span>
-          <ExternalLink className="w-3.5 h-3.5 text-sky-300" />
-        </button>
 
         <button
           data-gp-item="true"
@@ -2429,6 +2418,21 @@ function MainGameApp() {
               </div>
             </section>
 
+            <section className="flex flex-wrap items-center justify-between gap-3 bg-[#10131d] border border-sky-900/60 px-4 py-3">
+              <div>
+                <h2 className="text-sm font-semibold text-sky-100">Arena.ai</h2>
+                <p className="text-xs text-zinc-400 mt-1">{({ 'pt-PT': 'Abre o Arena.ai no navegador.', 'pt-BR': 'Abra o Arena.ai no navegador.', es: 'Abre Arena.ai en el navegador.', fr: 'Ouvrir Arena.ai dans le navigateur.', en: 'Open Arena.ai in your browser.', it: 'Apri Arena.ai nel browser.', 'zh-CN': '在浏览器中打开 Arena.ai。' } as Record<string, string>)[settings.language]}</p>
+              </div>
+              <button
+                data-gp-item="true"
+                onClick={() => { soundEngine.playUiClick(); openArenaAI(); }}
+                className="min-h-[42px] px-4 py-2 bg-[#111b2b] hover:bg-[#17263c] border border-sky-700/70 text-sm font-semibold text-sky-100 flex items-center gap-2 cursor-pointer"
+                aria-label={settings.language === 'zh-CN' ? '打开 Arena.ai' : settings.language === 'en' ? 'Open Arena.ai' : 'Abrir Arena.ai'}
+              >
+                <ExternalLink className="w-4 h-4 text-sky-300" />Arena.ai
+              </button>
+            </section>
+
             {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
               <OfflineStatusCard
                 language={settings.language}
@@ -2807,6 +2811,23 @@ function MainGameApp() {
                       : rec.slenderBestTimeSec,
                 },
               };
+            });
+          }}
+        />
+      );
+    }
+
+    if (activeMinigame === 'crishdoom') {
+      return (
+        <CrishdoomGame
+          language={settings.language}
+          pauseLabel={t.pauseTitle}
+          resumeLabel={t.resume}
+          onBack={goBackToHub}
+          onRecordScore={(score: number) => {
+            setProgress((prev) => {
+              const rec = prev.minigameRecords ?? {};
+              return { ...prev, minigameRecords: { ...rec, crishdoomBestScore: Math.max(rec.crishdoomBestScore ?? 0, score) } };
             });
           }}
         />

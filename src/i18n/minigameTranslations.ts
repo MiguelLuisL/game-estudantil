@@ -118,7 +118,7 @@ export interface MinigameBundle {
 const ptPT: MinigameBundle = {
   menuMinigames: 'Minijogos',
   hubTitle: 'Sala de Minijogos',
-  hubSubtitle: 'Seis desafios arcade independentes — todos com efeitos sonoros integrados.',
+  hubSubtitle: 'Oito desafios arcade independentes — todos com efeitos sonoros integrados.',
   playBtn: 'Jogar',
   backMenu: 'Menu Inicial',
   backHub: 'Minijogos',
@@ -168,6 +168,11 @@ const ptPT: MinigameBundle = {
       title: 'Time Aparcer 1984',
       subtitle: 'Atira, esquiva e vence vagas de invasores num combate espacial 3D. Faz 100 pontos para desbloquear a História.',
       badge: '3D · História aos 100',
+    },
+    crishdoom: {
+      title: 'crishdoom',
+      subtitle: 'Atravessa um mapa sombrio em 2D, enfrenta demónios e bruxas e derrota o espírito do zelador no castelo.',
+      badge: '2D · Castelo do Zelador',
     },
   },
   kart: {
@@ -273,7 +278,7 @@ const ptPT: MinigameBundle = {
 
 const ptBR: MinigameBundle = {
   ...ptPT,
-  hubSubtitle: 'Seis desafios arcade independentes — todos com efeitos sonoros integrados.',
+  hubSubtitle: 'Oito desafios arcade independentes — todos com efeitos sonoros integrados.',
   autoNextStageMsg: 'Avançando para a Fase {next} em {sec}s...',
   cards: {
     ...ptPT.cards,
@@ -301,6 +306,11 @@ const ptBR: MinigameBundle = {
       title: 'Biblioteca Infinita 3D',
       subtitle: '1ª Pessoa estilo Slender: pegue 12 livros. Ao 2º livro o perseguidor desperta!',
       badge: '1ª Pessoa 3D · 12 Livros',
+    },
+    crishdoom: {
+      title: 'crishdoom',
+      subtitle: 'Atravesse um mapa sombrio em 2D, enfrente demônios e bruxas e derrote o espírito do zelador no castelo.',
+      badge: '2D · Castelo do Zelador',
     },
   },
   kart: {
@@ -348,7 +358,7 @@ const ptBR: MinigameBundle = {
 const es: MinigameBundle = {
   menuMinigames: 'Minijuegos',
   hubTitle: 'Sala de Minijuegos',
-  hubSubtitle: 'Seis desafíos arcade independientes — todos con sonido integrado.',
+  hubSubtitle: 'Ocho desafíos arcade independientes — todos con sonido integrado.',
   playBtn: 'Jugar',
   backMenu: 'Menú Principal',
   backHub: 'Minijuegos',
@@ -398,6 +408,11 @@ const es: MinigameBundle = {
       title: 'Time Aparcer 1984',
       subtitle: 'Esquiva y dispara a oleadas de invasores en un combate espacial 3D. Consigue 100 puntos para desbloquear la historia.',
       badge: '3D · Historia a los 100',
+    },
+    crishdoom: {
+      title: 'crishdoom',
+      subtitle: 'Cruza un extenso mapa oscuro en 2D, lucha contra demonios y brujas y derrota al espíritu del conserje en el castillo.',
+      badge: '2D · Castillo del Conserje',
     },
   },
   kart: {
@@ -504,7 +519,7 @@ const es: MinigameBundle = {
 const fr: MinigameBundle = {
   menuMinigames: 'Mini-jeux',
   hubTitle: 'Salle des Mini-jeux',
-  hubSubtitle: 'Six défis arcade complets — tous avec effets sonores synthétisés.',
+  hubSubtitle: 'Huit défis arcade complets — tous avec effets sonores synthétisés.',
   playBtn: 'Jouer',
   backMenu: 'Menu Principal',
   backHub: 'Mini-jeux',
@@ -554,6 +569,11 @@ const fr: MinigameBundle = {
       title: 'Time Aparcer 1984',
       subtitle: 'Évite et tire sur des vagues d’envahisseurs dans un combat spatial en 3D. Atteins 100 points pour débloquer l’histoire.',
       badge: '3D · Histoire à 100',
+    },
+    crishdoom: {
+      title: 'crishdoom',
+      subtitle: 'Traversez une vaste carte sombre en 2D, affrontez démons et sorcières, puis battez l’esprit du gardien au château.',
+      badge: '2D · Château du Gardien',
     },
   },
   kart: {
@@ -660,7 +680,7 @@ const fr: MinigameBundle = {
 const en: MinigameBundle = {
   menuMinigames: 'Minigames',
   hubTitle: 'Minigames Arcade',
-  hubSubtitle: 'Six standalone arcade challenges — every game features synthesized Web Audio.',
+  hubSubtitle: 'Eight standalone arcade challenges — every game features synthesized Web Audio.',
   playBtn: 'Play',
   backMenu: 'Main Menu',
   backHub: 'Minigames',
@@ -710,6 +730,11 @@ const en: MinigameBundle = {
       title: 'Time Aparcer 1984',
       subtitle: 'Dodge and blast waves of invaders in a 3D space battle. Score 100 points to unlock the story.',
       badge: '3D · Story at 100',
+    },
+    crishdoom: {
+      title: 'crishdoom',
+      subtitle: 'Fight through an extended 2D dark-world map, face demons and witches, and defeat the keeper’s spirit in the castle.',
+      badge: '2D · Keeper’s Castle',
     },
   },
   kart: {
@@ -816,7 +841,7 @@ const en: MinigameBundle = {
 const it: MinigameBundle = {
   menuMinigames: 'Minigiochi',
   hubTitle: 'Sala Minigiochi',
-  hubSubtitle: 'Sei sfide arcade indipendenti — tutte con audio sintetizzato.',
+  hubSubtitle: 'Otto sfide arcade indipendenti — tutte con audio sintetizzato.',
   playBtn: 'Gioca',
   backMenu: 'Menu Principale',
   backHub: 'Minigiochi',
@@ -866,6 +891,11 @@ const it: MinigameBundle = {
       title: 'Time Aparcer 1984',
       subtitle: 'Schiva e spara alle ondate di invasori in una battaglia spaziale 3D. Fai 100 punti per sbloccare la storia.',
       badge: '3D · Storia a 100',
+    },
+    crishdoom: {
+      title: 'crishdoom',
+      subtitle: 'Attraversa una vasta mappa oscura in 2D, affronta demoni e streghe e sconfiggi lo spirito del custode nel castello.',
+      badge: '2D · Castello del Custode',
     },
   },
   kart: {
@@ -972,7 +1002,7 @@ const it: MinigameBundle = {
 const zhCN: MinigameBundle = {
   menuMinigames: '小游戏',
   hubTitle: '小游戏大厅',
-  hubSubtitle: '六款独立街机小游戏——全部配备实时合成音效。',
+  hubSubtitle: '八款独立街机小游戏——全部配备实时合成音效。',
   playBtn: '开始游玩',
   backMenu: '主菜单',
   backHub: '小游戏',
@@ -1022,6 +1052,11 @@ const zhCN: MinigameBundle = {
       title: 'Time Aparcer 1984',
       subtitle: '在 3D 太空战斗中躲避并击退一波波入侵者。获得 100 分即可解锁故事。',
       badge: '3D · 100 分解锁故事',
+    },
+    crishdoom: {
+      title: 'crishdoom',
+      subtitle: '穿越广阔的2D黑暗地图，对抗恶魔与女巫，并在城堡中击败看守者的灵魂。',
+      badge: '2D · 看守者城堡',
     },
   },
   kart: {

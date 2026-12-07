@@ -31,7 +31,8 @@ export type MinigameId =
   | 'endless_runner'
   | 'angry_haunt'
   | 'slender_library'
-  | 'time_aparcer_1984';
+  | 'time_aparcer_1984'
+  | 'crishdoom';
 
 export type DlcChapterId =
   | 'dlc_lake_street'
@@ -751,6 +752,7 @@ export interface MinigameRecords {
   slenderBestBooks?: number;
   slenderBestTimeSec?: number;
   timeAparcerBestScore?: number;
+  crishdoomBestScore?: number;
 }
 
 export type AchievementId =

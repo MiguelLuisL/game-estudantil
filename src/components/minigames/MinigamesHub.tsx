@@ -7,6 +7,7 @@ import {
   Crosshair,
   Footprints,
   Ghost,
+  Skull,
   Orbit,
   Volume2,
 } from 'lucide-react';
@@ -83,6 +84,12 @@ export const MinigamesHub: React.FC<MinigamesHubProps> = ({
       icon: <Orbit className="w-5 h-5 text-cyan-300" />,
       accent: 'border-cyan-800/60 hover:border-cyan-500/80',
       recordText: records?.timeAparcerBestScore ? `${records.timeAparcerBestScore}` : t.noRecord,
+    },
+    {
+      id: 'crishdoom',
+      icon: <Skull className="w-5 h-5 text-red-300" />,
+      accent: 'border-red-900/70 hover:border-red-500/80',
+      recordText: records?.crishdoomBestScore ? `${records.crishdoomBestScore}` : t.noRecord,
     },
   ];
 
