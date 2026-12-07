@@ -11,7 +11,7 @@ interface GameAIModProps {
 
 type ChatMessage = { role: 'user' | 'assistant'; text: string; sources?: { title: string; uri: string }[]; gameMode?: boolean };
 type AgentServiceProblem = 'api-key' | 'paid-tier' | 'unavailable' | null;
-type AgentProvider = 'server' | 'free' | null;
+type AgentProvider = 'server' | 'server-free' | 'free' | null;
 
 const COPY: Record<Language, {
   title: string; subtitle: string; online: string; offline: string; checking: string;
@@ -262,9 +262,36 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
 
       checkingService = true;
       let serverProblem: AgentServiceProblem = null;
+      let geminiServerAvailable = false;
       const isAndroidApk = Boolean(window.androidNativeApp?.isAndroidApk?.());
       const canReachGameServer = !isAndroidApk || Boolean(AI_API_BASE);
       if (!canReachGameServer) serverProblem = 'unavailable';
+
+      if (canReachGameServer) {
+        try {
+          const response = await fetch(aiApiUrl('/api/assistant/status'), { signal: AbortSignal.timeout(6500), cache: 'no-store' });
+          const status = await response.json() as { configured?: boolean; freeAvailable?: boolean; geminiAvailable?: boolean; reason?: string | null };
+          const stillConnected = detectInternetConnection();
+          if (response.ok && status.configured && stillConnected) {
+            if (status.freeAvailable) {
+              if (!disposed) {
+                setNetworkOnline(true);
+                setServiceReady(true);
+                setProvider('server-free');
+                setServiceProblem(null);
+                setChecking(false);
+              }
+              finishServiceCheck();
+              return;
+            }
+            geminiServerAvailable = Boolean(status.geminiAvailable);
+          } else {
+            serverProblem = response.ok && status.reason === 'missing_api_key' ? 'api-key' : response.ok && status.reason === 'paid_tier_confirmation_required' ? 'paid-tier' : 'unavailable';
+          }
+        } catch {
+          serverProblem = 'unavailable';
+        }
+      }
 
       try {
         const freeProviderAvailable = detectInternetConnection() && await isFreeOnlineAIReachable();
@@ -279,28 +306,18 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
           finishServiceCheck();
           return;
         }
-      } catch { /* fall back to the optional server AI below */ }
+      } catch { /* no free provider, continue in local mode */ }
 
-      if (canReachGameServer) {
-        try {
-          const response = await fetch(aiApiUrl('/api/assistant/status'), { signal: AbortSignal.timeout(4500), cache: 'no-store' });
-          const status = await response.json() as { configured?: boolean; reason?: string | null };
-          const stillConnected = detectInternetConnection();
-          if (response.ok && status.configured && stillConnected) {
-            if (!disposed) {
-              setNetworkOnline(true);
-              setServiceReady(true);
-              setProvider('server');
-              setServiceProblem(null);
-              setChecking(false);
-            }
-            finishServiceCheck();
-            return;
-          }
-          serverProblem = response.ok && status.reason === 'missing_api_key' ? 'api-key' : response.ok && status.reason === 'paid_tier_confirmation_required' ? 'paid-tier' : 'unavailable';
-        } catch {
-          serverProblem = 'unavailable';
+      if (geminiServerAvailable && detectInternetConnection()) {
+        if (!disposed) {
+          setNetworkOnline(true);
+          setServiceReady(true);
+          setProvider('server');
+          setServiceProblem(null);
+          setChecking(false);
         }
+        finishServiceCheck();
+        return;
       }
 
       if (!disposed) {
@@ -367,7 +384,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
 
     setSending(true);
     try {
-      if (networkOnline && serviceReady && (!gameGenerationMode || provider === 'free')) {
+      if (networkOnline && serviceReady && (!gameGenerationMode || provider === 'free' || provider === 'server-free')) {
         if (provider === 'free') {
           const canReachGameServer = !window.androidNativeApp?.isAndroidApk?.() || Boolean(AI_API_BASE);
           const webResearch = needsWebResearch(text) ? await searchFreeWeb(text, aiApiUrl, canReachGameServer) : null;
@@ -388,10 +405,14 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
               webResearch: needsWebResearch(text) ? await searchFreeWeb(text, aiApiUrl, true) : null,
               messages: nextMessages.slice(-18).map(({ role, text: messageText }) => ({ role, text: messageText })),
             }),
-            signal: AbortSignal.timeout(45000),
+            signal: AbortSignal.timeout(provider === 'server-free' ? 65000 : 45000),
           });
           const data = await response.json() as { text?: string; sources?: ChatMessage['sources']; error?: string };
-          if (!response.ok || !data.text) throw new Error(data.error || 'assistant_unavailable');
+          if (!response.ok || !data.text) {
+            const error = new Error(data.error || 'assistant_unavailable');
+            Object.assign(error, { status: response.status });
+            throw error;
+          }
           setMessages((current) => [...current, { role: 'assistant', text: data.text!, sources: data.sources, gameMode: gameGenerationMode }]);
         }
       } else {
@@ -409,7 +430,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
       const rateLimited = (error as { status?: number })?.status === 429;
       setNetworkOnline(stillOnline);
       setServiceReady(stillOnline && rateLimited);
-      setProvider(stillOnline && rateLimited ? 'free' : null);
+      setProvider(stillOnline && rateLimited ? provider || 'free' : null);
       setServiceProblem(stillOnline && !rateLimited ? 'unavailable' : null);
       const rateLimitNotice: Record<Language, string> = {
         'pt-PT': 'A IA está online, mas atingiu o limite gratuito de 2 pedidos por minuto. Aguarda um pouco e tenta novamente.',
@@ -471,7 +492,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
             <span>{checking ? copy.checking : networkOnline ? copy.networkOnline : copy.networkOffline}</span>
           </div>
           <div className={`text-[9px] sm:text-[10px] ${serviceReady ? 'text-emerald-300' : networkOnline ? 'text-amber-300' : 'text-zinc-500'}`}>
-            {checking ? copy.checking : serviceReady ? provider === 'free' ? copy.freeOnline : copy.online : networkOnline ? copy.serviceUnavailable : copy.offline}
+            {checking ? copy.checking : serviceReady ? provider === 'free' || provider === 'server-free' ? copy.freeOnline : copy.online : networkOnline ? copy.serviceUnavailable : copy.offline}
           </div>
         </div>
       </header>
@@ -499,7 +520,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
               </article>
             </div>
           ))}
-          {sending && <div className="flex items-center gap-2 text-xs text-purple-200"><LoaderCircle className="w-4 h-4 animate-spin" />{provider === 'free' ? copy.freeOnline : copy.online}…</div>}
+          {sending && <div className="flex items-center gap-2 text-xs text-purple-200"><LoaderCircle className="w-4 h-4 animate-spin" />{provider === 'free' || provider === 'server-free' ? copy.freeOnline : copy.online}…</div>}
           <div ref={bottomRef} />
         </div>
 
@@ -516,7 +537,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
             <input id="game-ai-input" value={input} onChange={(event) => setInput(event.target.value)} maxLength={4000} placeholder={gameGenerationMode ? copy.gamePlaceholder : copy.placeholder} disabled={sending} className="min-w-0 flex-1 min-h-12 bg-[#15121b] border border-[#393045] px-4 text-sm outline-none focus:border-purple-400" autoComplete="off" />
             <button type="submit" disabled={!input.trim() || sending} className="min-h-12 px-4 sm:px-6 flex items-center gap-2 bg-purple-800 hover:bg-purple-700 disabled:opacity-40 border border-purple-500 text-sm font-semibold"><Send className="w-4 h-4" /><span className="hidden sm:inline">{copy.send}</span></button>
           </form>
-          <div className="flex items-center justify-between gap-2 pt-2 text-[10px] text-zinc-500"><span className="flex items-center gap-1"><MessageCircle className="w-3 h-3" />{memory.length} {language === 'en' ? 'local memories' : 'memórias locais'}</span>{networkOnline && serviceReady && <span className="flex items-center gap-1"><Globe2 className="w-3 h-3" />{provider === 'free' ? copy.freeOnline : language === 'en' ? 'Web search enabled' : 'Pesquisa Web ativa'}</span>}</div>
+          <div className="flex items-center justify-between gap-2 pt-2 text-[10px] text-zinc-500"><span className="flex items-center gap-1"><MessageCircle className="w-3 h-3" />{memory.length} {language === 'en' ? 'local memories' : 'memórias locais'}</span>{networkOnline && serviceReady && <span className="flex items-center gap-1"><Globe2 className="w-3 h-3" />{provider === 'free' || provider === 'server-free' ? copy.freeOnline : language === 'en' ? 'Web search enabled' : 'Pesquisa Web ativa'}</span>}</div>
         </div>
       </section>
     </main>

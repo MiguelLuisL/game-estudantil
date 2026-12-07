@@ -1,29 +1,31 @@
 # IA online no Mod IA
 
-O Mod IA tem agora dois caminhos para responder online:
+O Mod IA tem dois fornecedores online e um servidor Express funcional:
 
-1. **Gratuito, sem chave:** usa o modelo `gpt-oss-20b` anónimo da OVHcloud AI Endpoints para perguntas, código, criação de conteúdo e geração de mini-jogos HTML5 (com pré-visualização isolada no Mod IA). A geração de jogos funciona sem chave no APK. O acesso anónimo tem limite de 2 pedidos por minuto, por IP e por modelo; pode ficar temporariamente indisponível. As mensagens enviadas por este caminho saem do dispositivo e são processadas por esse fornecedor — não escrevas dados pessoais ou confidenciais. A OVHcloud publica o limite anónimo de 2 pedidos por minuto/IP/modelo e indica que os dados não são armazenados nem partilhados durante ou após o uso ([limites](https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-getting-started?id=kb_article_view&sysparm_article=KB0065403), [privacidade e capacidades](https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view&sysparm_article=KB0065421)).
-2. **Google Gemini opcional no servidor:** pode servir como alternativa paga para conversas. A chave fica apenas no servidor. Para servir utilizadores na UE/EEE, o Google exige Paid Services para clientes de API; por isso, a integração Gemini fica bloqueada até a configuração confirmar explicitamente um projeto pago. A geração de jogos no Mod IA usa sempre a alternativa gratuita OVHcloud e nunca envia esses pedidos para Gemini.
+1. **OVHcloud AI Endpoints gratuito:** usa o modelo `gpt-oss-20b` para perguntas, código, criação de conteúdo e mini-jogos HTML5 (com pré-visualização isolada). O servidor deste repositório encaminha os pedidos para a OVHcloud sem exigir chave. Na Web, o cliente tenta primeiro o endpoint do próprio servidor, evitando CORS; em APK, usa o servidor se `VITE_GAME_AI_API_URL` estiver configurado e mantém a ligação Android nativa como fallback. O acesso anónimo tem limite publicado de 2 pedidos por minuto, por IP e por modelo. No proxy, o limite é aplicado globalmente ao IP do servidor, portanto todos os utilizadores desse servidor partilham essa quota. Não envies dados pessoais ou confidenciais. A OVHcloud publica o limite e a informação de privacidade ([limites](https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-getting-started?id=kb_article_view&sysparm_article=KB0065403), [privacidade e capacidades](https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-capabilities?id=kb_article_view&sysparm_article=KB0065421)).
+2. **Google Gemini opcional no servidor:** alternativa de conversação paga, somente depois de configurar uma chave no servidor e confirmar Paid Services. A chave nunca vai para o cliente. A geração de jogos fica no fornecedor gratuito OVHcloud e não faz fallback para Gemini.
 
 ## Utilização imediata no APK
 
-Não é necessário adicionar uma chave ou URL ao APK para o caminho gratuito. O Mod IA verifica a Internet validada no Android e faz uma verificação leve ao mesmo host da OVHcloud (sem descarregar o catálogo inteiro); quando a ligação cai, muda para modo offline e volta a verificar ao reconectar. Ao enviar, tenta a API anónima. Se o fornecedor não responder, mantém as conversas e a memória locais e mostra o estado indisponível.
+Não é necessária uma chave para o caminho gratuito. O Mod IA verifica a Internet e a disponibilidade real do fornecedor; quando a ligação cai, muda para modo offline e volta a verificar ao reconectar. No APK sem URL de servidor, os pedidos vão pela ponte nativa Android para evitar bloqueios CORS do WebView. Se o fornecedor falhar, o estado da Internet mantém-se separado do estado da IA e o serviço é reavaliado.
 
 A pesquisa gratuita é limitada: o jogo consulta respostas rápidas da API pública DuckDuckGo através do servidor, quando esse servidor está configurado, e mostra fontes ou uma ligação para abrir os resultados. Sem o servidor de jogo, a IA gratuita pode responder a partir do seu conhecimento, mas não deve afirmar que verificou factos atuais. A pesquisa gratuita integrada usa respostas rápidas DuckDuckGo; os resultados são limitados. A integração Gemini não é ativada por uma chave gratuita no EEE; o projeto usa o fornecedor sem chave até existir uma configuração de Paid Services. A geração de jogos usa sempre o modelo gratuito sem chave e nunca envia pedidos de jogos para Gemini, para evitar custos inesperados.
 
-## Servidor Google Gemini opcional
+## Servidor de IA online
 
-1. Hospede o serviço Express deste repositório num serviço HTTPS ativo. Comandos típicos: build `npm install --legacy-peer-deps && npm run build`; arranque `npm start`.
+1. Hospede o serviço Express deste repositório num serviço HTTPS ativo. O servidor OVHcloud gratuito fica ativo por omissão, sem chave. Comandos típicos: build `npm install --legacy-peer-deps && npm run build`; arranque `npm start`.
 2. Configure **apenas no ambiente do servidor**:
-   - `GEMINI_API_KEY`: chave da API. Nunca a inclua no APK, no frontend ou no repositório.
+   - `OVHCLOUD_AI_ENABLED=true`: ativa o serviço online gratuito; é o valor predefinido.
+   - `OVHCLOUD_AI_REQUESTS_PER_MINUTE=2`: limite global local, máximo 2/minuto por servidor para respeitar a quota anónima publicada.
+   - `GEMINI_API_KEY`: opcional, para alternativa paga de conversação. Nunca a inclua no APK, no frontend ou no repositório.
    - `GEMINI_API_PAID_TIER_CONFIRMED=true`: só depois de associar o projeto a Paid Services e confirmar que aceita os custos de utilização. A aplicação não consegue confirmar automaticamente o estado de faturação. No EEE, os termos do Google exigem Paid Services para disponibilizar clientes API a utilizadores.
    - `GEMINI_CHAT_MODEL`: por omissão `gemini-3.8-flash`; em Paid Services, as chamadas são cobradas segundo o preço e os limites atuais.
    - `GEMINI_ENABLE_GOOGLE_SEARCH`: deixa `false` por omissão; grounding pode gerar custos adicionais. A pesquisa alternativa usa respostas rápidas DuckDuckGo.
    - `ASSISTANT_ALLOWED_ORIGINS`: inclua `https://appassets.androidplatform.net` para o APK Android e a origem HTTPS do jogo, caso sejam diferentes.
-3. Confirme que `GET https://SEU-SERVIDOR/api/assistant/status` responde com `configured: true`. A resposta não revela a chave.
-4. Se quiser que o APK prefira este servidor, configure a variável GitHub `GAME_AI_API_URL` com a origem pública HTTPS (sem `/api`) e gere outro APK. Os workflows passam-na ao build como `VITE_GAME_AI_API_URL`.
+3. Confirme que `GET https://SEU-SERVIDOR/api/assistant/status` responde com `configured: true` e `freeAvailable: true` quando a OVHcloud está alcançável. A resposta não revela chaves.
+4. Para que o APK use o servidor, configure a variável GitHub `GAME_AI_API_URL` com a origem pública HTTPS (sem `/api`) e gere outro APK. Os workflows passam-na ao build como `VITE_GAME_AI_API_URL`. Sem URL configurado, o APK continua a usar o acesso nativo direto à OVHcloud.
 
-Na versão Web servida pelo Express, o servidor usa o mesmo domínio. O Mod IA tenta primeiro o modelo gratuito sem chave. O Gemini é usado apenas como alternativa de conversa; a geração de jogos não recorre ao Gemini, mesmo quando o servidor está configurado.
+Na versão Web servida pelo Express, a app usa automaticamente as rotas do mesmo domínio. O servidor tenta primeiro OVHcloud; se esse serviço falhar e Gemini estiver explicitamente configurado com Paid Services, pode usar Gemini para conversa. A geração de jogos nunca usa Gemini.
 
 ## Acesso ao Arena.ai
 
