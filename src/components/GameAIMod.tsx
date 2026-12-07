@@ -10,13 +10,13 @@ interface GameAIModProps {
 }
 
 type ChatMessage = { role: 'user' | 'assistant'; text: string; sources?: { title: string; uri: string }[]; gameMode?: boolean };
-type AgentServiceProblem = 'api-key' | 'unavailable' | null;
+type AgentServiceProblem = 'api-key' | 'paid-tier' | 'unavailable' | null;
 type AgentProvider = 'server' | 'free' | null;
 
 const COPY: Record<Language, {
   title: string; subtitle: string; online: string; offline: string; checking: string;
   networkOnline: string; networkOffline: string; serviceUnavailable: string; serviceUnavailableNote: string;
-  apiKeyMissing: string;
+  apiKeyMissing: string; paidTierRequired: string;
   placeholder: string; send: string; back: string; intro: string; offlineNote: string;
   freeOnline: string; freePrivacy: string;
   chatMode: string; gameMode: string; gameModeHint: string; gamePlaceholder: string;
@@ -25,7 +25,7 @@ const COPY: Record<Language, {
 }> = {
   'pt-PT': {
     title: 'Mod IA do Jogo', subtitle: 'A tua companheira digital — curiosa, útil e ligeiramente suspeita.',
-    online: 'Google Gemini pronta', offline: 'Modo local · sem Internet', checking: 'A verificar ligação…', networkOnline: 'Internet ligada', networkOffline: 'Sem Internet', serviceUnavailable: 'IA online indisponível', serviceUnavailableNote: 'A Internet está ligada, mas nenhum serviço de IA online respondeu. Continuarei em modo local até ficar disponível.', apiKeyMissing: 'O servidor está online, mas falta configurar a chave Gemini nele.',
+    online: 'Google Gemini pronta', offline: 'Modo local · sem Internet', checking: 'A verificar ligação…', networkOnline: 'Internet ligada', networkOffline: 'Sem Internet', serviceUnavailable: 'IA online indisponível', serviceUnavailableNote: 'A Internet está ligada, mas nenhum serviço de IA online respondeu. Continuarei em modo local até ficar disponível.', apiKeyMissing: 'O servidor está online, mas falta configurar a chave Gemini nele.', paidTierRequired: 'A API Google para utilizadores do EEE requer um projeto com faturação ativa; a chave tem de ficar só no servidor.',
     placeholder: 'Pergunta algo, pede código ou uma ideia…', send: 'Enviar', back: 'Voltar',
     intro: 'Olá! Posso ajudar com perguntas, código, pesquisa na Web e ideias. Sem ligação, continuo por aqui com memória local e algumas piadas duvidosas. Escreve “lembra:” para me ensinares algo.',
     offlineNote: 'Offline: conversas e factos que me ensinares ficam guardados neste dispositivo. A pesquisa Web e as respostas avançadas só funcionam online.',
@@ -38,7 +38,7 @@ const COPY: Record<Language, {
   },
   'pt-BR': {
     title: 'Mod IA do Jogo', subtitle: 'Sua companheira digital — curiosa, útil e um pouquinho suspeita.',
-    online: 'Google Gemini ativo', offline: 'Modo local · sem Internet', checking: 'Verificando conexão…', networkOnline: 'Internet conectada', networkOffline: 'Sem Internet', serviceUnavailable: 'IA online indisponível', serviceUnavailableNote: 'A Internet está conectada, mas nenhum serviço de IA online respondeu. Continuarei no modo local até ficar disponível.', apiKeyMissing: 'O servidor está online, mas falta configurar a chave Gemini nele.',
+    online: 'Google Gemini ativo', offline: 'Modo local · sem Internet', checking: 'Verificando conexão…', networkOnline: 'Internet conectada', networkOffline: 'Sem Internet', serviceUnavailable: 'IA online indisponível', serviceUnavailableNote: 'A Internet está conectada, mas nenhum serviço de IA online respondeu. Continuarei no modo local até ficar disponível.', apiKeyMissing: 'O servidor está online, mas falta configurar a chave Gemini nele.', paidTierRequired: 'A API do Google para usuários do EEE exige um projeto pago; a chave deve ficar somente no servidor.',
     placeholder: 'Pergunte algo, peça código ou uma ideia…', send: 'Enviar', back: 'Voltar',
     intro: 'Oi! Posso ajudar com perguntas, código, pesquisa na web e ideias. Sem conexão, continuo por aqui com memória local e algumas piadas duvidosas. Escreva “lembra:” para me ensinar algo.',
     offlineNote: 'Offline: conversas e fatos que você me ensinar ficam salvos neste dispositivo. Pesquisa na web e respostas avançadas só funcionam online.',
@@ -51,7 +51,7 @@ const COPY: Record<Language, {
   },
   es: {
     title: 'Mod IA del Juego', subtitle: 'Tu compañera digital: curiosa, útil y un poco sospechosa.',
-    online: 'Google Gemini lista', offline: 'Modo local · sin Internet', checking: 'Comprobando conexión…', networkOnline: 'Internet conectada', networkOffline: 'Sin Internet', serviceUnavailable: 'IA en línea no disponible', serviceUnavailableNote: 'Internet está conectada, pero ningún servicio de IA respondió. Seguiré en modo local hasta que vuelva a estar disponible.', apiKeyMissing: 'El servidor está disponible, pero falta configurar la clave Gemini.',
+    online: 'Google Gemini lista', offline: 'Modo local · sin Internet', checking: 'Comprobando conexión…', networkOnline: 'Internet conectada', networkOffline: 'Sin Internet', serviceUnavailable: 'IA en línea no disponible', serviceUnavailableNote: 'Internet está conectada, pero ningún servicio de IA respondió. Seguiré en modo local hasta que vuelva a estar disponible.', apiKeyMissing: 'El servidor está disponible, pero falta configurar la clave Gemini.', paidTierRequired: 'La API de Google para usuarios del EEE requiere un proyecto de pago; la clave debe permanecer solo en el servidor.',
     placeholder: 'Pregunta algo, pide código o una idea…', send: 'Enviar', back: 'Volver',
     intro: '¡Hola! Puedo ayudar con preguntas, código, búsquedas web e ideas. Sin conexión, sigo aquí con memoria local y chistes dudosos. Escribe «recuerda:» para enseñarme algo.',
     offlineNote: 'Sin conexión: las conversaciones y los datos que me enseñes se guardan en este dispositivo. La búsqueda web y las respuestas avanzadas requieren conexión.',
@@ -64,7 +64,7 @@ const COPY: Record<Language, {
   },
   fr: {
     title: 'Mod IA du Jeu', subtitle: 'Ta compagne numérique : curieuse, utile et légèrement suspecte.',
-    online: 'Google Gemini prêt', offline: 'Mode local · sans Internet', checking: 'Vérification de la connexion…', networkOnline: 'Internet connecté', networkOffline: 'Pas d’Internet', serviceUnavailable: 'IA en ligne indisponible', serviceUnavailableNote: 'Internet est connecté, mais aucun service IA en ligne ne répond. Je reste en mode local jusqu’à son retour.', apiKeyMissing: 'Le serveur est en ligne, mais sa clé Gemini n’est pas configurée.',
+    online: 'Google Gemini prêt', offline: 'Mode local · sans Internet', checking: 'Vérification de la connexion…', networkOnline: 'Internet connecté', networkOffline: 'Pas d’Internet', serviceUnavailable: 'IA en ligne indisponible', serviceUnavailableNote: 'Internet est connecté, mais aucun service IA en ligne ne répond. Je reste en mode local jusqu’à son retour.', apiKeyMissing: 'Le serveur est en ligne, mais sa clé Gemini n’est pas configurée.', paidTierRequired: 'L’API Google pour les utilisateurs de l’EEE exige un projet payant ; la clé doit rester uniquement sur le serveur.',
     placeholder: 'Pose une question, demande du code ou une idée…', send: 'Envoyer', back: 'Retour',
     intro: 'Salut ! Je peux aider avec des questions, du code, des recherches Web et des idées. Hors ligne, je reste là avec ma mémoire locale et des blagues discutables. Écris « retiens : » pour m’apprendre quelque chose.',
     offlineNote: 'Hors ligne : les conversations et les faits appris restent sur cet appareil. La recherche Web et les réponses avancées nécessitent une connexion.',
@@ -77,7 +77,7 @@ const COPY: Record<Language, {
   },
   en: {
     title: 'Game AI Mod', subtitle: 'Your digital sidekick: curious, helpful, and slightly suspicious.',
-    online: 'Google Gemini ready', offline: 'Local mode · no Internet', checking: 'Checking connection…', networkOnline: 'Internet connected', networkOffline: 'No Internet', serviceUnavailable: 'Online AI unavailable', serviceUnavailableNote: 'Internet is connected, but no online AI service responded. I will stay in local mode until one is available.', apiKeyMissing: 'The server is reachable, but its Gemini API key is not configured.',
+    online: 'Google Gemini ready', offline: 'Local mode · no Internet', checking: 'Checking connection…', networkOnline: 'Internet connected', networkOffline: 'No Internet', serviceUnavailable: 'Online AI unavailable', serviceUnavailableNote: 'Internet is connected, but no online AI service responded. I will stay in local mode until one is available.', apiKeyMissing: 'The server is reachable, but its Gemini API key is not configured.', paidTierRequired: 'Google API clients for EEA users require a paid project; keep the key on the server only.',
     placeholder: 'Ask a question, request code, or brainstorm…', send: 'Send', back: 'Back',
     intro: 'Hi! I can help with questions, code, web research, and ideas. Offline, I’m still here with local memory and questionable jokes. Type “remember:” to teach me something.',
     offlineNote: 'Offline: chats and facts you teach me stay on this device. Web search and advanced answers need a connection.',
@@ -90,7 +90,7 @@ const COPY: Record<Language, {
   },
   it: {
     title: 'Mod IA del Gioco', subtitle: 'La tua compagna digitale: curiosa, utile e un po’ sospetta.',
-    online: 'Google Gemini pronta', offline: 'Modalità locale · senza Internet', checking: 'Verifica della connessione…', networkOnline: 'Internet connesso', networkOffline: 'Nessun Internet', serviceUnavailable: 'IA online non disponibile', serviceUnavailableNote: 'Internet è connesso, ma nessun servizio IA online ha risposto. Resto in modalità locale finché non sarà disponibile.', apiKeyMissing: 'Il server è raggiungibile, ma non è configurata la chiave API Gemini.',
+    online: 'Google Gemini pronta', offline: 'Modalità locale · senza Internet', checking: 'Verifica della connessione…', networkOnline: 'Internet connesso', networkOffline: 'Nessun Internet', serviceUnavailable: 'IA online non disponibile', serviceUnavailableNote: 'Internet è connesso, ma nessun servizio IA online ha risposto. Resto in modalità locale finché non sarà disponibile.', apiKeyMissing: 'Il server è raggiungibile, ma non è configurata la chiave API Gemini.', paidTierRequired: 'L’API Google per utenti del SEE richiede un progetto a pagamento; la chiave deve restare solo sul server.',
     placeholder: 'Fai una domanda, chiedi codice o un’idea…', send: 'Invia', back: 'Indietro',
     intro: 'Ciao! Posso aiutarti con domande, codice, ricerche Web e idee. Offline resto qui con memoria locale e battute discutibili. Scrivi «ricorda:» per insegnarmi qualcosa.',
     offlineNote: 'Offline: chat e informazioni che mi insegni restano su questo dispositivo. Ricerca Web e risposte avanzate richiedono una connessione.',
@@ -103,7 +103,7 @@ const COPY: Record<Language, {
   },
   'zh-CN': {
     title: '游戏 AI 模组', subtitle: '你的数字伙伴：好奇、乐于助人，还有一点可疑。',
-    online: 'Google Gemini 已就绪', offline: '本地模式 · 无互联网', checking: '正在检查连接…', networkOnline: '互联网已连接', networkOffline: '无互联网连接', serviceUnavailable: '在线 AI 不可用', serviceUnavailableNote: '互联网已连接，但没有在线 AI 服务响应。服务恢复前将继续使用本地模式。', apiKeyMissing: '服务器已连接，但尚未配置 Gemini API 密钥。',
+    online: 'Google Gemini 已就绪', offline: '本地模式 · 无互联网', checking: '正在检查连接…', networkOnline: '互联网已连接', networkOffline: '无互联网连接', serviceUnavailable: '在线 AI 不可用', serviceUnavailableNote: '互联网已连接，但没有在线 AI 服务响应。服务恢复前将继续使用本地模式。', apiKeyMissing: '服务器已连接，但尚未配置 Gemini API 密钥。', paidTierRequired: '面向欧洲经济区用户的 Google API 客户端必须使用付费项目；密钥只能保存在服务器上。',
     placeholder: '提问、请求代码或一起构思…', send: '发送', back: '返回',
     intro: '你好！我可以回答问题、协助编写代码、搜索网页和构思创意。离线时我也会用本地记忆陪你聊天，偶尔讲些冷笑话。输入“记住：”来教我新东西。',
     offlineNote: '离线时，你教我的内容和对话会保存在此设备上。网页搜索和高级回答需要联网。',
@@ -203,7 +203,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
-  const serviceProblemText = serviceProblem === 'api-key' ? copy.apiKeyMissing : copy.serviceUnavailable;
+  const serviceProblemText = serviceProblem === 'api-key' ? copy.apiKeyMissing : serviceProblem === 'paid-tier' ? copy.paidTierRequired : copy.serviceUnavailable;
 
   useEffect(() => {
     let disposed = false;
@@ -253,7 +253,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
             checkingService = false;
             return;
           }
-          serverProblem = response.ok && status.reason === 'missing_api_key' ? 'api-key' : 'unavailable';
+          serverProblem = response.ok && status.reason === 'missing_api_key' ? 'api-key' : response.ok && status.reason === 'paid_tier_confirmation_required' ? 'paid-tier' : 'unavailable';
         } catch {
           serverProblem = 'unavailable';
         }
@@ -414,7 +414,7 @@ export const GameAIMod: React.FC<GameAIModProps> = ({ language, onBack, onSecret
       <section className="flex-1 min-h-0 w-full max-w-4xl mx-auto flex flex-col px-3 sm:px-6 py-3">
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1" aria-live="polite">
           {provider && <div className="mx-auto max-w-2xl text-center text-[10px] text-zinc-500 px-3">{copy.freePrivacy}</div>}
-          {!networkOnline ? <div className="mx-auto max-w-2xl text-center text-[11px] text-zinc-500 px-3">{copy.offlineNote}</div> : networkOnline && !serviceReady && !checking ? <div className="mx-auto max-w-2xl text-center text-[11px] text-amber-200/80 px-3">{serviceProblem === 'api-key' ? copy.apiKeyMissing : copy.serviceUnavailableNote}</div> : null}
+          {!networkOnline ? <div className="mx-auto max-w-2xl text-center text-[11px] text-zinc-500 px-3">{copy.offlineNote}</div> : networkOnline && !serviceReady && !checking ? <div className="mx-auto max-w-2xl text-center text-[11px] text-amber-200/80 px-3">{serviceProblem === 'api-key' ? copy.apiKeyMissing : serviceProblem === 'paid-tier' ? copy.paidTierRequired : copy.serviceUnavailableNote}</div> : null}
           {notice && <div role="status" className="mx-auto max-w-2xl text-xs text-amber-200 bg-amber-950/40 border border-amber-800/50 px-3 py-2">{notice}</div>}
           {messages.map((message, index) => (
             <div key={`${index}-${message.role}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>

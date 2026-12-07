@@ -114,7 +114,8 @@ let cachedTtsClient: { apiKey: string; client: GoogleGenAI } | null = null;
 
 function getTtsClient(): GoogleGenAI | null {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
+  const paidTierConfirmed = process.env.GEMINI_API_PAID_TIER_CONFIRMED === 'true';
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY' || !paidTierConfirmed) return null;
   if (cachedTtsClient && cachedTtsClient.apiKey === apiKey) {
     return cachedTtsClient.client;
   }
@@ -264,13 +265,15 @@ async function startServer() {
 
   app.get('/api/assistant/status', (_req, res) => {
     const configured = Boolean(getTtsClient());
+    const hasApiKey = Boolean((process.env.GEMINI_API_KEY || '').trim());
+    const paidTierConfirmed = process.env.GEMINI_API_PAID_TIER_CONFIRMED === 'true';
     const googleSearchGrounding = process.env.GEMINI_ENABLE_GOOGLE_SEARCH === 'true';
     res.json({
       configured,
-      provider: 'Google Gemini API (free-tier model)',
+      provider: 'Google Gemini API (paid-tier confirmation required)',
       model: process.env.GEMINI_CHAT_MODEL || 'gemini-3.8-flash',
       googleSearchGrounding,
-      reason: configured ? null : 'missing_api_key',
+      reason: configured ? null : !hasApiKey ? 'missing_api_key' : !paidTierConfirmed ? 'paid_tier_confirmation_required' : 'missing_api_key',
       capabilities: { questions: true, coding: true, webSearch: true, contentGeneration: true },
     });
   });
@@ -302,7 +305,7 @@ async function startServer() {
   app.post('/api/assistant', async (req, res) => {
     const ai = getTtsClient();
     if (!ai) {
-      res.status(503).json({ error: 'Online assistant is not configured on this server.' });
+      res.status(503).json({ error: 'Gemini API requires a key and paid-tier confirmation on this server.' });
       return;
     }
 
