@@ -7,12 +7,17 @@ const deviceLayoutSource = readFileSync(new URL('../src/utils/deviceLayout.ts', 
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const bridgeSource = readFileSync(new URL('../src/utils/dualScreenBridge.ts', import.meta.url), 'utf8');
 const androidSource = readFileSync(new URL('../android/app/src/main/java/com/maldicao/estudantil/MainActivity.java', import.meta.url), 'utf8');
+const dualActivitySource = readFileSync(new URL('../android/app/src/main/java/com/maldicao/estudantil/DualScreenActivity.java', import.meta.url), 'utf8');
+const relaySource = readFileSync(new URL('../android/app/src/main/java/com/maldicao/estudantil/NativeDualScreenRelay.java', import.meta.url), 'utf8');
 if (deviceLayoutSource.includes('const dualScreenDetected = false;') || deviceLayoutSource.includes('const screenCount = 1;') || appSource.includes("resolveDualScreenInfo(viewportMetrics, 'single'") || appSource.includes('const isDualWindowSplit = false;')) {
   throw new Error('Viewport device detection is still disabled by fixed single-screen values.');
 }
 if (!appSource.includes("get('screen') === 'bottom'") || !bridgeSource.includes('postOverNativeDisplay') ||
+    !bridgeSource.includes('subscribeNativeDisplayErrors') ||
     !androidSource.includes('DisplayManager.DISPLAY_CATEGORY_PRESENTATION') ||
-    !androidSource.includes('START_URL + \"?screen=bottom\"') || !androidSource.includes('getSecondaryDisplayInfo')) {
+    !androidSource.includes('setLaunchDisplayId') || !androidSource.includes('getSecondaryDisplayInfo') ||
+    !dualActivitySource.includes('finishCurrent()') ||
+    !relaySource.includes('evaluateJavascript')) {
   throw new Error('Native second-screen presentation route or message bridge is missing.');
 }
 for (const width of [320, 360, 390, 440, 600, 744, 768, 820, 840, 1024, 1280, 1366, 1536, 1920]) {

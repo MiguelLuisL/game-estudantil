@@ -27,7 +27,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
-import { DUAL_SCREEN_DEVICE_PRESETS, subscribeCompanionConnection, tryLaunchPresentationDisplay } from './utils/dualScreenBridge';
+import { DUAL_SCREEN_DEVICE_PRESETS, subscribeCompanionConnection, subscribeNativeDisplayErrors, tryLaunchPresentationDisplay } from './utils/dualScreenBridge';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
 import { DualScreenCompanionView } from './components/DualScreenCompanionView';
@@ -533,8 +533,10 @@ function MainGameApp() {
   const viewportMetrics = useViewportLayout();
   const { layout, osLabel, isLandscapePhone, recommendedControlMode } = viewportMetrics;
   const [secondaryDisplayConnected, setSecondaryDisplayConnected] = useState(false);
+  const [nativeDisplayError, setNativeDisplayError] = useState('');
   const nativeDisplayAutoLaunched = useRef(false);
   useEffect(() => subscribeCompanionConnection(setSecondaryDisplayConnected), []);
+  useEffect(() => subscribeNativeDisplayErrors(setNativeDisplayError), []);
   useEffect(() => {
     const nativeBridge = window.androidNativeApp;
     if (!nativeBridge) return;
@@ -2411,8 +2413,10 @@ function MainGameApp() {
                     {({ 'pt-PT': 'Dispositivo de 2 ecrãs', 'pt-BR': 'Dispositivo de 2 telas', es: 'Dispositivo de 2 pantallas', fr: 'Appareil à 2 écrans', en: 'Dual-screen device', it: 'Dispositivo a doppio schermo', 'zh-CN': '双屏设备' } as Record<string, string>)[settings.language]}
                   </h2>
                   <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                    {nativeDisplayInfo && !nativeDisplayInfo.startsWith('No second')
-                      ? `${({ 'pt-PT': 'Ecrã Android detetado', 'pt-BR': 'Tela Android detectada', es: 'Pantalla Android detectada', fr: 'Écran Android détecté', en: 'Android display detected', it: 'Schermo Android rilevato', 'zh-CN': '已检测到 Android 屏幕' } as Record<string, string>)[settings.language]}: ${nativeDisplayInfo}`
+                    {nativeDisplayError || nativeDisplayInfo.startsWith('ERROR:')
+                      ? `${({ 'pt-PT': 'Erro no segundo ecrã', 'pt-BR': 'Erro na segunda tela', es: 'Error en la segunda pantalla', fr: 'Erreur du second écran', en: 'Second-screen error', it: 'Errore del secondo schermo', 'zh-CN': '第二屏幕错误' } as Record<string, string>)[settings.language]}: ${nativeDisplayError || nativeDisplayInfo.slice(7)}`
+                      : nativeDisplayInfo && !nativeDisplayInfo.startsWith('No second')
+                        ? `${({ 'pt-PT': 'Ecrã Android detetado', 'pt-BR': 'Tela Android detectada', es: 'Pantalla Android detectada', fr: 'Écran Android détecté', en: 'Android display detected', it: 'Schermo Android rilevato', 'zh-CN': '已检测到 Android 屏幕' } as Record<string, string>)[settings.language]}: ${nativeDisplayInfo}`
                       : ds.detected && nativeDisplayInfo.startsWith('No second')
                         ? ({ 'pt-PT': 'O dispositivo foi reconhecido, mas o Android não expõe o segundo ecrã a esta aplicação.', 'pt-BR': 'O dispositivo foi reconhecido, mas o Android não expõe a segunda tela a este aplicativo.', es: 'Dispositivo reconocido, pero Android no expone la segunda pantalla a esta aplicación.', fr: 'Appareil reconnu, mais Android ne rend pas le second écran accessible à cette application.', en: 'Device recognized, but Android does not expose its second display to this app.', it: 'Dispositivo riconosciuto, ma Android non espone il secondo schermo a questa app.', 'zh-CN': '已识别设备，但 Android 未向此应用公开第二屏幕。' } as Record<string, string>)[settings.language]
                         : ds.detected

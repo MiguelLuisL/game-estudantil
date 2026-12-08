@@ -300,6 +300,7 @@ export type DualScreenCommand =
 type StateListener = (state: DualScreenStateSnapshot) => void;
 type CommandListener = (cmd: DualScreenCommand) => void;
 type HeartbeatListener = (connected: boolean) => void;
+type NativeDisplayErrorListener = (message: string) => void;
 
 interface PresentationConnectionLike {
   state?: string;
@@ -333,6 +334,7 @@ const stateListeners = new Set<StateListener>();
 const commandListeners = new Set<CommandListener>();
 const heartbeatListeners = new Set<HeartbeatListener>();
 const presentationAvailListeners = new Set<(avail: boolean) => void>();
+const nativeDisplayErrorListeners = new Set<NativeDisplayErrorListener>();
 
 let companionConnectedFlag = false;
 let presentationDisplayAvailable = false;
@@ -474,6 +476,10 @@ function handleMessagePayload(payload: unknown): void {
   } else if (msg.kind === 'hb_bye') {
     lastCompanionHeartbeat = 0;
     setCompanionConnected(false);
+  } else if (msg.kind === 'native_error' && typeof msg.data === 'string') {
+    nativeDisplayErrorListeners.forEach((cb) => {
+      try { cb(msg.data as string); } catch {}
+    });
   }
 }
 
@@ -572,6 +578,12 @@ export function subscribePresentationAvailability(cb: (avail: boolean) => void):
   return () => {
     presentationAvailListeners.delete(cb);
   };
+}
+
+export function subscribeNativeDisplayErrors(cb: NativeDisplayErrorListener): () => void {
+  initDualScreenBridge();
+  nativeDisplayErrorListeners.add(cb);
+  return () => { nativeDisplayErrorListeners.delete(cb); };
 }
 
 export function isCompanionConnected(): boolean {
