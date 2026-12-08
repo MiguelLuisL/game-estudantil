@@ -245,9 +245,9 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
     };
 
     return (
-      <div className="fixed inset-0 z-50 bg-[#07060a] flex flex-col overflow-hidden pointer-events-auto">
+      <div className={`fixed inset-0 z-50 bg-[#07060a] flex ${ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'} overflow-hidden pointer-events-auto`}>
         <div
-          style={{ height: ds.topPanePx }}
+          style={ds.orientation === 'horizontal' ? { width: ds.topPanePx, height: '100%' } : { height: ds.topPanePx, width: '100%' }}
           className="shrink-0 flex flex-col justify-between p-3 sm:p-4 bg-gradient-to-b from-[#15111b] to-[#08070c] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-[#2b2330] pb-2 shrink-0">
@@ -280,10 +280,10 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
           )}
         </div>
 
-        <div style={{ height: ds.hingePx }} className="shrink-0 bg-[#040406] border-y border-zinc-900" />
+        <div style={ds.orientation === 'horizontal' ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx, width: '100%' }} className={`shrink-0 bg-[#040406] ${ds.orientation === 'horizontal' ? 'border-x' : 'border-y'} border-zinc-900`} />
 
         <div
-          style={{ height: ds.bottomPanePx }}
+          style={ds.orientation === 'horizontal' ? { width: ds.bottomPanePx, height: '100%' } : { height: ds.bottomPanePx, width: '100%' }}
           ref={modalRef}
           className="shrink-0 bg-[#0b0a10] p-2.5 flex flex-col gap-2 overflow-hidden"
         >

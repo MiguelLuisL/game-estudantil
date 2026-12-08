@@ -27,6 +27,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
+import { DUAL_SCREEN_DEVICE_PRESETS } from './utils/dualScreenBridge';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
@@ -103,6 +104,7 @@ const CrishdoomGame = deferComponent(() => import('./components/minigames/Crishd
 
 const STORAGE_PROGRESS_KEY = 'maldicao_estudantil_progress_v1';
 const STORAGE_SETTINGS_KEY = 'maldicao_estudantil_settings_v1';
+const STORAGE_DUAL_SCREEN_MODE_KEY = 'maldicao_estudantil_dual_screen_mode_v1';
 const STORAGE_SAVES_KEY = 'maldicao_estudantil_saves_v1';
 const MANUAL_SAVE_SLOTS: ManualSaveSlotId[] = ['slot_1', 'slot_2', 'slot_3'];
 
@@ -127,7 +129,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   controlMode: 'keyboard',
   controlModeAuto: true,
   inputBindings: DEFAULT_INPUT_BINDINGS,
-  dualScreenMode: 'single',
+  dualScreenMode: 'auto',
   muted: false,
   volume: 0.75,
   voiceEnabled: false,
@@ -164,8 +166,16 @@ const VALID_EXTRA_IDS = new Set<ExtraChapterId>([
   'extra_the_move',
 ]);
 
+function isDualScreenProfile(value: unknown): value is NonNullable<GameSettings['dualScreenDevice']> {
+  return value === 'auto' || value === 'ayn_thor' || value === 'retroid_duo' ||
+    value === 'anbernic_rg_ds' || value === 'anbernic_rg_dds' ||
+    value === 'surface_duo' || value === 'custom_2screen';
+}
+
 function loadSettings(): GameSettings {
   const detected = detectDeviceMetrics();
+  const savedDualScreenMode = safeGetStorageItem(STORAGE_DUAL_SCREEN_MODE_KEY);
+  const dualScreenMode = savedDualScreenMode === 'single' ? 'single' : 'auto';
   try {
     const raw = safeGetStorageItem(STORAGE_SETTINGS_KEY);
     if (raw) {
@@ -201,7 +211,8 @@ function loadSettings(): GameSettings {
           volume: safeVolume,
           voiceEnabled: false,
           inputBindings: normalizeInputBindings(parsed.inputBindings),
-          dualScreenMode: 'single',
+          dualScreenMode,
+          dualScreenDevice: isDualScreenProfile(parsed.dualScreenDevice) ? parsed.dualScreenDevice : 'auto',
           controlModeAuto: auto,
           controlMode: auto ? detected.recommendedControlMode : safeControlMode,
         };
@@ -210,7 +221,7 @@ function loadSettings(): GameSettings {
   } catch {}
   return {
     ...DEFAULT_SETTINGS,
-    dualScreenMode: 'single',
+    dualScreenMode,
     controlModeAuto: true,
     controlMode: detected.recommendedControlMode,
   };
@@ -521,13 +532,26 @@ function MainGameApp() {
   const viewportMetrics = useViewportLayout();
   const { layout, osLabel, isLandscapePhone, recommendedControlMode } = viewportMetrics;
 
-  const ds = resolveDualScreenInfo(viewportMetrics, 'single', false, 'auto', false);
-  const isDualWindowSplit = false;
-  const topPaneStyle: React.CSSProperties = { height: ds.topPanePx };
-  const hingeStyle: React.CSSProperties = { height: 0 };
-  const bottomPaneStyle: React.CSSProperties = { height: 0 };
-  const splitContainerClass = 'flex-col';
-  const hingeBorderClass = 'border-y';
+  const ds = resolveDualScreenInfo(
+    viewportMetrics,
+    settings.dualScreenMode ?? 'auto',
+    false,
+    settings.dualScreenDevice ?? 'auto',
+    false,
+  );
+  const isDualWindowSplit = ds.active;
+  const isHorizontalDualSplit = ds.orientation === 'horizontal';
+  const topPaneStyle: React.CSSProperties = isHorizontalDualSplit
+    ? { width: ds.topPanePx, height: '100%' }
+    : { height: ds.topPanePx, width: '100%' };
+  const hingeStyle: React.CSSProperties = isHorizontalDualSplit
+    ? { width: ds.hingePx, height: '100%' }
+    : { height: ds.hingePx, width: '100%' };
+  const bottomPaneStyle: React.CSSProperties = isHorizontalDualSplit
+    ? { width: ds.bottomPanePx, height: '100%' }
+    : { height: ds.bottomPanePx, width: '100%' };
+  const splitContainerClass = isHorizontalDualSplit ? 'flex-row' : 'flex-col';
+  const hingeBorderClass = isHorizontalDualSplit ? 'border-x' : 'border-y';
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const resetModalRef = useRef<HTMLDivElement | null>(null);
@@ -2358,6 +2382,50 @@ function MainGameApp() {
                 >
                   <Keyboard className="w-3.5 h-3.5 text-purple-300 shrink-0" />
                   <span>{CONTROLS_UI_TEXT[settings.language].configureControlsBtn}</span>
+                </button>
+              </div>
+            </section>
+
+            {/* Dual-screen hardware detection and manual device profile */}
+            <section className="space-y-2.5 bg-[#10131d] border border-sky-900/60 p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-sky-100">
+                    {({ 'pt-PT': 'Dispositivo de 2 ecrãs', 'pt-BR': 'Dispositivo de 2 telas', es: 'Dispositivo de 2 pantallas', fr: 'Appareil à 2 écrans', en: 'Dual-screen device', it: 'Dispositivo a doppio schermo', 'zh-CN': '双屏设备' } as Record<string, string>)[settings.language]}
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                    {ds.detected
+                      ? `${ds.handheldModel ?? DUAL_SCREEN_DEVICE_PRESETS[ds.deviceProfile as keyof typeof DUAL_SCREEN_DEVICE_PRESETS]?.name ?? 'Dual-screen'} · ${ds.screenCount} ${settings.language === 'en' ? 'screens detected' : settings.language === 'zh-CN' ? '个屏幕已检测' : 'ecrãs detetados'}`
+                      : ({ 'pt-PT': 'Deteção automática ativa. Em dispositivos dobráveis, o browser pode ter de permitir a API de segmentos.', 'pt-BR': 'Detecção automática ativa. Em dobráveis, o navegador pode precisar permitir a API de segmentos.', es: 'Detección automática activa. En plegables, el navegador puede requerir la API de segmentos.', fr: 'Détection automatique active. Les appareils pliables peuvent nécessiter l’API de segments.', en: 'Automatic detection is on. Foldables may require the browser segment API.', it: 'Rilevamento automatico attivo. I pieghevoli possono richiedere l’API dei segmenti.', 'zh-CN': '自动检测已开启。折叠设备可能需要浏览器支持屏幕分段 API。' } as Record<string, string>)[settings.language]}
+                  </p>
+                </div>
+                <select
+                  data-gp-item="true"
+                  aria-label="Dual-screen device profile"
+                  value={settings.dualScreenDevice ?? 'auto'}
+                  onChange={(e) => setSettings((s) => ({ ...s, dualScreenDevice: e.target.value as GameSettings['dualScreenDevice'] }))}
+                  className="w-full sm:w-auto min-w-0 max-w-full bg-[#0b0e16] border border-sky-800/70 px-3 py-2.5 text-xs sm:text-sm text-zinc-200"
+                >
+                  <option value="auto">{({ 'pt-PT': 'Automático (deteção)', 'pt-BR': 'Automático (detecção)', es: 'Automático (detección)', fr: 'Automatique (détection)', en: 'Automatic detection', it: 'Automatico (rilevamento)', 'zh-CN': '自动检测' } as Record<string, string>)[settings.language]}</option>
+                  {Object.values(DUAL_SCREEN_DEVICE_PRESETS).map((device) => (
+                    <option key={device.id} value={device.id}>{device.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  data-gp-item="true"
+                  onClick={() => { safeSetStorageItem(STORAGE_DUAL_SCREEN_MODE_KEY, 'auto'); setSettings((s) => ({ ...s, dualScreenMode: 'auto' })); }}
+                  className={`min-h-[40px] px-3 py-2 border text-xs font-medium ${settings.dualScreenMode !== 'single' ? 'bg-sky-950/70 border-sky-500/70 text-sky-100' : 'bg-[#0c0d12] border-[#302831] text-zinc-400'}`}
+                >
+                  {({ 'pt-PT': 'Ativar automaticamente', 'pt-BR': 'Ativar automaticamente', es: 'Activar automáticamente', fr: 'Activer automatiquement', en: 'Enable automatically', it: 'Attiva automaticamente', 'zh-CN': '自动启用' } as Record<string, string>)[settings.language]}
+                </button>
+                <button
+                  data-gp-item="true"
+                  onClick={() => { safeSetStorageItem(STORAGE_DUAL_SCREEN_MODE_KEY, 'single'); setSettings((s) => ({ ...s, dualScreenMode: 'single' })); }}
+                  className={`min-h-[40px] px-3 py-2 border text-xs font-medium ${settings.dualScreenMode === 'single' ? 'bg-zinc-800 border-zinc-500 text-white' : 'bg-[#0c0d12] border-[#302831] text-zinc-400'}`}
+                >
+                  {({ 'pt-PT': 'Usar um ecrã', 'pt-BR': 'Usar uma tela', es: 'Usar una pantalla', fr: 'Utiliser un écran', en: 'Use one screen', it: 'Usa un solo schermo', 'zh-CN': '使用单屏' } as Record<string, string>)[settings.language]}
                 </button>
               </div>
             </section>

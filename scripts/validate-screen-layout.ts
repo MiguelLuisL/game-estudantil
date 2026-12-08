@@ -1,10 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { resolveDualScreenInfo } from '../src/utils/dualScreenLayout';
+import { getLayoutFromAvailableViewport } from '../src/utils/viewportSizeClass';
 import type { ViewportMetrics } from '../src/utils/deviceLayout';
 
 const deviceLayoutSource = readFileSync(new URL('../src/utils/deviceLayout.ts', import.meta.url), 'utf8');
-if (deviceLayoutSource.includes('const dualScreenDetected = false;') || deviceLayoutSource.includes('const screenCount = 1;')) {
+const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+if (deviceLayoutSource.includes('const dualScreenDetected = false;') || deviceLayoutSource.includes('const screenCount = 1;') || appSource.includes("resolveDualScreenInfo(viewportMetrics, 'single'") || appSource.includes('const isDualWindowSplit = false;')) {
   throw new Error('Viewport device detection is still disabled by fixed single-screen values.');
+}
+for (const width of [320, 360, 390, 440, 600, 744, 768, 820, 840, 1024, 1280, 1366, 1536, 1920]) {
+  const layout = getLayoutFromAvailableViewport(width, 800);
+  if (!['smartphone', 'tablet', 'pc'].includes(layout)) {
+    throw new Error(`Viewport width ${width}px did not resolve to a supported layout.`);
+  }
+}
+if (getLayoutFromAvailableViewport(599, 800) !== 'smartphone' ||
+    getLayoutFromAvailableViewport(600, 800) !== 'tablet' ||
+    getLayoutFromAvailableViewport(840, 800) !== 'pc') {
+  throw new Error('Responsive viewport breakpoints are inconsistent.');
 }
 const base: ViewportMetrics = {
   width: 1280, height: 720, dpr: 1, orientation: 'landscape', layout: 'pc', os: 'other', osLabel: 'Desktop',
@@ -36,4 +49,9 @@ const manualProfile = resolveDualScreenInfo(base, 'auto', false, 'retroid_duo');
 if (!manualProfile.active || manualProfile.deviceProfile !== 'retroid_duo' || manualProfile.bottomPanePx <= 0) {
   throw new Error('Manual dual-screen device profile did not activate the companion layout.');
 }
-console.log('Validated viewport checks and dual-screen device profiles: single display, AYN Thor panel measurements, and single-screen override.');
+const horizontalProfile = resolveDualScreenInfo({ ...base, orientation: 'landscape' }, 'auto', false, 'surface_duo');
+if (!horizontalProfile.active || horizontalProfile.orientation !== 'horizontal' ||
+    horizontalProfile.topPanePx + horizontalProfile.bottomPanePx + horizontalProfile.hingePx !== base.width) {
+  throw new Error('Horizontal dual-screen panes do not fit the available viewport.');
+}
+console.log('Validated responsive viewport breakpoints and dual-screen profiles: single display, AYN Thor measurements, manual profile, horizontal split, and single-screen override.');

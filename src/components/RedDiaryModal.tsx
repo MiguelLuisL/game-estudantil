@@ -140,9 +140,9 @@ export const RedDiaryModal: React.FC<RedDiaryModalProps> = ({
 
   if (ds.active) {
     return (
-      <div className="fixed inset-0 z-50 bg-[#060406] flex flex-col overflow-hidden pointer-events-auto">
+      <div className={`fixed inset-0 z-50 bg-[#060406] flex ${ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'} overflow-hidden pointer-events-auto`}>
         <div
-          style={{ height: ds.topPanePx }}
+          style={ds.orientation === 'horizontal' ? { width: ds.topPanePx, height: '100%' } : { height: ds.topPanePx, width: '100%' }}
           className="shrink-0 flex flex-col justify-between p-3.5 sm:p-5 bg-gradient-to-b from-[#1a0b10] to-[#080507] overflow-y-auto gap-3"
         >
           <div className="flex items-center justify-between border-b border-red-950 pb-2 shrink-0">
@@ -160,10 +160,10 @@ export const RedDiaryModal: React.FC<RedDiaryModalProps> = ({
           {renderChecklist()}
         </div>
 
-        <div style={{ height: ds.hingePx }} className="shrink-0 bg-[#040305] border-y border-zinc-900" />
+        <div style={ds.orientation === 'horizontal' ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx, width: '100%' }} className={`shrink-0 bg-[#040305] ${ds.orientation === 'horizontal' ? 'border-x' : 'border-y'} border-zinc-900`} />
 
         <div
-          style={{ height: ds.bottomPanePx }}
+          style={ds.orientation === 'horizontal' ? { width: ds.bottomPanePx, height: '100%' } : { height: ds.bottomPanePx, width: '100%' }}
           ref={modalRef}
           className="shrink-0 bg-[#0a0608] p-2.5 sm:p-3 flex flex-col gap-2 overflow-hidden"
         >

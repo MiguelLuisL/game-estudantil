@@ -51,16 +51,18 @@ export function resolveDualScreenInfo(
       : preset?.preferredOrientation === 'auto'
         ? (metrics.orientation === 'portrait' ? 'vertical' : 'horizontal')
         : 'vertical';
-  const usesStackedPanels = active && orientation === 'vertical';
-  const topPanePx = usesStackedPanels
-    ? metrics.segmentBottomHeight > 0
+  const splitAxisSize = orientation === 'vertical' ? metrics.height : metrics.width;
+  const hasMeasuredVerticalSegments = orientation === 'vertical' && metrics.segmentBottomHeight > 0;
+  const hasSplitPanels = active;
+  const topPanePx = hasSplitPanels
+    ? hasMeasuredVerticalSegments
       ? metrics.segmentTopHeight
-      : Math.round(metrics.height * (preset?.topRatio ?? 0.5))
-    : metrics.height;
-  const bottomPanePx = usesStackedPanels
-    ? metrics.segmentBottomHeight > 0
+      : Math.max(1, Math.round(splitAxisSize * (preset?.topRatio ?? 0.5)))
+    : orientation === 'vertical' ? metrics.height : metrics.width;
+  const bottomPanePx = hasSplitPanels
+    ? hasMeasuredVerticalSegments
       ? metrics.segmentBottomHeight
-      : Math.max(0, metrics.height - topPanePx - (preset?.hingePx ?? 0))
+      : Math.max(1, splitAxisSize - topPanePx - (metrics.segmentHingeGap || preset?.hingePx || 0))
     : 0;
   const hingePx = active ? metrics.segmentHingeGap || preset?.hingePx || 0 : 0;
 

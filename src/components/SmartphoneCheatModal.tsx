@@ -119,10 +119,10 @@ export const SmartphoneCheatModal: React.FC<SmartphoneCheatModalProps> = ({
 
   if (ds.active) {
     return (
-      <div className="fixed inset-0 z-50 bg-[#08060d] flex flex-col overflow-hidden pointer-events-auto">
+      <div className={`fixed inset-0 z-50 bg-[#08060d] flex ${ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'} overflow-hidden pointer-events-auto`}>
         {/* Top Screen: Smartphone Status Dashboard */}
         <div
-          style={{ height: ds.topPanePx }}
+          style={ds.orientation === 'horizontal' ? { width: ds.topPanePx, height: '100%' } : { height: ds.topPanePx, width: '100%' }}
           className="shrink-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#170f26] to-[#08060d] overflow-y-auto"
         >
           <div className="w-12 h-12 rounded-2xl bg-purple-950 border border-purple-500/60 flex items-center justify-center mb-2">
@@ -135,11 +135,11 @@ export const SmartphoneCheatModal: React.FC<SmartphoneCheatModalProps> = ({
           </div>
         </div>
 
-        <div style={{ height: ds.hingePx }} className="shrink-0 bg-[#040406] border-y border-zinc-900" />
+        <div style={ds.orientation === 'horizontal' ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx, width: '100%' }} className={`shrink-0 bg-[#040406] ${ds.orientation === 'horizontal' ? 'border-x' : 'border-y'} border-zinc-900`} />
 
         {/* Bottom Screen: Bulk Controls + Scrollable List + Close */}
         <div
-          style={{ height: ds.bottomPanePx }}
+          style={ds.orientation === 'horizontal' ? { width: ds.bottomPanePx, height: '100%' } : { height: ds.bottomPanePx, width: '100%' }}
           ref={modalRef}
           className="shrink-0 bg-[#09080c] p-2.5 sm:p-3 flex flex-col gap-2 overflow-hidden"
         >

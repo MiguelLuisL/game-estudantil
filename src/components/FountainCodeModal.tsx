@@ -90,12 +90,12 @@ export const FountainCodeModal: React.FC<FountainCodeModalProps> = ({
     const compactDual = ds.bottomPanePx < 225;
     return (
       <div
-        className="fixed inset-0 z-50 bg-[#07070b] flex flex-col overflow-hidden pointer-events-auto"
+        className={`fixed inset-0 z-50 bg-[#07070b] flex ${ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'} overflow-hidden pointer-events-auto`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Screen: Lock Prompt + Live Glowing Code Display */}
         <div
-          style={{ height: ds.topPanePx }}
+          style={ds.orientation === 'horizontal' ? { width: ds.topPanePx, height: '100%' } : { height: ds.topPanePx, width: '100%' }}
           className="shrink-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#13111c] to-[#07070b] overflow-y-auto"
         >
           <div className={`flex items-center gap-2 mb-1.5 ${isRed ? 'text-red-200' : isAmber ? 'text-amber-200' : 'text-cyan-200'}`}>
@@ -132,11 +132,11 @@ export const FountainCodeModal: React.FC<FountainCodeModalProps> = ({
           )}
         </div>
 
-        <div style={{ height: ds.hingePx }} className="shrink-0 bg-[#040406] border-y border-zinc-900" />
+        <div style={ds.orientation === 'horizontal' ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx, width: '100%' }} className={`shrink-0 bg-[#040406] ${ds.orientation === 'horizontal' ? 'border-x' : 'border-y'} border-zinc-900`} />
 
         {/* Bottom Screen: Interactive Digit Steppers & Submit/Cancel */}
         <div
-          style={{ height: ds.bottomPanePx }}
+          style={ds.orientation === 'horizontal' ? { width: ds.bottomPanePx, height: '100%' } : { height: ds.bottomPanePx, width: '100%' }}
           ref={modalRef}
           className={`shrink-0 bg-[#0a0910] flex flex-col items-center justify-between overflow-y-auto ${
             compactDual ? 'p-2 gap-1.5' : 'p-3.5 gap-2.5'
