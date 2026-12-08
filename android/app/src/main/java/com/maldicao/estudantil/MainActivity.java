@@ -138,12 +138,27 @@ public class MainActivity extends AppCompatActivity {
         DisplayManager manager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         if (manager == null) return null;
         int primaryDisplayId = getDisplay() != null ? getDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
+        // Prefer a display explicitly marked by Android as presentation-capable.
+        for (Display display : manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
+            if (display.getDisplayId() != primaryDisplayId && display.getState() != Display.STATE_OFF) {
+                return display;
+            }
+        }
+        // Some handhelds expose their built-in lower panel without the presentation category.
         for (Display display : manager.getDisplays()) {
             if (display.getDisplayId() != primaryDisplayId && display.getState() != Display.STATE_OFF) {
                 return display;
             }
         }
         return null;
+    }
+
+    private String getSecondaryDisplayInfo() {
+        Display display = findSecondaryDisplay();
+        if (display == null) return "No second Android display exposed to this app";
+        android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+        display.getRealMetrics(metrics);
+        return display.getName() + " · " + metrics.widthPixels + "×" + metrics.heightPixels + " px · ID " + display.getDisplayId();
     }
 
     private void openSecondaryDisplay() {
@@ -271,6 +286,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface public boolean isAndroidApk() { return true; }
         @JavascriptInterface public boolean hasSecondaryDisplay() { return findSecondaryDisplay() != null; }
+        @JavascriptInterface public String getSecondaryDisplayInfo() { return MainActivity.this.getSecondaryDisplayInfo(); }
         @JavascriptInterface public boolean openDualScreen() {
             if (findSecondaryDisplay() == null) return false;
             runOnUiThread(MainActivity.this::openSecondaryDisplay);

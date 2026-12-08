@@ -11,7 +11,8 @@ if (deviceLayoutSource.includes('const dualScreenDetected = false;') || deviceLa
   throw new Error('Viewport device detection is still disabled by fixed single-screen values.');
 }
 if (!appSource.includes("get('screen') === 'bottom'") || !bridgeSource.includes('postOverNativeDisplay') ||
-    !androidSource.includes('DisplayManager') || !androidSource.includes('START_URL + \"?screen=bottom\"')) {
+    !androidSource.includes('DisplayManager.DISPLAY_CATEGORY_PRESENTATION') ||
+    !androidSource.includes('START_URL + \"?screen=bottom\"') || !androidSource.includes('getSecondaryDisplayInfo')) {
   throw new Error('Native second-screen presentation route or message bridge is missing.');
 }
 for (const width of [320, 360, 390, 440, 600, 744, 768, 820, 840, 1024, 1280, 1366, 1536, 1920]) {
