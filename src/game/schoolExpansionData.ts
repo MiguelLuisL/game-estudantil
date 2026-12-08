@@ -1145,7 +1145,7 @@ export function applySchoolExpansion(
   rooms.courtyard = appendDoorsAndProps(
     rooms.courtyard,
     [
-      { id: 'court_to_gym', x: 22, y: 7, w: 1, h: 2, targetRoom: 'gymnasium', targetX: 3, targetY: 13, labelKey: 'gymnasium', plaque: 'GIN' },
+      { id: 'court_to_gym', x: 39, y: 5, w: 1, h: 2, targetRoom: 'gymnasium', targetX: 3, targetY: 13, labelKey: 'gymnasium', plaque: 'GIN' },
     ],
     []
   );

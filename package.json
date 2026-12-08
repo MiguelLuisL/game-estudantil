@@ -20,7 +20,8 @@
     "clean": "rm -rf dist server.js release android/app/build android/app/src/main/assets/www",
     "lint": "tsc --noEmit",
     "validate:deferred-components": "node scripts/validate-deferred-components.mjs",
-    "validate:screens": "tsx scripts/validate-screen-layout.ts"
+    "validate:screens": "tsx scripts/validate-screen-layout.ts",
+    "validate:world-data": "tsx scripts/validate-world-data.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

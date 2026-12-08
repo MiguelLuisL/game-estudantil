@@ -210,6 +210,9 @@ interface Spark {
 
 const ARENA_W = 860;
 const ARENA_H = 400;
+// Render at 2x the logical canvas resolution for sharper HD presentation on
+// high-density screens while keeping combat physics and layout coordinates unchanged.
+const ARENA_RENDER_SCALE = 2;
 const GROUND_Y = 330;
 
 export const SawFighterModal: React.FC<SawFighterModalProps> = ({
@@ -287,6 +290,11 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    // Keep all fighter positions in logical arena units, but paint into a 2x
+    // backing store so sprites, particles, and HUD artwork stay crisp on HD displays.
+    canvas.width = ARENA_W * ARENA_RENDER_SCALE;
+    canvas.height = ARENA_H * ARENA_RENDER_SCALE;
+    ctx.scale(ARENA_RENDER_SCALE, ARENA_RENDER_SCALE);
 
     const bossMaxHp = difficulty === 'nightmare' ? 160 : difficulty === 'hard' ? 145 : 130;
     const bossDmgScale = difficulty === 'nightmare' ? 1.25 : difficulty === 'hard' ? 1.12 : 1.0;
@@ -1112,9 +1120,10 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
         <div className="relative w-full aspect-[860/400] bg-black border border-[#302029] overflow-hidden">
           <canvas
             ref={canvasRef}
-            width={ARENA_W}
-            height={ARENA_H}
+            width={ARENA_W * ARENA_RENDER_SCALE}
+            height={ARENA_H * ARENA_RENDER_SCALE}
             className="w-full h-full block"
+            aria-label="High-definition 2D fighting arena"
           />
 
           {matchStatus === 'lost' && (
