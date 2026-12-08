@@ -111,6 +111,9 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.addJavascriptInterface(new AndroidNativeBridge(), "androidNativeApp");
+        // Avoid reusing WebView resource cache from an older APK after replacing the app bundle.
+        // This clears cached HTML/JS/CSS only; game saves in DOM storage remain untouched.
+        webView.clearCache(true);
         setContentView(webView);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
