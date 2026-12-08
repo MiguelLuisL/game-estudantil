@@ -22,6 +22,10 @@ interface AndroidNativeBridge {
   toggleFullscreen?: () => void;
   isFullscreen?: () => boolean;
   openArena?: () => void;
+  hasSecondaryDisplay?: () => boolean;
+  openDualScreen?: () => boolean;
+  closeDualScreen?: () => void;
+  postDualScreenMessage?: (message: string) => void;
 }
 
 

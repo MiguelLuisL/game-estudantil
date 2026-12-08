@@ -341,6 +341,12 @@ let lastCompanionHeartbeat = 0;
 let initialized = false;
 let lastBroadcastState: DualScreenStateSnapshot | null = null;
 const activePresentationConns = new Set<PresentationConnectionLike>();
+let bridgeMessageSequence = 0;
+const handledBridgeMessageIds = new Set<string>();
+
+function makeBridgeEnvelope(kind: 'state' | 'cmd' | 'hb' | 'hb_bye', data?: unknown) {
+  return { _bridgeId: `${Date.now()}-${++bridgeMessageSequence}-${Math.random().toString(36).slice(2)}`, kind, ...(data === undefined ? {} : { data }) };
+}
 
 function attachPresentationConnection(conn: PresentationConnectionLike, isSenderSide: boolean): void {
   if (!conn || activePresentationConns.has(conn)) return;
@@ -400,6 +406,13 @@ function postOverPresentation(envelope: unknown): void {
   });
 }
 
+function postOverNativeDisplay(envelope: unknown): void {
+  try {
+    const bridge = typeof window !== 'undefined' ? window.androidNativeApp : undefined;
+    bridge?.postDualScreenMessage?.(JSON.stringify(envelope));
+  } catch {}
+}
+
 function getChannel(): BroadcastChannel | null {
   if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return null;
   if (!bc) {
@@ -434,7 +447,12 @@ function setPresentationAvailable(next: boolean): void {
 
 function handleMessagePayload(payload: unknown): void {
   if (!payload || typeof payload !== 'object') return;
-  const msg = payload as { kind?: string; data?: unknown };
+  const msg = payload as { kind?: string; data?: unknown; _bridgeId?: string };
+  if (msg._bridgeId) {
+    if (handledBridgeMessageIds.has(msg._bridgeId)) return;
+    handledBridgeMessageIds.add(msg._bridgeId);
+    if (handledBridgeMessageIds.size > 512) handledBridgeMessageIds.clear();
+  }
   if (msg.kind === 'state' && msg.data) {
     const snap = msg.data as DualScreenStateSnapshot;
     lastBroadcastState = snap;
@@ -462,6 +480,14 @@ function handleMessagePayload(payload: unknown): void {
 export function initDualScreenBridge(): void {
   if (typeof window === 'undefined' || initialized) return;
   initialized = true;
+  const nativeWindow = window as Window & {
+    __maldicaoReceiveNativeDualScreenMessage?: (serialized: string) => void;
+  };
+  nativeWindow.__maldicaoReceiveNativeDualScreenMessage = (serialized) => {
+    try {
+      handleMessagePayload(JSON.parse(serialized));
+    } catch {}
+  };
 
   const ch = getChannel();
   if (ch) {
@@ -487,10 +513,12 @@ export function initDualScreenBridge(): void {
     if (!e.newValue) return;
     try {
       if (e.key === STORAGE_STATE_KEY) {
-        handleMessagePayload({ kind: 'state', data: JSON.parse(e.newValue) });
+        const parsed = JSON.parse(e.newValue);
+        handleMessagePayload(parsed?.kind === 'state' ? parsed : { kind: 'state', data: parsed });
       } else if (e.key === STORAGE_CMD_KEY) {
-        const parsed = JSON.parse(e.newValue) as { cmd?: DualScreenCommand };
-        if (parsed?.cmd) handleMessagePayload({ kind: 'cmd', data: parsed.cmd });
+        const parsed = JSON.parse(e.newValue) as { cmd?: DualScreenCommand; envelope?: unknown };
+        if (parsed?.envelope) handleMessagePayload(parsed.envelope);
+        else if (parsed?.cmd) handleMessagePayload({ kind: 'cmd', data: parsed.cmd });
       } else if (e.key === STORAGE_HEARTBEAT_KEY) {
         const ts = Number(e.newValue);
         if (ts === 0) {
@@ -562,23 +590,25 @@ export function subscribeCompanionConnection(cb: HeartbeatListener): () => void 
 export function publishDualScreenState(snapshot: DualScreenStateSnapshot): void {
   initDualScreenBridge();
   lastBroadcastState = snapshot;
+  const envelope = makeBridgeEnvelope('state', snapshot);
   const ch = getChannel();
   if (ch) {
-    try {
-      ch.postMessage({ kind: 'state', data: snapshot });
-    } catch {}
+    try { ch.postMessage(envelope); } catch {}
   }
-  postOverPresentation({ kind: 'state', data: snapshot });
-  try {
-    safeSetStorageItem(STORAGE_STATE_KEY, JSON.stringify(snapshot));
-  } catch {}
+  postOverPresentation(envelope);
+  postOverNativeDisplay(envelope);
+  try { safeSetStorageItem(STORAGE_STATE_KEY, JSON.stringify(envelope)); } catch {}
 }
 
 export function readLastDualScreenState(): DualScreenStateSnapshot | null {
   if (lastBroadcastState) return lastBroadcastState;
   try {
     const raw = safeGetStorageItem(STORAGE_STATE_KEY);
-    if (raw) return JSON.parse(raw) as DualScreenStateSnapshot;
+    if (raw) {
+      const parsed = JSON.parse(raw) as { kind?: string; data?: DualScreenStateSnapshot } | DualScreenStateSnapshot;
+      if ('kind' in parsed && parsed.kind === 'state' && parsed.data) return parsed.data;
+      return parsed as DualScreenStateSnapshot;
+    }
   } catch {}
   return null;
 }
@@ -595,18 +625,15 @@ export function subscribeDualScreenState(cb: StateListener): () => void {
 
 export function sendDualScreenCommand(cmd: DualScreenCommand): void {
   initDualScreenBridge();
+  const envelope = makeBridgeEnvelope('cmd', cmd);
   const ch = getChannel();
   if (ch) {
-    try {
-      ch.postMessage({ kind: 'cmd', data: cmd });
-    } catch {}
+    try { ch.postMessage(envelope); } catch {}
   }
-  postOverPresentation({ kind: 'cmd', data: cmd });
+  postOverPresentation(envelope);
+  postOverNativeDisplay(envelope);
   try {
-    safeSetStorageItem(
-      STORAGE_CMD_KEY,
-      JSON.stringify({ nonce: `${Date.now()}_${Math.random()}`, cmd })
-    );
+    safeSetStorageItem(STORAGE_CMD_KEY, JSON.stringify({ nonce: envelope._bridgeId, envelope }));
   } catch {}
 }
 
@@ -620,16 +647,14 @@ export function subscribeDualScreenCommands(cb: CommandListener): () => void {
 
 export function sendCompanionHeartbeat(alive = true): void {
   initDualScreenBridge();
+  const envelope = makeBridgeEnvelope(alive ? 'hb' : 'hb_bye');
   const ch = getChannel();
   if (ch) {
-    try {
-      ch.postMessage({ kind: alive ? 'hb' : 'hb_bye' });
-    } catch {}
+    try { ch.postMessage(envelope); } catch {}
   }
-  postOverPresentation({ kind: alive ? 'hb' : 'hb_bye' });
-  try {
-    safeSetStorageItem(STORAGE_HEARTBEAT_KEY, alive ? String(Date.now()) : '0');
-  } catch {}
+  postOverPresentation(envelope);
+  postOverNativeDisplay(envelope);
+  try { safeSetStorageItem(STORAGE_HEARTBEAT_KEY, alive ? String(Date.now()) : '0'); } catch {}
 }
 
 export function buildCompanionHref(): string {

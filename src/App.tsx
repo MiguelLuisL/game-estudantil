@@ -27,9 +27,10 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
-import { DUAL_SCREEN_DEVICE_PRESETS } from './utils/dualScreenBridge';
+import { DUAL_SCREEN_DEVICE_PRESETS, subscribeCompanionConnection, tryLaunchPresentationDisplay } from './utils/dualScreenBridge';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
+import { DualScreenCompanionView } from './components/DualScreenCompanionView';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
 import {
   AutoScreenBadge,
@@ -531,15 +532,30 @@ function MainGameApp() {
 
   const viewportMetrics = useViewportLayout();
   const { layout, osLabel, isLandscapePhone, recommendedControlMode } = viewportMetrics;
+  const [secondaryDisplayConnected, setSecondaryDisplayConnected] = useState(false);
+  const nativeDisplayAutoLaunched = useRef(false);
+  useEffect(() => subscribeCompanionConnection(setSecondaryDisplayConnected), []);
+  useEffect(() => {
+    const nativeBridge = window.androidNativeApp;
+    if (!nativeBridge) return;
+    if (settings.dualScreenMode === 'single') {
+      nativeBridge.closeDualScreen?.();
+      nativeDisplayAutoLaunched.current = false;
+      return;
+    }
+    if (!nativeDisplayAutoLaunched.current && nativeBridge.hasSecondaryDisplay?.()) {
+      nativeDisplayAutoLaunched.current = nativeBridge.openDualScreen?.() ?? false;
+    }
+  }, [settings.dualScreenMode]);
 
   const ds = resolveDualScreenInfo(
     viewportMetrics,
     settings.dualScreenMode ?? 'auto',
-    false,
+    secondaryDisplayConnected,
     settings.dualScreenDevice ?? 'auto',
-    false,
+    window.androidNativeApp?.hasSecondaryDisplay?.() ?? false,
   );
-  const isDualWindowSplit = ds.active;
+  const isDualWindowSplit = ds.active && !ds.externalDisplayActive;
   const isHorizontalDualSplit = ds.orientation === 'horizontal';
   const topPaneStyle: React.CSSProperties = isHorizontalDualSplit
     ? { width: ds.topPanePx, height: '100%' }
@@ -2428,6 +2444,17 @@ function MainGameApp() {
                   {({ 'pt-PT': 'Usar um ecrã', 'pt-BR': 'Usar uma tela', es: 'Usar una pantalla', fr: 'Utiliser un écran', en: 'Use one screen', it: 'Usa un solo schermo', 'zh-CN': '使用单屏' } as Record<string, string>)[settings.language]}
                 </button>
               </div>
+              <button
+                data-gp-item="true"
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  const nativeOpened = window.androidNativeApp?.openDualScreen?.() ?? false;
+                  if (!nativeOpened) void tryLaunchPresentationDisplay();
+                }}
+                className="min-h-[42px] w-full sm:w-auto px-3.5 py-2 bg-indigo-950/60 hover:bg-indigo-900/70 border border-indigo-500/60 text-xs sm:text-sm font-semibold text-indigo-100 cursor-pointer"
+              >
+                {({ 'pt-PT': 'Abrir no segundo ecrã', 'pt-BR': 'Abrir na segunda tela', es: 'Abrir en la segunda pantalla', fr: 'Ouvrir sur le deuxième écran', en: 'Open on second screen', it: 'Apri sul secondo schermo', 'zh-CN': '在第二屏幕打开' } as Record<string, string>)[settings.language]}
+              </button>
             </section>
 
             {/* Audio & Language */}
@@ -4717,5 +4744,8 @@ function deferComponent(loader: () => Promise<any>, exportName: string) {
 }
 
 export default function App() {
+  if (new URLSearchParams(window.location.search).get('screen') === 'bottom') {
+    return <DualScreenCompanionView fallbackLanguage="pt-PT" />;
+  }
   return <MainGameApp />;
 }

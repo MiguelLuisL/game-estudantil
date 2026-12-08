@@ -42,8 +42,16 @@ export function resolveDualScreenInfo(
     : modelProfile ?? (metrics.isExtendedScreen ? 'custom_2screen' : null);
   const preset = resolvedProfile ? DUAL_SCREEN_DEVICE_PRESETS[resolvedProfile] : null;
   const explicitlyConfigured = deviceProfile !== 'auto';
-  const detected = metrics.dualScreenDetected || metrics.isDualScreenHandheld || explicitlyConfigured;
-  const active = mode === 'auto' && (metrics.isDualScreenHandheld || companionConnected || explicitlyConfigured);
+  const detected = metrics.dualScreenDetected || metrics.isDualScreenHandheld || explicitlyConfigured ||
+    companionConnected || presentationAvailable;
+  const independentPanelProfile = resolvedProfile === 'ayn_thor' || resolvedProfile === 'retroid_duo' ||
+    resolvedProfile === 'anbernic_rg_ds' || resolvedProfile === 'anbernic_rg_dds';
+  // These handhelds expose two independent Android displays, not one browser viewport spanning a hinge.
+  // Never fake a hinge by cutting the active display in half; wait for real spanning or the companion display.
+  const active = mode === 'auto' && (
+    metrics.hasSpannedSegments || companionConnected ||
+    (explicitlyConfigured && !independentPanelProfile)
+  );
   const orientation: 'vertical' | 'horizontal' = metrics.hasSpannedSegments
     ? metrics.dualOrientation
     : preset?.preferredOrientation === 'horizontal'
@@ -81,6 +89,6 @@ export function resolveDualScreenInfo(
     isExtendedScreen: metrics.isExtendedScreen,
     presentationAvailable,
     companionConnected,
-    externalDisplayActive: metrics.isExtendedScreen && presentationAvailable,
+    externalDisplayActive: companionConnected || (metrics.isExtendedScreen && presentationAvailable),
   };
 }

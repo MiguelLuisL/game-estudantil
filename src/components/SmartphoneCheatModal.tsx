@@ -117,7 +117,7 @@ export const SmartphoneCheatModal: React.FC<SmartphoneCheatModalProps> = ({
     );
   });
 
-  if (ds.active) {
+  if (ds.active && !ds.externalDisplayActive) {
     return (
       <div className={`fixed inset-0 z-50 bg-[#08060d] flex ${ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'} overflow-hidden pointer-events-auto`}>
         {/* Top Screen: Smartphone Status Dashboard */}

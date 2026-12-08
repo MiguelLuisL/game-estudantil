@@ -103,7 +103,7 @@ export const LockerCodeModal: React.FC<LockerCodeModalProps> = ({
   const slots = Array.from({ length: targetLen }, (_, idx) => code[idx] ?? '·');
   const maxW = layout === 'pc' ? 'max-w-md' : 'max-w-sm';
 
-  if (ds.active) {
+  if (ds.active && !ds.externalDisplayActive) {
     const compactDual = ds.bottomPanePx < 225;
     return (
       <div

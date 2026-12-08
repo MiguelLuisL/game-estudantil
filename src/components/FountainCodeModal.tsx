@@ -86,7 +86,7 @@ export const FountainCodeModal: React.FC<FountainCodeModalProps> = ({
   const isAmber = accent === 'amber';
   const borderAccent = isRed ? 'border-red-800/75' : isAmber ? 'border-amber-700/75' : 'border-cyan-800/70';
 
-  if (ds.active) {
+  if (ds.active && !ds.externalDisplayActive) {
     const compactDual = ds.bottomPanePx < 225;
     return (
       <div

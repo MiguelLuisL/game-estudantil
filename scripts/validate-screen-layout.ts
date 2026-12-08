@@ -5,8 +5,14 @@ import type { ViewportMetrics } from '../src/utils/deviceLayout';
 
 const deviceLayoutSource = readFileSync(new URL('../src/utils/deviceLayout.ts', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const bridgeSource = readFileSync(new URL('../src/utils/dualScreenBridge.ts', import.meta.url), 'utf8');
+const androidSource = readFileSync(new URL('../android/app/src/main/java/com/maldicao/estudantil/MainActivity.java', import.meta.url), 'utf8');
 if (deviceLayoutSource.includes('const dualScreenDetected = false;') || deviceLayoutSource.includes('const screenCount = 1;') || appSource.includes("resolveDualScreenInfo(viewportMetrics, 'single'") || appSource.includes('const isDualWindowSplit = false;')) {
   throw new Error('Viewport device detection is still disabled by fixed single-screen values.');
+}
+if (!appSource.includes("get('screen') === 'bottom'") || !bridgeSource.includes('postOverNativeDisplay') ||
+    !androidSource.includes('DisplayManager') || !androidSource.includes('START_URL + \"?screen=bottom\"')) {
+  throw new Error('Native second-screen presentation route or message bridge is missing.');
 }
 for (const width of [320, 360, 390, 440, 600, 744, 768, 820, 840, 1024, 1280, 1366, 1536, 1920]) {
   const layout = getLayoutFromAvailableViewport(width, 800);
@@ -45,9 +51,24 @@ if (singleInfo.detected || singleInfo.active || singleInfo.screenCount !== 1 || 
 }
 const forcedSingle = resolveDualScreenInfo(dual, 'single');
 if (!forcedSingle.detected || forcedSingle.active) throw new Error('Single-screen preference did not disable dual-screen layout.');
-const manualProfile = resolveDualScreenInfo(base, 'auto', false, 'retroid_duo');
-if (!manualProfile.active || manualProfile.deviceProfile !== 'retroid_duo' || manualProfile.bottomPanePx <= 0) {
-  throw new Error('Manual dual-screen device profile did not activate the companion layout.');
+const independentDisplayWithoutSpan: ViewportMetrics = {
+  ...base, width: 1920, height: 1080, isTouchDevice: true,
+  isDualScreenHandheld: true, handheldModel: 'AYN Thor', dualScreenDetected: true,
+  screenCount: 2, recommendedControlMode: 'touch',
+};
+const handheldDetected = resolveDualScreenInfo(independentDisplayWithoutSpan, 'auto');
+const manualIndependentProfile = resolveDualScreenInfo(base, 'auto', false, 'ayn_thor');
+if (!handheldDetected.detected || handheldDetected.active || handheldDetected.bottomPanePx !== 0 ||
+    manualIndependentProfile.active || manualIndependentProfile.bottomPanePx !== 0) {
+  throw new Error('AYN Thor independent displays must not be simulated by splitting the top display.');
+}
+const connectedIndependentDisplay = resolveDualScreenInfo(independentDisplayWithoutSpan, 'auto', true);
+if (!connectedIndependentDisplay.active || !connectedIndependentDisplay.externalDisplayActive) {
+  throw new Error('A connected second display was not activated as an external companion.');
+}
+const manualProfile = resolveDualScreenInfo(base, 'auto', false, 'custom_2screen');
+if (!manualProfile.active || manualProfile.deviceProfile !== 'custom_2screen' || manualProfile.bottomPanePx <= 0) {
+  throw new Error('Manual spanned-display profile did not activate the companion layout.');
 }
 const horizontalProfile = resolveDualScreenInfo({ ...base, orientation: 'landscape' }, 'auto', false, 'surface_duo');
 if (!horizontalProfile.active || horizontalProfile.orientation !== 'horizontal' ||

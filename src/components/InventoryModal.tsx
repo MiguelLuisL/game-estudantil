@@ -133,7 +133,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
     return <Key className={`${size} text-amber-300`} />;
   };
 
-  if (ds.active) {
+  if (ds.active && !ds.externalDisplayActive) {
     const inspected = items.find((i) => i.id === selectedId) ?? items[0] ?? null;
     const inspectedInfo = inspected ? t.items[inspected.id] : null;
 
