@@ -164,13 +164,25 @@ public class MainActivity extends AppCompatActivity {
                 getPackageManager().hasSystemFeature(PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS);
     }
 
+    private boolean isInternalDisplay(Display display) {
+        // Keep the app compilable against older Android SDKs while using the public display type
+        // when the running framework exposes it.
+        try {
+            Object internalType = Display.class.getField("TYPE_INTERNAL").get(null);
+            Object displayType = Display.class.getMethod("getType").invoke(display);
+            return internalType instanceof Integer && internalType.equals(displayType);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private String getSecondaryDisplayInfo() {
         Display display = findSecondaryDisplay();
         if (lastSecondaryDisplayError != null) return "ERROR: " + lastSecondaryDisplayError;
         if (display == null) return "No second Android display exposed to this app";
         DisplayMetrics metrics = new DisplayMetrics();
         display.getRealMetrics(metrics);
-        String route = display.getType() == Display.TYPE_INTERNAL && canLaunchActivityOnSecondaryDisplay()
+        String route = isInternalDisplay(display) && canLaunchActivityOnSecondaryDisplay()
                 ? "secondary Activity"
                 : "Presentation / secondary display";
         return route + " · " + display.getName() + " · " + metrics.widthPixels + "×" + metrics.heightPixels +
@@ -188,7 +200,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Built-in AYN Thor panels are internal displays. Android 13 can reject TYPE_PRESENTATION
         // on such panels, so prefer an Activity explicitly launched on that display when supported.
-        if (display.getType() == Display.TYPE_INTERNAL && launchCompanionActivity(display)) return;
+        if (isInternalDisplay(display) && launchCompanionActivity(display)) return;
 
         if (showPresentation(display)) return;
 
