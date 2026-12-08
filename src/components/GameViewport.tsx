@@ -8954,8 +8954,242 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
 
         {/* Single-Screen Minimalist Horror HUD */}
+          <div
+            className={`absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 pointer-events-none ${
+              layout === 'pc'
+                ? 'p-3'
+                : layout === 'tablet'
+                  ? 'p-2.5 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]'
+                  : isLandscapePhone
+                    ? 'py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]'
+                    : 'p-2 pt-[max(0.375rem,env(safe-area-inset-top))] pl-[max(0.4rem,env(safe-area-inset-left))] pr-[max(0.4rem,env(safe-area-inset-right))]'
+            }`}
+          >
+            {/* Top-Left: Discreet Room Label, Objective & Compact Vitals */}
+            <div
+              className={`bg-[#09080c]/82 backdrop-blur-[2px] border shrink-0 min-w-0 ${
+                hud.isIllusion
+                  ? 'border-purple-500 animate-purple-illusion-blink shadow-[0_0_12px_rgba(168,85,247,0.45)]'
+                  : 'border-[#342c36]'
+              } ${
+                layout === 'pc' || layout === 'tablet'
+                  ? 'px-2.5 py-1.5 max-w-[240px]'
+                  : 'px-2 py-1 max-w-[186px]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#e8e1d9] leading-tight">
+                <span className="truncate font-medium tracking-wide">{t.rooms[hud.roomId]}</span>
+                <span className="font-mono-tabular text-[10px] text-zinc-400 shrink-0">
+                  {formatTime(hud.elapsedSeconds)}
+                </span>
+              </div>
 
+              <div className="mt-0.5 text-[10px] sm:text-[11px] text-amber-200/85 flex items-center gap-1.5 leading-tight truncate">
+                {renderObjectiveSummary()}
+              </div>
 
+              <div className="mt-1.5 pt-1 border-t border-[#241e27] grid grid-cols-2 gap-2">
+                <div className="flex items-center gap-1 text-[10px] leading-none" title={t.hudHp}>
+                  <Heart
+                    className={`w-2.5 h-2.5 shrink-0 ${
+                      hud.isIllusion ? 'text-purple-400' : 'text-red-400'
+                    }`}
+                  />
+                  <div className="flex-1 h-1 bg-zinc-900/95 overflow-hidden">
+                    <div
+                      className={`h-full transition-transform duration-150 origin-left ${
+                        hud.isIllusion ? 'bg-purple-500' : 'bg-red-600'
+                      }`}
+                      style={{ transform: `scaleX(${hud.hp / 100})` }}
+                    />
+                  </div>
+                  <span
+                    className={`font-mono-tabular w-5 text-right ${
+                      hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'
+                    }`}
+                  >
+                    {hud.hp}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 text-[10px] leading-none" title={t.hudSanity}>
+                  <Sparkles
+                    className={`w-2.5 h-2.5 shrink-0 ${
+                      hud.isIllusion ? 'text-purple-300' : 'text-sky-300'
+                    }`}
+                  />
+                  <div className="flex-1 h-1 bg-zinc-900/95 overflow-hidden">
+                    <div
+                      className={`h-full transition-transform duration-150 origin-left ${
+                        hud.isIllusion ? 'bg-purple-500' : hud.sanity < 35 ? 'bg-red-500' : 'bg-sky-400'
+                      }`}
+                      style={{ transform: `scaleX(${hud.sanity / 100})` }}
+                    />
+                  </div>
+                  <span
+                    className={`font-mono-tabular w-5 text-right ${
+                      hud.isIllusion ? 'text-purple-200' : 'text-[#f3eee8]'
+                    }`}
+                  >
+                    {hud.sanity}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Top-Center: Contextual Threat / Radar Alerts Only */}
+            {(activeCheats.has('stalker_radar') ||
+              (hud.stalkerStunTimer && hud.stalkerStunTimer > 0) ||
+              hud.isHiding ||
+              (hud.stalkerDistance < 330 && !activeCheats.has('invisibility'))) && (
+              <div className="flex flex-col items-center gap-1 pt-0.5">
+                {activeCheats.has('stalker_radar') && (
+                  <div className="bg-sky-950/90 border border-sky-500/70 px-2.5 py-0.5 text-[10px] sm:text-xs text-sky-200 flex items-center gap-1.5 font-mono-tabular">
+                    <Radar className="w-3.5 h-3.5 text-sky-400" />
+                    {t.rooms[hud.stalkerRoom]} ({hud.stalkerDistance < 999 ? `${hud.stalkerDistance}px` : '—'})
+                  </div>
+                )}
+
+                {hud.stalkerStunTimer && hud.stalkerStunTimer > 0 ? (
+                  <div className="bg-cyan-950/90 border border-cyan-400/80 px-2.5 py-0.5 text-[10px] sm:text-xs font-semibold text-cyan-200 flex items-center gap-1.5 font-mono-tabular">
+                    <Zap className="w-3.5 h-3.5 text-cyan-300" />
+                    {t.hudGhostStunned.replace('{sec}', String(hud.stalkerStunTimer))}
+                  </div>
+                ) : hud.isHiding ? (
+                  <div className="bg-zinc-950/90 border border-zinc-600 px-2.5 py-0.5 text-[10px] sm:text-xs text-zinc-200 flex items-center gap-1.5">
+                    <EyeOff className="w-3.5 h-3.5" />
+                    {t.hudHiding}
+                  </div>
+                ) : hud.stalkerDistance < 330 && !activeCheats.has('invisibility') ? (
+                  <div className="bg-red-950/90 border border-red-600/80 px-2.5 py-0.5 text-[10px] sm:text-xs font-semibold text-red-200 flex items-center gap-1.5 animate-pulse-vignette">
+                    <ShieldAlert className="w-3.5 h-3.5 text-red-400" />
+                    {t.hudDanger}
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {/* Top-Right: Clean Backpack & Contextual Actions */}
+            <div className="flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto min-w-0">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (simRef.current.ended || dialogueOpenRef.current) return;
+                  soundEngine.playUiClick();
+                  onSetInventoryOpen((o) => !o);
+                }}
+                className="min-w-[44px] min-h-[44px] px-2.5 bg-[#09080c]/88 hover:bg-[#1a161f] border border-[#3a323e] text-xs text-[#f3eee8] flex items-center justify-center gap-1.5 cursor-pointer"
+                aria-label={t.inventoryTitle}
+              >
+                <Backpack className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="font-mono-tabular text-[11px]">{hud.backpackUsed ?? 0}</span>
+              </button>
+
+              {hud.hasInfinitePistol && settings.controlMode !== 'touch' && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fireInfinitePistol();
+                  }}
+                  disabled={(hud.pistolCooldown ?? 0) > 0}
+                  className={`min-h-[44px] px-2.5 sm:px-3 border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                    (hud.pistolCooldown ?? 0) <= 0
+                      ? 'bg-cyan-950/90 hover:bg-cyan-900 border-cyan-400/75 text-cyan-100'
+                      : 'bg-zinc-900/70 border-zinc-700 text-zinc-500 cursor-not-allowed'
+                  }`}
+                >
+                  <Crosshair className="w-4 h-4 text-cyan-300" />
+                  <span className="hidden md:inline">{t.hudShootPistol} (F)</span>
+                </button>
+              )}
+
+              {hud.hasSmartphone && settings.controlMode !== 'touch' && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (
+                      simRef.current.ended ||
+                      dialogueOpenRef.current ||
+                      es5RpgBattleOpen ||
+                      sawPuzzleTrial !== null ||
+                      sawFighterOpen ||
+                      whiteDayPuzzleTrial !== null
+                    ) {
+                      return;
+                    }
+                    soundEngine.playUiClick();
+                    onSetInventoryOpen(false);
+                    setSmartphoneOpen((o) => !o);
+                  }}
+                  className="min-h-[44px] px-2.5 sm:px-3 bg-purple-950/90 hover:bg-purple-900 border border-purple-500/70 text-xs font-semibold text-purple-100 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Smartphone className="w-4 h-4 text-purple-300" />
+                  <span className="hidden lg:inline">{ct.openSmartphone}</span>
+                  {hud.activeCheatCount > 0 && (
+                    <span className="font-mono-tabular text-[11px] text-emerald-300">
+                      ({hud.activeCheatCount})
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {dlcChapter === 'dlc_red_curse' && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (simRef.current.ended || dialogueOpenRef.current) return;
+                    soundEngine.playUiClick();
+                    onSetInventoryOpen(false);
+                    setRedDiaryOpen((o) => !o);
+                  }}
+                  className="min-h-[44px] px-2.5 sm:px-3 bg-red-950/90 hover:bg-red-900 border border-red-500/70 text-xs font-semibold text-red-100 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4 text-red-300" />
+                  <span className="hidden sm:inline">{t.redDiaryOpenButton}</span>
+                  {rcDeathCount > 0 && (
+                    <span className="font-mono-tabular text-[11px] text-amber-300">
+                      ({rcDeathCount})
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {settings.controlMode !== 'touch' && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const sim = simRef.current;
+                    if (
+                      sim.ended ||
+                      sim.unlockedFlags.has('es2_janitor_death_pending') ||
+                      sim.unlockedFlags.has('es_soul_devoured_pending') ||
+                      sim.unlockedFlags.has('es_ending_pending') ||
+                      sim.unlockedFlags.has('es2_window_ending_pending') ||
+                      sim.unlockedFlags.has('es4_death_ending_pending') ||
+                      sim.unlockedFlags.has('es5_teleport_home_pending') ||
+                      sim.unlockedFlags.has('es5_car_ending_pending') ||
+                      es5RpgBattleOpen ||
+                      sawPuzzleTrial !== null ||
+                      sawFighterOpen ||
+                      whiteDayPuzzleTrial !== null ||
+                      sim.unlockedFlags.has('ls_dlc1_ending_pending') ||
+                      sim.unlockedFlags.has('rc_dlc2_ending_pending') ||
+                      sim.unlockedFlags.has('fg_dlc3_ending_pending') ||
+                      sim.unlockedFlags.has('wl_dlc4_ending_pending')
+                    ) {
+                      return;
+                    }
+                    soundEngine.playUiClick();
+                    onPause();
+                  }}
+                  className="min-h-[44px] px-2.5 sm:px-3 bg-[#09080c]/88 hover:bg-[#1a161f] border border-[#3a323e] text-xs font-medium text-[#f3eee8] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pause className="w-4 h-4 text-zinc-300" />
+                  <span className="hidden md:inline">{t.hudPause}</span>
+                </button>
+              )}
+            </div>
+          </div>
         {/* Non-blocking Whisper / Ambush / Pistol Notice */}
         {statusNotice && !trapQte.active && (
           <div className="absolute top-3 sm:top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-[#120b15]/92 border border-rose-500/70 px-4 py-1.5 text-xs sm:text-sm font-medium text-rose-100 shadow-lg max-w-[90vw] text-center">
@@ -8964,7 +9198,33 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         )}
 
         {/* Nightmare Trap Fast-Escape QTE Overlay (Single Screen) */}
-
+        {trapQte.active && !isPaused && dialogueQueue.length === 0 && (
+          <div
+            className="absolute inset-x-0 top-24 sm:top-28 z-40 flex flex-col items-center px-4 pointer-events-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-full max-w-sm bg-[#16090e]/95 border-2 border-red-500 p-4 text-center shadow-[0_0_28px_rgba(220,38,38,0.5)] space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-red-300">
+                <span>{t.trapQteTitle}</span>
+                <span className="font-mono-tabular text-amber-300">{trapQte.timeLeft.toFixed(1)}s</span>
+              </div>
+              <div className="h-2.5 w-full bg-zinc-900 border border-red-900 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-red-500 to-amber-400 transition-transform duration-75 origin-left"
+                  style={{ transform: `scaleX(${Math.min(1, trapQte.progress / 100)})` }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleTrapTap}
+                className="w-full py-2.5 bg-red-700 hover:bg-red-600 active:scale-95 text-white font-bold text-sm tracking-wide border border-red-400 cursor-pointer"
+              >
+                {t.trapQteAction}
+              </button>
+              <p className="text-[11px] text-zinc-300">{t.trapQteSub}</p>
+            </div>
+          </div>
+        )}
 
         {/* 1984 Past Acts Indicator */}
         {hud.roomId === 'past_1984' && (
@@ -8989,10 +9249,66 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         )}
 
         {/* Single-Screen Touch Controls */}
-
+        {
+          settings.controlMode === 'touch' &&
+          !hud.gamepadConnected &&
+          dialogueQueue.length === 0 &&
+          !inventoryOpen &&
+          !smartphoneOpen &&
+          !redDiaryOpen &&
+          !fountainCodeOpen &&
+          !lsCodeModalOpen &&
+          !esCodeModalOpen &&
+          !es4CodeModalOpen &&
+          !lockerCodeModal &&
+          !es5RpgBattleOpen &&
+          !sawPuzzleTrial &&
+          !sawFighterOpen &&
+          !whiteDayPuzzleTrial &&
+          !isPaused && (
+            <TouchControls
+              t={t}
+              hasSmartphone={hud.hasSmartphone}
+              hasInfinitePistol={hud.hasInfinitePistol}
+              pistolReady={(hud.pistolCooldown ?? 0) <= 0}
+              onMoveVector={(dx, dy) => {
+                simRef.current.touchMove = { x: dx, y: dy };
+              }}
+              onSprintChange={(s) => {
+                simRef.current.touchSprint = s;
+              }}
+              onInteract={trapQte.active ? handleTrapTap : handleAction}
+              onFirePistol={() => fireInfinitePistol()}
+              onOpenSmartphone={() => setSmartphoneOpen(true)}
+              onPause={onPause}
+            />
+          )}
 
         {/* Single-Screen Visual Novel Dialogue Box */}
-
+        {dialogueQueue.length > 0 && (
+          <DialogueBox
+            line={dialogueQueue[0]}
+            playerName={profile.name}
+            protagonistNameOverride={
+              dlcChapter === 'dlc_white_labyrinth'
+                ? t.sikoName
+                : extraChapter === 'extra_missing_1985'
+                  ? t.sebastianName
+                  : extraChapter === 'extra_year_1984'
+                    ? t.firstVictimName
+                    : undefined
+            }
+            playerGender={profile.gender}
+            playerHp={hud.hp}
+            playerSanity={hud.sanity}
+            isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
+            controlMode={settings.controlMode}
+            voiceEnabled={false}
+            t={t}
+            onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
+            onChoice={handleChoice}
+          />
+        )}
 
         {/* Blood Pool / 1985 Vintage Jumpscare Flash Overlay */}
         {jumpscareActive && (
