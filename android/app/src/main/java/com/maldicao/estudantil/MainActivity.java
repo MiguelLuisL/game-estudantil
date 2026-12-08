@@ -73,7 +73,7 @@ public class MainActivity extends AppCompatActivity {
 
     @SuppressLint("SetJavaScriptEnabled")
     private WebView createGameWebView(boolean isSecondary) {
-        Context webViewContext = isSecondary && secondaryPresentation != null ? secondaryPresentation : this;
+        Context webViewContext = isSecondary && secondaryPresentation != null ? secondaryPresentation.getContext() : this;
         WebView view = new WebView(webViewContext);
         view.setBackgroundColor(Color.parseColor("#070709"));
         view.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
