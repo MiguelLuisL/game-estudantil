@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Flame, Music, Palette, RotateCcw, Sparkles, X } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { Language } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 export type WhiteDayTrialId =
@@ -424,7 +424,7 @@ export const WhiteDayPuzzleModal: React.FC<WhiteDayPuzzleModalProps> = ({
 }) => {
   const copy = COPY[lang] || COPY['en'];
   const trial = copy.trials[trialId];
-  const ds = useDualScreen();
+
   const { layout } = useViewportLayout();
   const modalRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -492,7 +492,7 @@ export const WhiteDayPuzzleModal: React.FC<WhiteDayPuzzleModalProps> = ({
     if (trialId === 'diary_ritual') setRitualSeq([]);
   }, [trialId]);
 
-  const compact = ds.active || layout === 'smartphone';
+  const compact = layout === 'smartphone';
 
   return (
     <div

@@ -26,8 +26,8 @@ import {
 } from '../game/achievements';
 import { ACHIEVEMENT_TRANSLATIONS } from '../i18n/achievementTranslations';
 import { Language, SavedProgress } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
-import { DUAL_SCREEN_COPY } from '../utils/dualScreenBridge';
+import { useViewportLayout } from '../utils/deviceLayout';
+
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 type ModalTab = 'all' | AchievementCategory | 'certificate';
@@ -278,8 +278,8 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
   const [downloadedNotice, setDownloadedNotice] = useState(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
-  const dsCopy = DUAL_SCREEN_COPY[language];
+
+
 
   const at = ACHIEVEMENT_TRANSLATIONS[language];
   const stats = useMemo(() => getAchievementStats(progress), [progress]);
@@ -424,190 +424,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
     </div>
   );
 
-  if (ds.active && !ds.externalDisplayActive) {
-    return (
-      <div
-        ref={modalRef}
-        className={`fixed inset-0 z-50 bg-[#050408] flex ${
-          ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'
-        } overflow-hidden pointer-events-auto`}
-      >
-        {/* TOP SCREEN: Summary, Stats & Progress Bar */}
-        <div
-          style={ds.orientation === 'horizontal' ? { width: `${ds.topPanePx}px`, height: '100%' } : { height: `${ds.topPanePx}px` }}
-          className="relative shrink-0 bg-[#0c0a10] p-3 sm:p-5 flex flex-col justify-between overflow-y-auto"
-        >
-          <div className="flex items-start gap-3">
-            <div
-              className={`w-10 h-10 shrink-0 flex items-center justify-center border ${
-                stats.is100
-                  ? 'bg-amber-950/60 border-amber-500/70 text-amber-300'
-                  : 'bg-red-950/50 border-red-700/60 text-red-300'
-              }`}
-            >
-              <Trophy className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-mono-tabular uppercase tracking-widest text-zinc-400 mb-0.5">
-                {dsCopy.topScreenLabel} · {ds.handheldModel || 'DS'}
-              </div>
-              <h2 className="font-display text-lg sm:text-xl text-[#f5f0ea] leading-tight">
-                {at.modalTitle}
-              </h2>
-              <p className="text-xs text-zinc-400 mt-0.5 leading-snug">{at.modalSubtitle}</p>
-            </div>
-          </div>
 
-          <div className="space-y-2.5 my-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-zinc-300">
-                <span className="font-semibold text-[#f5f0ea]">{at.progressSummary}</span>
-                <span className="font-mono-tabular text-amber-300 font-bold">
-                  {stats.totalUnlocked}/{stats.totalCount} ({stats.percent}%)
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-zinc-400 font-mono-tabular text-[11px]">
-                <span>{at.endingsLabel}: {stats.endingsCount}/5</span>
-                <span>·</span>
-                <span>{at.passagesLabel}: {stats.passagesFound}/11</span>
-                <span>·</span>
-                <span className={stats.hasRainbowBook ? 'text-amber-300 font-semibold' : ''}>
-                  {at.specialBookLabel}: {stats.hasRainbowBook ? at.foundYes : at.foundNo}
-                </span>
-              </div>
-            </div>
-
-            <div className="w-full h-2.5 bg-[#1a1620] overflow-hidden border border-[#2b232e]">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  stats.is100
-                    ? 'bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-500'
-                    : 'bg-gradient-to-r from-red-800 to-amber-500'
-                }`}
-                style={{ width: `${stats.percent}%` }}
-              />
-            </div>
-
-            {stats.is100 && (
-              <div className="p-2.5 bg-[#171310] border border-amber-600/60 flex items-center justify-between gap-2">
-                <div className="text-xs font-display text-amber-300 truncate">{at.toast100Title}</div>
-                <span className="text-[11px] text-amber-200 font-mono-tabular">100%</span>
-              </div>
-            )}
-          </div>
-
-          <div className="text-[11px] text-zinc-500 text-center border-t border-[#241e27] pt-2">
-            {dsCopy.modalTopBanner}
-          </div>
-        </div>
-
-        {/* HINGE */}
-        <div
-          style={ds.orientation === 'horizontal' ? { width: `${ds.hingePx}px`, height: '100%' } : { height: `${ds.hingePx}px` }}
-          className="shrink-0 bg-black flex items-center justify-center border-[#1f1924]"
-        >
-          <div className={ds.orientation === 'horizontal' ? 'w-px h-14 bg-zinc-800' : 'w-14 h-px bg-zinc-800'} />
-        </div>
-
-        {/* BOTTOM SCREEN: Tabs + Close + Scrollable Achievement List */}
-        <div
-          style={ds.orientation === 'horizontal' ? { width: `${ds.bottomPanePx}px`, height: '100%' } : { height: `${ds.bottomPanePx}px` }}
-          className="shrink-0 bg-[#0d0b10] border-t border-[#2a222f] flex flex-col overflow-hidden"
-        >
-          <div className="px-2.5 py-2 bg-[#120f17] border-b border-[#29222b] flex items-center gap-2 shrink-0">
-            <div className="flex-1 min-w-0">{renderTabsBar()}</div>
-            <button
-              data-gp-item="true"
-              onClick={() => {
-                soundEngine.playUiClick();
-                onClose();
-              }}
-              className="min-w-[40px] min-h-[40px] px-2.5 bg-[#1b1520] hover:bg-red-950/60 border border-[#3a2f42] text-zinc-200 flex items-center justify-center gap-1 text-xs cursor-pointer shrink-0"
-              aria-label={at.close}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
-            {tab !== 'certificate' ? (
-              visibleAchievements.map((def) => {
-                const earned = unlockedSet.has(def.id);
-                const copy = at.items[def.id];
-                const isMysteryLocked = Boolean(def.isMystery && !earned);
-                const displayTitle = isMysteryLocked ? at.mysteryLockedTitle : copy.title;
-                const displayDesc = isMysteryLocked ? at.mysteryLockedDesc : copy.desc;
-                return (
-                  <div
-                    key={def.id}
-                    className={`p-3 border flex items-start gap-2.5 ${
-                      earned
-                        ? def.isHardest
-                          ? 'bg-[#191410] border-amber-500/70'
-                          : def.isMystery
-                            ? 'bg-[#131020] border-indigo-500/70'
-                            : 'bg-[#141118] border-emerald-700/50'
-                        : def.isMystery
-                          ? 'bg-[#100d1a] border-indigo-900/60'
-                          : 'bg-[#0f0d13] border-[#241e27]'
-                    }`}
-                  >
-                    {def.isMystery && (
-                      <div
-                        className={`w-7 h-7 shrink-0 flex items-center justify-center border font-display text-sm font-bold ${
-                          earned
-                            ? 'bg-indigo-950/70 border-indigo-400/70 text-indigo-200'
-                            : 'bg-indigo-950/40 border-indigo-700/50 text-indigo-300'
-                        }`}
-                      >
-                        ?
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className={`text-xs font-semibold ${earned ? 'text-[#f5f0ea]' : 'text-zinc-300'}`}>
-                          {displayTitle}
-                        </h3>
-                        {earned ? (
-                          <Check className={`w-3.5 h-3.5 shrink-0 ${def.isHardest ? 'text-amber-300' : 'text-emerald-400'}`} />
-                        ) : (
-                          <Lock className="w-3 h-3 shrink-0 text-zinc-500" />
-                        )}
-                      </div>
-                      <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">{displayDesc}</p>
-                    </div>
-                  </div>
-                );
-              })
-            ) : !stats.is100 ? (
-              <div className="text-center py-4 space-y-2">
-                <h3 className="font-display text-base text-[#f5f0ea]">{at.certLockedTitle}</h3>
-                <p className="text-xs text-zinc-400">{at.certLockedDesc}</p>
-                <div className="font-mono-tabular text-xl font-bold text-amber-300">{stats.percent}% / 100%</div>
-              </div>
-            ) : (
-              <div className="space-y-3 text-center py-2">
-                <div className="border border-amber-500/60 bg-[#141018] p-3 space-y-1.5">
-                  <div className="text-xs text-amber-300 font-display">{at.certTitle}</div>
-                  <div className="text-base font-display text-amber-100">{recipientName}</div>
-                  <div className="text-[11px] text-emerald-300 font-mono-tabular">100% · {at.certVerification}</div>
-                </div>
-                <button
-                  data-gp-item="true"
-                  onClick={handleDownloadCertificate}
-                  className="w-full min-h-[44px] px-4 py-2 bg-amber-600 hover:bg-amber-500 text-black font-semibold text-xs border border-amber-300/70 cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <Download className="w-4 h-4" />
-                  {at.certDownloadPng}
-                </button>
-                {downloadedNotice && <div className="text-xs text-emerald-400">{at.certDownloadedToast}</div>}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-6 pointer-events-auto">

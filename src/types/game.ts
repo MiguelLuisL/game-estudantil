@@ -718,25 +718,12 @@ export interface PlayerProfile {
   gender: Gender;
 }
 
-export type DualScreenMode = 'auto' | 'single';
-
-export type DualScreenDeviceProfile =
-  | 'auto'
-  | 'ayn_thor'
-  | 'retroid_duo'
-  | 'anbernic_rg_ds'
-  | 'anbernic_rg_dds'
-  | 'surface_duo'
-  | 'custom_2screen';
-
 export interface GameSettings {
   language: Language;
   difficulty: Difficulty;
   controlMode: ControlMode;
   controlModeAuto?: boolean;
   inputBindings?: InputBindings;
-  dualScreenMode?: DualScreenMode;
-  dualScreenDevice?: DualScreenDeviceProfile;
   muted: boolean;
   volume: number;
   voiceEnabled?: boolean;

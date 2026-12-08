@@ -16,7 +16,7 @@ import { CHEAT_TRANSLATIONS } from '../i18n/cheatTranslations';
 import { EXPANSION_UI_TEXT } from '../i18n/expansionTranslations';
 import { TranslationDict } from '../i18n/translations';
 import { InventoryItem, ItemId, Language } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 interface InventoryModalProps {
@@ -101,7 +101,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   const ui = EXPANSION_UI_TEXT[language];
   const modalRef = useRef<HTMLDivElement | null>(null);
   const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
+
   const [selectedId, setSelectedId] = useState<ItemId | null>(items[0]?.id ?? null);
 
   useGamepadNav({
@@ -133,202 +133,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
     return <Key className={`${size} text-amber-300`} />;
   };
 
-  if (ds.active && !ds.externalDisplayActive) {
-    const inspected = items.find((i) => i.id === selectedId) ?? items[0] ?? null;
-    const inspectedInfo = inspected ? t.items[inspected.id] : null;
 
-    const renderDualRow = (item: InventoryItem) => {
-      const info = t.items[item.id];
-      const isConsumable = CONSUMABLE_ITEMS.has(item.id);
-      const isPhone = item.id === 'cheat_smartphone';
-      const isPistol = item.id === 'ls_infinite_pistol';
-      const isRedDiary = item.id === 'rc_diary';
-      const active = inspected?.id === item.id;
-
-      return (
-        <div
-          key={item.id}
-          onClick={() => setSelectedId(item.id)}
-          className={`flex items-center justify-between gap-2 p-2 border transition-colors cursor-pointer ${
-            active ? 'bg-[#1b1623] border-amber-500/65' : 'bg-[#141218] border-[#29232d]'
-          }`}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            {renderItemIcon(item.id)}
-            <span className="text-xs font-semibold text-[#f3eee8] truncate">
-              {info.name}
-            </span>
-            {item.quantity > 1 && (
-              <span className="font-mono-tabular text-xs text-zinc-400 shrink-0">
-                ×{item.quantity}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {isPhone && (
-              <button
-                data-gp-item="true"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  soundEngine.playUiClick();
-                  onClose();
-                  onOpenSmartphone();
-                }}
-                className="min-h-[36px] px-2.5 py-1 text-xs font-semibold bg-purple-900/85 hover:bg-purple-800 text-white border border-purple-500/70 shrink-0 cursor-pointer whitespace-nowrap"
-              >
-                {ct.openSmartphone}
-              </button>
-            )}
-
-            {isPistol && (
-              <button
-                data-gp-item="true"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClose();
-                  onUseItem(item.id);
-                }}
-                className="min-h-[36px] px-2.5 py-1 text-xs font-semibold bg-sky-900/85 hover:bg-sky-800 text-white border border-sky-400/70 shrink-0 cursor-pointer whitespace-nowrap"
-              >
-                {t.hudShootPistol}
-              </button>
-            )}
-
-            {isRedDiary && onOpenRedDiary && (
-              <button
-                data-gp-item="true"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  soundEngine.playUiClick();
-                  onClose();
-                  onOpenRedDiary();
-                }}
-                className="min-h-[36px] px-2.5 py-1 text-xs font-semibold bg-red-950/90 hover:bg-red-900 text-red-100 border border-red-500/70 shrink-0 cursor-pointer whitespace-nowrap"
-              >
-                {t.redDiaryReadAction}
-              </button>
-            )}
-
-            {isConsumable && (
-              <>
-                <button
-                  data-gp-item="true"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    soundEngine.playItemPickup();
-                    onUseItem(item.id);
-                  }}
-                  className="min-h-[36px] px-2.5 py-1 text-xs font-semibold bg-red-900/85 hover:bg-red-800 text-white border border-red-700/60 shrink-0 cursor-pointer whitespace-nowrap"
-                >
-                  {t.useItem}
-                </button>
-                {onDiscardItem && (
-                  <button
-                    data-gp-item="true"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDiscardItem(item.id);
-                    }}
-                    className="min-h-[36px] px-2 py-1 text-xs bg-[#18151e] hover:bg-[#241e2c] text-zinc-300 border border-[#3a3144] shrink-0 cursor-pointer"
-                    aria-label={ui.discardOne}
-                    title={ui.discardOne}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      );
-    };
-
-    return (
-      <div className={`fixed inset-0 z-50 bg-[#07060a] flex ${ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'} overflow-hidden pointer-events-auto`}>
-        <div
-          style={ds.orientation === 'horizontal' ? { width: ds.topPanePx, height: '100%' } : { height: ds.topPanePx, width: '100%' }}
-          className="shrink-0 flex flex-col justify-between p-3 sm:p-4 bg-gradient-to-b from-[#15111b] to-[#08070c] overflow-y-auto"
-        >
-          <div className="flex items-center justify-between border-b border-[#2b2330] pb-2 shrink-0">
-            <div className="flex items-center gap-2">
-              <Backpack className="w-4 h-4 text-amber-300" />
-              <h2 className="font-display text-base sm:text-lg text-[#f3eee8] tracking-wide">
-                {t.inventoryTitle}
-              </h2>
-            </div>
-            <span className="text-xs font-mono-tabular text-amber-300">×{totalConsumables}</span>
-          </div>
-
-          {inspected && inspectedInfo ? (
-            <div className="my-auto max-w-md mx-auto w-full bg-[#120f17] border border-[#3a303f] p-3 flex items-start gap-3">
-              <div className="w-9 h-9 bg-[#1b1622] border border-[#44374c] flex items-center justify-center shrink-0">
-                {renderItemIcon(inspected.id, 'w-4 h-4')}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#f3eee8]">
-                  <span>{inspectedInfo.name}</span>
-                  {inspected.quantity > 1 && (
-                    <span className="font-mono-tabular text-xs text-amber-300">×{inspected.quantity}</span>
-                  )}
-                </div>
-                <p className="text-xs text-zinc-300 mt-1 leading-relaxed">{inspectedInfo.desc}</p>
-              </div>
-            </div>
-          ) : (
-            <div className="my-auto text-center text-xs text-zinc-400">{t.inventoryEmpty}</div>
-          )}
-        </div>
-
-        <div style={ds.orientation === 'horizontal' ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx, width: '100%' }} className={`shrink-0 bg-[#040406] ${ds.orientation === 'horizontal' ? 'border-x' : 'border-y'} border-zinc-900`} />
-
-        <div
-          style={ds.orientation === 'horizontal' ? { width: ds.bottomPanePx, height: '100%' } : { height: ds.bottomPanePx, width: '100%' }}
-          ref={modalRef}
-          className="shrink-0 bg-[#0b0a10] p-2.5 flex flex-col gap-2 overflow-hidden"
-        >
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
-            {items.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-zinc-500">
-                {t.inventoryEmpty}
-              </div>
-            ) : (
-              <>
-                {backpackItems.length > 0 && (
-                  <div className="space-y-1">
-                    <div className="text-[10px] uppercase tracking-wider text-emerald-300/90 border-b border-[#25202b] pb-1">
-                      {ui.backpackSection}
-                    </div>
-                    {backpackItems.map(renderDualRow)}
-                  </div>
-                )}
-                {keyringItems.length > 0 && (
-                  <div className="space-y-1">
-                    <div className="text-[10px] uppercase tracking-wider text-amber-300/90 border-b border-[#25202b] pb-1">
-                      {ui.keyringSection}
-                    </div>
-                    {keyringItems.map(renderDualRow)}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <button
-            data-gp-item="true"
-            onClick={() => {
-              soundEngine.playUiClick();
-              onClose();
-            }}
-            className="shrink-0 min-h-[40px] w-full py-1.5 bg-[#17131d] hover:bg-[#231d2b] border border-[#3a303f] text-xs text-zinc-200 flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-            {t.back}
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   const renderSingleRow = (item: InventoryItem) => {
     const info = t.items[item.id];

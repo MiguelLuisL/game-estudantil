@@ -2,18 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Crosshair, Pause, RotateCcw, Trophy } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
-import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
+import { useViewportLayout } from '../../utils/deviceLayout';
 import {
   GamepadButtonTracker,
   getActiveGamepad,
   useAspectFitBox,
   useGamepadConnected,
 } from '../../utils/gamepad';
-import {
-  publishDualScreenState,
-  readLastDualScreenState,
-  subscribeDualScreenCommands,
-} from '../../utils/dualScreenBridge';
+
 import { useGamepadNav } from '../../utils/useGamepadNav';
 import { MinigamePauseModal } from './MinigamePauseModal';
 
@@ -203,7 +199,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
   onBackRef.current = onBack;
 
   const { layout } = useViewportLayout();
-  const ds = useDualScreen();
+
   const gamepadConnected = useGamepadConnected();
   const fittedSize = useAspectFitBox(arenaBoxRef, W / H, layout === 'smartphone' ? 6 : 14);
 
@@ -273,49 +269,9 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
     onStart: hud.status === 'won' && stageIdx < STAGES.length - 1 ? handleNextStage : handleRestart,
   });
 
-  useEffect(() => {
-    return subscribeDualScreenCommands((cmd) => {
-      if (cmd.type !== 'minigame_action' || cmd.minigame !== 'angry_haunt') return;
-      if (cmd.action === 'pause') {
-        setPaused((p) => !p);
-      } else if (cmd.action === 'restart') {
-        handleRestart();
-      } else if (cmd.action === 'back') {
-        onBackRef.current();
-      } else if (cmd.action === 'stage' && typeof cmd.value === 'number') {
-        const nextIdx = Math.max(0, Math.min(STAGES.length - 1, Math.floor(cmd.value)));
-        setAutoNextSec(null);
-        setStageIdx(nextIdx);
-        setPaused(false);
-        setRunSeed((s) => s + 1);
-      } else if (cmd.action === 'ability') {
-        abilityTapRef.current = true;
-      }
-    });
-  }, [handleRestart]);
 
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    const lang = readLastDualScreenState()?.language ?? 'pt-PT';
-    publishDualScreenState({
-      ts: Date.now(),
-      language: lang,
-      screen: 'MINIGAME_PLAY',
-      minigame: {
-        id: 'angry_haunt',
-        paused,
-        ended: hud.status !== 'playing',
-        title: t.cards.angry_haunt.title,
-        angryStageIdx: stageIdx,
-        angryInFlight: hud.inFlight && hud.status === 'playing',
-        stats: [
-          { label: t.angry.score, value: String(hud.score), tone: 'amber' },
-          { label: t.angry.targets, value: String(hud.targetsLeft), tone: 'rose' },
-          { label: t.angry.birdsLeft, value: String(hud.birdsLeft), tone: 'cyan' },
-        ],
-      },
-    });
-  }, [ds.externalDisplayActive, hud, paused, stageIdx, t]);
+
+
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1032,220 +988,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
     }
   };
 
-  if (ds.active && !ds.externalDisplayActive) {
-    const isHorizSplit = ds.orientation === 'horizontal';
-    return (
-      <div
-        className={`relative w-full h-[100dvh] bg-[#07070d] flex ${
-          isHorizSplit ? 'flex-row' : 'flex-col'
-        } overflow-hidden select-none`}
-      >
-        {/* Top Screen: Header + Slingshot Arena */}
-        <div
-          style={isHorizSplit ? { width: ds.topPanePx, height: '100%' } : { height: ds.topPanePx }}
-          className="relative shrink-0 flex flex-col overflow-hidden bg-[#07070d]"
-        >
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#0e0b14] border-b border-[#31263c] shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <button
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  onBack();
-                }}
-                className="min-h-[34px] px-2.5 py-1 bg-[#191321] hover:bg-[#241c30] border border-[#3c2f4d] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                {t.backHub}
-              </button>
-              <span className="font-display text-sm text-amber-200 flex items-center gap-1.5 truncate">
-                <Crosshair className="w-4 h-4 text-red-400 shrink-0" />
-                {t.cards.angry_haunt.title}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  setPaused((p) => !p);
-                }}
-                aria-label={pauseLabel}
-                className="min-h-[34px] px-2.5 py-1 bg-[#191321] hover:bg-[#241c30] border border-[#3c2f4d] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
-              >
-                <Pause className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  handleRestart();
-                }}
-                className="min-h-[34px] px-2.5 py-1 bg-[#191321] hover:bg-[#241c30] border border-[#3c2f4d] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
 
-          <div
-            ref={arenaBoxRef}
-            className="relative flex-1 min-h-0 w-full flex items-center justify-center p-1.5 overflow-hidden"
-          >
-            <canvas
-              ref={canvasRef}
-              width={W}
-              height={H}
-              style={
-                fittedSize.width && fittedSize.height
-                  ? { width: fittedSize.width, height: fittedSize.height }
-                  : undefined
-              }
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-              className="block max-w-full max-h-full aspect-[900/480] border border-[#3b2c49] shadow-2xl touch-none cursor-grab active:cursor-grabbing"
-            />
-
-            {hud.status !== 'playing' && !paused && (
-              <div className="pointer-events-none absolute inset-0 z-20 bg-black/80 flex items-center justify-center p-3">
-                <div className="max-w-sm w-full bg-[#100c16] border border-[#423254] p-4 text-center space-y-2">
-                  {hud.status === 'won' && (
-                    <div className="flex justify-center text-amber-400">
-                      <Trophy className="w-8 h-8" />
-                    </div>
-                  )}
-                  <h2 className="font-display text-xl text-white">
-                    {hud.status === 'won' ? t.angry.stageClear : t.angry.stageFail}
-                  </h2>
-                  <div className="text-sm font-mono-tabular text-amber-300">
-                    {t.angry.score}: {hud.score}
-                  </div>
-                  {autoNextSec !== null && stageIdx < STAGES.length - 1 && (
-                    <div className="text-xs font-mono-tabular text-emerald-300">
-                      {t.angry.autoNextMsg
-                        .replace('{next}', `${stageIdx + 2}`)
-                        .replace('{sec}', `${autoNextSec}`)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Hinge */}
-        <div
-          style={isHorizSplit ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx }}
-          className={`${isHorizSplit ? 'border-x' : 'border-y'} shrink-0 bg-[#040406] border-zinc-900`}
-        />
-
-        {/* Bottom Screen: Stage Switcher + Telemetry + Air Ability Button / Finish Actions */}
-        <div
-          style={isHorizSplit ? { width: ds.bottomPanePx, height: '100%' } : { height: ds.bottomPanePx }}
-          className="shrink-0 bg-[#0a0811] p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-y-auto"
-        >
-          <div className="grid grid-cols-4 gap-1.5 shrink-0">
-            {STAGES.map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  setAutoNextSec(null);
-                  setStageIdx(idx);
-                  setPaused(false);
-                  setRunSeed((s) => s + 1);
-                }}
-                className={`min-h-[38px] px-2 py-1 text-xs border cursor-pointer truncate ${
-                  stageIdx === idx
-                    ? 'bg-red-900 border-red-500 text-white font-semibold'
-                    : 'bg-[#14111b] border-zinc-700 text-zinc-400 hover:text-white'
-                }`}
-              >
-                {t.angry.stage} {idx + 1}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 text-center font-mono-tabular text-xs shrink-0">
-            <div className="bg-[#16111e] border border-[#342a40] py-2 px-1 text-amber-300">
-              <div className="text-[10px] text-zinc-400">{t.angry.score}</div>
-              <div className="text-sm font-bold">{hud.score}</div>
-            </div>
-            <div className="bg-[#16111e] border border-[#342a40] py-2 px-1 text-rose-300">
-              <div className="text-[10px] text-zinc-400">{t.angry.targets}</div>
-              <div className="text-sm font-bold">{hud.targetsLeft}</div>
-            </div>
-            <div className="bg-[#16111e] border border-[#342a40] py-2 px-1 text-cyan-300">
-              <div className="text-[10px] text-zinc-400">{t.angry.birdsLeft}</div>
-              <div className="text-sm font-bold">{hud.birdsLeft}</div>
-            </div>
-          </div>
-
-          {hud.status !== 'playing' && !paused ? (
-            <div
-              ref={endModalRef}
-              className="flex-1 flex flex-wrap items-center justify-center gap-2.5"
-            >
-              <button
-                data-gp-item="true"
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  onBack();
-                }}
-                className="min-h-[44px] px-4 py-2 bg-[#1a1523] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
-              >
-                {t.backHub}
-              </button>
-              <button
-                data-gp-item="true"
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  handleRestart();
-                }}
-                className="min-h-[44px] px-4 py-2 bg-[#1a1523] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
-              >
-                {t.restart}
-              </button>
-              {hud.status === 'won' && stageIdx < STAGES.length - 1 && (
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    handleNextStage();
-                  }}
-                  className="min-h-[44px] px-5 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
-                >
-                  {t.angry.nextStage}
-                </button>
-              )}
-            </div>
-          ) : (
-            <button
-              disabled={!hud.inFlight || hud.status !== 'playing'}
-              onClick={() => {
-                abilityTapRef.current = true;
-              }}
-              className="flex-1 min-h-[48px] bg-amber-900/85 hover:bg-amber-800 active:scale-95 disabled:opacity-45 border-2 border-amber-400/75 text-white font-bold text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer touch-none"
-            >
-              <Crosshair className="w-5 h-5 text-amber-200" />
-              <span>{t.angry.tapAbilityHint}</span>
-            </button>
-          )}
-        </div>
-
-        <MinigamePauseModal
-          open={paused}
-          title={t.cards.angry_haunt.title}
-          pauseHeading={pauseLabel}
-          resumeLabel={resumeLabel}
-          restartLabel={t.restart}
-          backHubLabel={t.backHub}
-          onResume={() => setPaused(false)}
-          onRestart={handleRestart}
-          onBackHub={onBack}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="relative w-full h-[100dvh] bg-[#07070d] flex flex-col overflow-hidden select-none pb-[env(safe-area-inset-bottom)]">

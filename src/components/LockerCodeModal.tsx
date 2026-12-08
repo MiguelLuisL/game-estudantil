@@ -4,7 +4,7 @@ import { soundEngine } from '../audio/soundEngine';
 import { EXPANSION_UI_TEXT } from '../i18n/expansionTranslations';
 import { TranslationDict } from '../i18n/translations';
 import { Language } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 interface LockerCodeModalProps {
@@ -37,7 +37,7 @@ export const LockerCodeModal: React.FC<LockerCodeModalProps> = ({
   const [errorShake, setErrorShake] = useState(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
+
   const ui = EXPANSION_UI_TEXT[language] ?? EXPANSION_UI_TEXT.en;
   const targetLen = expectedCode.length || 4;
 
@@ -103,132 +103,7 @@ export const LockerCodeModal: React.FC<LockerCodeModalProps> = ({
   const slots = Array.from({ length: targetLen }, (_, idx) => code[idx] ?? '·');
   const maxW = layout === 'pc' ? 'max-w-md' : 'max-w-sm';
 
-  if (ds.active && !ds.externalDisplayActive) {
-    const compactDual = ds.bottomPanePx < 225;
-    return (
-      <div
-        className={`fixed inset-0 z-50 bg-[#07070b] flex ${ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'} overflow-hidden pointer-events-auto`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Screen: Locker Header, Clue & 4-Digit Readout */}
-        <div
-          style={ds.orientation === 'horizontal' ? { width: ds.topPanePx, height: '100%' } : { height: ds.topPanePx, width: '100%' }}
-          className="shrink-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#13151e] to-[#07070b] overflow-y-auto"
-        >
-          <div className="flex items-center gap-2 mb-1.5 text-amber-200">
-            <Lock className="w-5 h-5 text-amber-400 shrink-0" />
-            <h2 className="font-display text-lg sm:text-xl tracking-wide">
-              {ui.lockerKeypadTitle}
-            </h2>
-          </div>
 
-          <p className="text-xs text-zinc-300 max-w-md leading-relaxed mb-3">
-            <span className="text-zinc-400">{ui.lockerKeypadHintLabel}: </span>
-            <span>{hintText}</span>
-          </p>
-
-          <div
-            className={`flex items-center justify-center gap-2.5 px-4 py-2.5 bg-[#0d0f17] border-2 ${
-              errorShake ? 'animate-portrait-tremble border-red-500' : 'border-amber-700/70'
-            }`}
-          >
-            {slots.map((ch, idx) => (
-              <div
-                key={idx}
-                className="w-11 h-12 bg-[#161a24] border border-zinc-700 flex items-center justify-center text-2xl font-mono-tabular font-bold text-[#f4f1ea]"
-              >
-                {ch}
-              </div>
-            ))}
-          </div>
-
-          {errorShake && (
-            <p className="text-xs text-red-400 mt-2 font-medium">
-              {ui.lockerKeypadWrong}
-            </p>
-          )}
-        </div>
-
-        <div style={ds.orientation === 'horizontal' ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx, width: '100%' }} className={`shrink-0 bg-[#040406] ${ds.orientation === 'horizontal' ? 'border-x' : 'border-y'} border-zinc-900`} />
-
-        {/* Bottom Screen: Numeric Keypad + Submit/Cancel */}
-        <div
-          style={ds.orientation === 'horizontal' ? { width: ds.bottomPanePx, height: '100%' } : { height: ds.bottomPanePx, width: '100%' }}
-          ref={modalRef}
-          className={`shrink-0 bg-[#0a0b10] flex flex-col items-center justify-between overflow-y-auto ${
-            compactDual ? 'p-2 gap-1.5' : 'p-3 gap-2'
-          }`}
-        >
-          <div className="w-full max-w-sm grid grid-cols-3 gap-1.5 flex-1">
-            {KEYPAD_ROWS.flat().map((key) => {
-              if (key === 'CLEAR') {
-                return (
-                  <button
-                    key={key}
-                    data-gp-item="true"
-                    onClick={clearCode}
-                    className={`${
-                      compactDual ? 'min-h-[34px]' : 'min-h-[42px]'
-                    } bg-[#151720] hover:bg-[#1f2330] border border-zinc-700 text-xs font-medium text-zinc-300 cursor-pointer`}
-                  >
-                    {ui.lockerKeypadClear}
-                  </button>
-                );
-              }
-              if (key === 'BACK') {
-                return (
-                  <button
-                    key={key}
-                    data-gp-item="true"
-                    onClick={backspaceDigit}
-                    aria-label={ui.lockerKeypadClear}
-                    className={`${
-                      compactDual ? 'min-h-[34px]' : 'min-h-[42px]'
-                    } bg-[#151720] hover:bg-[#1f2330] border border-zinc-700 text-zinc-300 flex items-center justify-center cursor-pointer`}
-                  >
-                    <Delete className="w-4 h-4" />
-                  </button>
-                );
-              }
-              return (
-                <button
-                  key={key}
-                  data-gp-item="true"
-                  onClick={() => appendDigit(key)}
-                  className={`${
-                    compactDual ? 'min-h-[34px] text-base' : 'min-h-[42px] text-lg'
-                  } bg-[#171b26] hover:bg-[#23293a] border border-zinc-600/80 font-mono-tabular font-bold text-[#f4f1ea] cursor-pointer`}
-                >
-                  {key}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="w-full max-w-sm flex items-center gap-2 shrink-0">
-            <button
-              data-gp-item="true"
-              onClick={() => {
-                soundEngine.playUiClick();
-                onClose();
-              }}
-              className="flex-1 min-h-[42px] px-4 py-2 text-xs sm:text-sm bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 cursor-pointer"
-            >
-              {t.cancel}
-            </button>
-            <button
-              data-gp-item="true"
-              onClick={handleSubmit}
-              className="flex-1 min-h-[42px] px-4 py-2 text-xs sm:text-sm font-semibold bg-amber-800/90 hover:bg-amber-700 border border-amber-500/75 text-white flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <KeyRound className="w-4 h-4 shrink-0" />
-              <span>{ui.lockerKeypadSubmit}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div

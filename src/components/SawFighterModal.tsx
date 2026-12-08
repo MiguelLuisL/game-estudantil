@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw, Shield, Sparkles, Swords } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { Difficulty, Gender, Language } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import { getActiveGamepad } from '../utils/gamepad';
 
 interface FighterCopy {
@@ -226,7 +226,7 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
 }) => {
   const copy = FIGHTER_COPY[language] ?? FIGHTER_COPY['pt-PT'];
   const { layout } = useViewportLayout();
-  const ds = useDualScreen();
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const touchRef = useRef({
@@ -1081,7 +1081,7 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
 
   const pPct = Math.max(0, Math.min(100, (hudState.pHp / hudState.pMaxHp) * 100));
   const bPct = Math.max(0, Math.min(100, (hudState.bHp / hudState.bMaxHp) * 100));
-  const maxW = layout === 'pc' && !ds.active ? 'max-w-4xl' : 'max-w-2xl';
+  const maxW = 'max-w-2xl';
 
   return (
     <div className="fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">

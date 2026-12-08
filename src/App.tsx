@@ -27,10 +27,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
-import { DUAL_SCREEN_DEVICE_PRESETS, subscribeCompanionConnection, subscribeNativeDisplayErrors, tryLaunchPresentationDisplay } from './utils/dualScreenBridge';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
-import { DualScreenCompanionView } from './components/DualScreenCompanionView';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
 import {
   AutoScreenBadge,
@@ -76,12 +74,7 @@ import {
   formatKeyCodeLabel,
   normalizeInputBindings,
 } from './utils/controlsConfig';
-import {
-  detectDeviceMetrics,
-  DualScreenProvider,
-  resolveDualScreenInfo,
-  useViewportLayout,
-} from './utils/deviceLayout';
+import { detectDeviceMetrics, useViewportLayout } from './utils/deviceLayout';
 import {
   safeGetStorageItem,
   safeRemoveStorageItem,
@@ -105,7 +98,6 @@ const CrishdoomGame = deferComponent(() => import('./components/minigames/Crishd
 
 const STORAGE_PROGRESS_KEY = 'maldicao_estudantil_progress_v1';
 const STORAGE_SETTINGS_KEY = 'maldicao_estudantil_settings_v1';
-const STORAGE_DUAL_SCREEN_MODE_KEY = 'maldicao_estudantil_dual_screen_mode_v1';
 const STORAGE_SAVES_KEY = 'maldicao_estudantil_saves_v1';
 const MANUAL_SAVE_SLOTS: ManualSaveSlotId[] = ['slot_1', 'slot_2', 'slot_3'];
 
@@ -130,7 +122,6 @@ const DEFAULT_SETTINGS: GameSettings = {
   controlMode: 'keyboard',
   controlModeAuto: true,
   inputBindings: DEFAULT_INPUT_BINDINGS,
-  dualScreenMode: 'auto',
   muted: false,
   volume: 0.75,
   voiceEnabled: false,
@@ -167,16 +158,8 @@ const VALID_EXTRA_IDS = new Set<ExtraChapterId>([
   'extra_the_move',
 ]);
 
-function isDualScreenProfile(value: unknown): value is NonNullable<GameSettings['dualScreenDevice']> {
-  return value === 'auto' || value === 'ayn_thor' || value === 'retroid_duo' ||
-    value === 'anbernic_rg_ds' || value === 'anbernic_rg_dds' ||
-    value === 'surface_duo' || value === 'custom_2screen';
-}
-
 function loadSettings(): GameSettings {
   const detected = detectDeviceMetrics();
-  const savedDualScreenMode = safeGetStorageItem(STORAGE_DUAL_SCREEN_MODE_KEY);
-  const dualScreenMode = savedDualScreenMode === 'single' ? 'single' : 'auto';
   try {
     const raw = safeGetStorageItem(STORAGE_SETTINGS_KEY);
     if (raw) {
@@ -212,8 +195,6 @@ function loadSettings(): GameSettings {
           volume: safeVolume,
           voiceEnabled: false,
           inputBindings: normalizeInputBindings(parsed.inputBindings),
-          dualScreenMode,
-          dualScreenDevice: isDualScreenProfile(parsed.dualScreenDevice) ? parsed.dualScreenDevice : 'auto',
           controlModeAuto: auto,
           controlMode: auto ? detected.recommendedControlMode : safeControlMode,
         };
@@ -222,7 +203,6 @@ function loadSettings(): GameSettings {
   } catch {}
   return {
     ...DEFAULT_SETTINGS,
-    dualScreenMode,
     controlModeAuto: true,
     controlMode: detected.recommendedControlMode,
   };
@@ -532,45 +512,6 @@ function MainGameApp() {
 
   const viewportMetrics = useViewportLayout();
   const { layout, osLabel, isLandscapePhone, recommendedControlMode } = viewportMetrics;
-  const [secondaryDisplayConnected, setSecondaryDisplayConnected] = useState(false);
-  const [nativeDisplayError, setNativeDisplayError] = useState('');
-  const nativeDisplayAutoLaunched = useRef(false);
-  useEffect(() => subscribeCompanionConnection(setSecondaryDisplayConnected), []);
-  useEffect(() => subscribeNativeDisplayErrors(setNativeDisplayError), []);
-  useEffect(() => {
-    const nativeBridge = window.androidNativeApp;
-    if (!nativeBridge) return;
-    if (settings.dualScreenMode === 'single') {
-      nativeBridge.closeDualScreen?.();
-      nativeDisplayAutoLaunched.current = false;
-      return;
-    }
-    if (!nativeDisplayAutoLaunched.current && nativeBridge.hasSecondaryDisplay?.()) {
-      nativeDisplayAutoLaunched.current = nativeBridge.openDualScreen?.() ?? false;
-    }
-  }, [settings.dualScreenMode]);
-
-  const ds = resolveDualScreenInfo(
-    viewportMetrics,
-    settings.dualScreenMode ?? 'auto',
-    secondaryDisplayConnected,
-    settings.dualScreenDevice ?? 'auto',
-    window.androidNativeApp?.hasSecondaryDisplay?.() ?? false,
-  );
-  const nativeDisplayInfo = window.androidNativeApp?.getSecondaryDisplayInfo?.() ?? '';
-  const isDualWindowSplit = ds.active && !ds.externalDisplayActive;
-  const isHorizontalDualSplit = ds.orientation === 'horizontal';
-  const topPaneStyle: React.CSSProperties = isHorizontalDualSplit
-    ? { width: ds.topPanePx, height: '100%' }
-    : { height: ds.topPanePx, width: '100%' };
-  const hingeStyle: React.CSSProperties = isHorizontalDualSplit
-    ? { width: ds.hingePx, height: '100%' }
-    : { height: ds.hingePx, width: '100%' };
-  const bottomPaneStyle: React.CSSProperties = isHorizontalDualSplit
-    ? { width: ds.bottomPanePx, height: '100%' }
-    : { height: ds.bottomPanePx, width: '100%' };
-  const splitContainerClass = isHorizontalDualSplit ? 'flex-row' : 'flex-col';
-  const hingeBorderClass = isHorizontalDualSplit ? 'border-x' : 'border-y';
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const resetModalRef = useRef<HTMLDivElement | null>(null);
@@ -1407,63 +1348,7 @@ function MainGameApp() {
   const renderScreen = () => {
   // 1. LANGUAGE SELECT GATE (First screen before entering the game screen)
   if (screen === 'LANGUAGE_SELECT') {
-    if (isDualWindowSplit) {
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}
-        >
-          <div
-            style={topPaneStyle}
-            className="shrink-0 overflow-hidden flex flex-col justify-between p-4 bg-gradient-to-b from-[#130b11] to-[#070709]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <AutoScreenBadge language={settings.language} />
-              {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
-                <div className="flex items-center gap-2 ml-auto">
-                  <PWAInstallButton language={settings.language} variant="compact" />
-                </div>
-              )}
-            </div>
-            <div className="my-auto text-center space-y-2 px-3">
-              <p className="text-[11px] tracking-widest uppercase text-red-400/90">
-                Maldição Estudantil · {ds.handheldModel ?? 'Dual Screen'}
-              </p>
-              <h1 className="font-display text-2xl sm:text-3xl text-[#f3eee8]">
-                {t.langGateTitle}
-              </h1>
-              <p className="text-xs text-zinc-400 max-w-md mx-auto">{t.langGateSubtitle}</p>
-            </div>
-            <div className="text-[10px] font-mono-tabular text-center text-zinc-500">
-              {t.dualScreenSupported}
-            </div>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div
-            style={bottomPaneStyle}
-            className="shrink-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 bg-[#0b0a0e]"
-          >
-            <div className="max-w-xl mx-auto grid grid-cols-2 gap-2.5">
-              {LANGUAGES.map((lang) => (
-                <button
-                  key={lang.code}
-                  data-gp-item="true"
-                  onClick={() => handleSelectLanguage(lang.code)}
-                  className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 bg-[#151219] hover:bg-red-950/50 border border-[#322931] hover:border-red-700/70 text-left transition-colors cursor-pointer group"
-                >
-                  <span className="text-xs sm:text-sm font-medium text-[#f1ece6] truncate">
-                    {lang.nativeName}
-                  </span>
-                  <span className="text-xs font-mono-tabular text-zinc-500 group-hover:text-red-300 shrink-0">
-                    →
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      );
-    }
+
 
     const cardMaxW = layout === 'pc' ? 'max-w-2xl' : layout === 'tablet' ? 'max-w-xl' : 'max-w-md';
     return (
@@ -1525,96 +1410,7 @@ function MainGameApp() {
 
   // 2. TITLE SCREEN ("Maldição Estudantil" + START button)
   if (screen === 'TITLE') {
-    if (isDualWindowSplit) {
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`relative w-full h-[100dvh] bg-[#060608] overflow-hidden flex ${splitContainerClass}`}
-        >
-          <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col items-center justify-center text-center px-5">
-            <img
-              src={TITLE_BG}
-              alt="Maldição Estudantil"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover opacity-55"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-[#060608]/55 to-[#060608]/75" />
-            <div className="relative z-10 flex flex-col items-center">
-              <h1 className="font-display tracking-wider text-[#f5f0ea] text-3xl sm:text-5xl mb-2">
-                {t.gameTitle}
-              </h1>
-              <p className="text-zinc-300/90 max-w-md text-xs sm:text-sm leading-relaxed">
-                {t.gameSubtitle}
-              </p>
-            </div>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div
-            style={bottomPaneStyle}
-            className="shrink-0 overflow-y-auto bg-[#0a080d] flex flex-col justify-between p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setScreen('LANGUAGE_SELECT');
-                  }}
-                  className="min-h-[38px] px-2.5 text-xs bg-[#141118] border border-[#2f2834] text-zinc-300 hover:text-white cursor-pointer"
-                >
-                  {LANGUAGES.find((l) => l.code === settings.language)?.nativeName}
-                </button>
-                <AutoScreenBadge language={settings.language} />
-              </div>
-              <div className="flex items-center gap-1.5">
-                {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
-                  <>
-                    <PWAInstallButton language={settings.language} variant="compact" />
-                  </>
-                )}
-                <button
-                  data-gp-item="true"
-                  onClick={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-[#141118] border border-[#2f2834] text-zinc-300 hover:text-white cursor-pointer"
-                  aria-label={t.audioLabel}
-                >
-                  {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
 
-            <div className="my-auto flex flex-col items-center gap-3">
-              <button
-                data-gp-item="true"
-                onClick={() => {
-                  soundEngine.playStartBell();
-                  setScreen('MAIN_MENU');
-                }}
-                className="w-full max-w-xs py-4 bg-red-900/90 hover:bg-red-800 text-white font-display text-lg tracking-[0.25em] border border-red-500/60 shadow-2xl transition-transform active:scale-95 cursor-pointer"
-              >
-                {t.pressStart}
-              </button>
-              {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
-                <a
-                  data-gp-item="true"
-                  href={HTML_DOWNLOAD_URL}
-                  download="Maldicao-Estudantil-Offline.html"
-                  className="min-h-[42px] w-full max-w-xs px-4 py-2 bg-emerald-950/75 hover:bg-emerald-900/85 text-emerald-100 font-semibold text-sm border border-emerald-500/60 shadow-lg flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  Descarregar jogo em HTML
-                </a>
-              )}
-            </div>
-
-            <div className="text-[10px] font-mono-tabular text-center text-zinc-500">
-              {t.dualScreenSupported}
-            </div>
-          </div>
-        </div>
-      );
-    }
 
     return (
       <div
@@ -1744,7 +1540,7 @@ function MainGameApp() {
     const occupiedCount = MANUAL_SAVE_SLOTS.filter((k) => Boolean(saveSlots[k])).length;
 
     const mainNav = (
-      <nav className={`flex flex-col ${ds.active ? 'gap-2' : isLandscapePhone ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>
+      <nav className={`flex flex-col ${isLandscapePhone ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>
         {primarySave ? (
           <button
             data-gp-item="true"
@@ -1961,94 +1757,7 @@ function MainGameApp() {
       </nav>
     );
 
-    if (isDualWindowSplit) {
-      if (resetModalOpen) {
-        return (
-          <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
-            <div style={topPaneStyle} className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#1a0c10] to-[#060608]">
-              <RotateCcw className="w-8 h-8 text-red-400 mb-2 shrink-0" />
-              <h2 className="font-display text-xl sm:text-2xl text-[#f5f0ea]">{t.resetConfirmTitle}</h2>
-              <p className="text-xs sm:text-sm text-zinc-400 mt-2 max-w-md leading-relaxed">
-                {t.resetConfirmDesc}
-              </p>
-            </div>
-            <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-            <div
-              ref={resetModalRef}
-              style={bottomPaneStyle}
-              className="shrink-0 overflow-y-auto p-5 bg-[#09080c] flex items-center justify-center"
-            >
-              <div className="w-full max-w-xs flex flex-col gap-3">
-                <button
-                  data-gp-item="true"
-                  onClick={handleResetProgress}
-                  className="min-h-[46px] w-full py-2.5 text-sm font-semibold bg-red-900 hover:bg-red-800 text-white border border-red-600 cursor-pointer"
-                >
-                  {t.confirm}
-                </button>
-                <button
-                  data-gp-item="true"
-                  onClick={() => setResetModalOpen(false)}
-                  className="min-h-[46px] w-full py-2.5 text-sm text-zinc-300 hover:text-white border border-zinc-700 cursor-pointer"
-                >
-                  {t.cancel}
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      }
 
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`relative w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}
-        >
-          <div style={topPaneStyle} className="relative shrink-0 overflow-y-auto flex flex-col justify-center items-center text-center p-3 sm:p-5">
-            <img
-              src={TITLE_BG}
-              alt="Maldição Estudantil"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover opacity-40"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#070609]/80 via-[#070609]/70 to-[#060608]" />
-            <div className="relative z-10 space-y-2 max-w-md">
-              <h1 className="font-display text-3xl sm:text-4xl text-[#f5f0ea] tracking-wide">
-                {t.gameTitle}
-              </h1>
-              <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-300">
-                <span>{t.endingsUnlocked}</span>
-                <span>·</span>
-                <span className="font-mono-tabular text-red-400">{progress.unlockedEndings.length} / 5</span>
-                {progress.bestTimeSeconds !== null && (
-                  <>
-                    <span>·</span>
-                    <span className="font-mono-tabular">{formatTime(progress.bestTimeSeconds)}</span>
-                  </>
-                )}
-              </div>
-              <div className="pt-1 flex justify-center">
-                <AutoScreenBadge language={settings.language} />
-              </div>
-            </div>
-          </div>
-
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-
-          <div
-            style={bottomPaneStyle}
-            className="shrink-0 overflow-y-auto overflow-x-hidden p-4 bg-[#09080c]"
-          >
-            <div className="max-w-md mx-auto space-y-3">
-              {mainNav}
-              {resetToast && (
-                <div className="text-xs text-emerald-400 font-medium">{t.resetDone}</div>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    }
 
     return (
       <div
@@ -2167,21 +1876,7 @@ function MainGameApp() {
         }}
       />
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col justify-center items-center text-center p-5 bg-gradient-to-b from-[#1a1114] to-[#070709]">
-            <Crown className="w-9 h-9 text-amber-400 mb-2" />
-            <h1 className="font-display text-2xl sm:text-3xl text-amber-100">{dt.menuButton}</h1>
-            <p className="text-xs text-zinc-400 max-w-md mt-1">{t.dualScreenSupported}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {content}
-          </div>
-        </div>
-      );
-    }
+
     return content;
   }
 
@@ -2210,21 +1905,7 @@ function MainGameApp() {
         }}
       />
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col justify-center items-center text-center p-5 bg-gradient-to-b from-[#151020] to-[#070709]">
-            <BookOpen className="w-9 h-9 text-purple-300 mb-2" />
-            <h1 className="font-display text-2xl sm:text-3xl text-purple-100">{et.menuButton}</h1>
-            <p className="text-xs text-zinc-400 max-w-md mt-1">{t.dualScreenSupported}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {content}
-          </div>
-        </div>
-      );
-    }
+
     return content;
   }
 
@@ -2405,69 +2086,6 @@ function MainGameApp() {
               </div>
             </section>
 
-            {/* Dual-screen hardware detection and manual device profile */}
-            <section className="space-y-2.5 bg-[#10131d] border border-sky-900/60 p-3.5 sm:p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-sky-100">
-                    {({ 'pt-PT': 'Dispositivo de 2 ecrãs', 'pt-BR': 'Dispositivo de 2 telas', es: 'Dispositivo de 2 pantallas', fr: 'Appareil à 2 écrans', en: 'Dual-screen device', it: 'Dispositivo a doppio schermo', 'zh-CN': '双屏设备' } as Record<string, string>)[settings.language]}
-                  </h2>
-                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                    {nativeDisplayError || nativeDisplayInfo.startsWith('ERROR:')
-                      ? `${({ 'pt-PT': 'Erro no segundo ecrã', 'pt-BR': 'Erro na segunda tela', es: 'Error en la segunda pantalla', fr: 'Erreur du second écran', en: 'Second-screen error', it: 'Errore del secondo schermo', 'zh-CN': '第二屏幕错误' } as Record<string, string>)[settings.language]}: ${nativeDisplayError || nativeDisplayInfo.slice(7)}`
-                      : nativeDisplayInfo && !nativeDisplayInfo.startsWith('No second')
-                        ? `${({ 'pt-PT': 'Ecrã Android detetado', 'pt-BR': 'Tela Android detectada', es: 'Pantalla Android detectada', fr: 'Écran Android détecté', en: 'Android display detected', it: 'Schermo Android rilevato', 'zh-CN': '已检测到 Android 屏幕' } as Record<string, string>)[settings.language]}: ${nativeDisplayInfo}`
-                      : ds.detected && nativeDisplayInfo.startsWith('No second')
-                        ? ({ 'pt-PT': 'O dispositivo foi reconhecido, mas o Android não expõe o segundo ecrã a esta aplicação.', 'pt-BR': 'O dispositivo foi reconhecido, mas o Android não expõe a segunda tela a este aplicativo.', es: 'Dispositivo reconocido, pero Android no expone la segunda pantalla a esta aplicación.', fr: 'Appareil reconnu, mais Android ne rend pas le second écran accessible à cette application.', en: 'Device recognized, but Android does not expose its second display to this app.', it: 'Dispositivo riconosciuto, ma Android non espone il secondo schermo a questa app.', 'zh-CN': '已识别设备，但 Android 未向此应用公开第二屏幕。' } as Record<string, string>)[settings.language]
-                        : ds.detected
-                          ? `${ds.handheldModel ?? DUAL_SCREEN_DEVICE_PRESETS[ds.deviceProfile as keyof typeof DUAL_SCREEN_DEVICE_PRESETS]?.name ?? 'Dual-screen'} · ${ds.screenCount} ${settings.language === 'en' ? 'screens detected' : settings.language === 'zh-CN' ? '个屏幕已检测' : 'ecrãs detetados'}`
-                          : ({ 'pt-PT': 'Deteção automática ativa. Em dispositivos dobráveis, o browser pode ter de permitir a API de segmentos.', 'pt-BR': 'Detecção automática ativa. Em dobráveis, o navegador pode precisar permitir a API de segmentos.', es: 'Detección automática activa. En plegables, el navegador puede requerir la API de segmentos.', fr: 'Détection automatique active. Les appareils pliables peuvent nécessiter l’API de segments.', en: 'Automatic detection is on. Foldables may require the browser segment API.', it: 'Rilevamento automatico attivo. I pieghevoli possono richiedere l’API dei segmenti.', 'zh-CN': '自动检测已开启。折叠设备可能需要浏览器支持屏幕分段 API。' } as Record<string, string>)[settings.language]}
-                  </p>
-                </div>
-                <select
-                  data-gp-item="true"
-                  aria-label="Dual-screen device profile"
-                  value={settings.dualScreenDevice ?? 'auto'}
-                  onChange={(e) => setSettings((s) => ({ ...s, dualScreenDevice: e.target.value as GameSettings['dualScreenDevice'] }))}
-                  className="w-full sm:w-auto min-w-0 max-w-full bg-[#0b0e16] border border-sky-800/70 px-3 py-2.5 text-xs sm:text-sm text-zinc-200"
-                >
-                  <option value="auto">{({ 'pt-PT': 'Automático (deteção)', 'pt-BR': 'Automático (detecção)', es: 'Automático (detección)', fr: 'Automatique (détection)', en: 'Automatic detection', it: 'Automatico (rilevamento)', 'zh-CN': '自动检测' } as Record<string, string>)[settings.language]}</option>
-                  {Object.values(DUAL_SCREEN_DEVICE_PRESETS).map((device) => (
-                    <option key={device.id} value={device.id}>{device.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  data-gp-item="true"
-                  onClick={() => { safeSetStorageItem(STORAGE_DUAL_SCREEN_MODE_KEY, 'auto'); setSettings((s) => ({ ...s, dualScreenMode: 'auto' })); }}
-                  className={`min-h-[40px] px-3 py-2 border text-xs font-medium ${settings.dualScreenMode !== 'single' ? 'bg-sky-950/70 border-sky-500/70 text-sky-100' : 'bg-[#0c0d12] border-[#302831] text-zinc-400'}`}
-                >
-                  {({ 'pt-PT': 'Ativar automaticamente', 'pt-BR': 'Ativar automaticamente', es: 'Activar automáticamente', fr: 'Activer automatiquement', en: 'Enable automatically', it: 'Attiva automaticamente', 'zh-CN': '自动启用' } as Record<string, string>)[settings.language]}
-                </button>
-                <button
-                  data-gp-item="true"
-                  onClick={() => { safeSetStorageItem(STORAGE_DUAL_SCREEN_MODE_KEY, 'single'); setSettings((s) => ({ ...s, dualScreenMode: 'single' })); }}
-                  className={`min-h-[40px] px-3 py-2 border text-xs font-medium ${settings.dualScreenMode === 'single' ? 'bg-zinc-800 border-zinc-500 text-white' : 'bg-[#0c0d12] border-[#302831] text-zinc-400'}`}
-                >
-                  {({ 'pt-PT': 'Usar um ecrã', 'pt-BR': 'Usar uma tela', es: 'Usar una pantalla', fr: 'Utiliser un écran', en: 'Use one screen', it: 'Usa un solo schermo', 'zh-CN': '使用单屏' } as Record<string, string>)[settings.language]}
-                </button>
-              </div>
-              <button
-                data-gp-item="true"
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  safeSetStorageItem(STORAGE_DUAL_SCREEN_MODE_KEY, 'auto');
-                  setSettings((current) => ({ ...current, dualScreenMode: 'auto' }));
-                  const nativeOpened = window.androidNativeApp?.openDualScreen?.() ?? false;
-                  if (!nativeOpened) void tryLaunchPresentationDisplay();
-                }}
-                className="min-h-[42px] w-full sm:w-auto px-3.5 py-2 bg-indigo-950/60 hover:bg-indigo-900/70 border border-indigo-500/60 text-xs sm:text-sm font-semibold text-indigo-100 cursor-pointer"
-              >
-                {({ 'pt-PT': 'Abrir no segundo ecrã', 'pt-BR': 'Abrir na segunda tela', es: 'Abrir en la segunda pantalla', fr: 'Ouvrir sur le deuxième écran', en: 'Open on second screen', it: 'Apri sul secondo schermo', 'zh-CN': '在第二屏幕打开' } as Record<string, string>)[settings.language]}
-              </button>
-            </section>
-
             {/* Audio & Language */}
             <section
               className={`grid gap-4 sm:gap-6 pt-1 ${
@@ -2548,23 +2166,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-3 sm:p-5 text-center bg-gradient-to-b from-[#13101c] to-[#070709]">
-            <Layers className="w-7 h-7 sm:w-9 sm:h-9 text-indigo-400 mb-1.5 shrink-0" />
-            <h1 className="font-display text-xl sm:text-3xl text-[#f5f0ea]">{t.optionsTitle}</h1>
-            <p className="text-[11px] sm:text-xs text-zinc-400 mt-1 font-mono-tabular">
-              {ds.handheldModel || 'Dual-Screen DS'} · {ds.topPanePx}+{ds.bottomPanePx}px · {t.difficulties[settings.difficulty].name}
-            </p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {optionsBody}
-          </div>
-        </div>
-      );
-    }
+
     return optionsBody;
   }
 
@@ -2690,28 +2292,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-hidden flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#170e14] to-[#070709]">
-            <h1 className="font-display text-2xl sm:text-3xl text-[#f5f0ea]">{t.charSelectTitle}</h1>
-            <p className="text-xs text-zinc-400 mt-1 max-w-md">{t.charSelectSubtitle}</p>
-            <div className="mt-3 w-20 h-20 border border-[#322931] overflow-hidden bg-[#070709]">
-              <img
-                src={profile.gender === 'male' ? MALE_PORTRAIT : FEMALE_PORTRAIT}
-                alt={profile.name}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {charSelectBody}
-          </div>
-        </div>
-      );
-    }
+
     return charSelectBody;
   }
 
@@ -2729,21 +2310,7 @@ function MainGameApp() {
         onBack={() => setScreen('MAIN_MENU')}
       />
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col justify-center items-center text-center p-5 bg-gradient-to-b from-[#171222] to-[#070709]">
-            <Joystick className="w-9 h-9 text-purple-300 mb-2" />
-            <h1 className="font-display text-2xl sm:text-3xl text-purple-100">{mt.menuMinigames}</h1>
-            <p className="text-xs text-zinc-400 max-w-md mt-1">{t.dualScreenSupported}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {hub}
-          </div>
-        </div>
-      );
-    }
+
     return hub;
   }
 
@@ -2937,32 +2504,7 @@ function MainGameApp() {
 
   // 6. EXITED SCREEN (Sair option)
   if (screen === 'EXITED') {
-    if (isDualWindowSplit) {
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`w-full h-[100dvh] bg-[#050507] flex ${splitContainerClass} overflow-hidden`}
-        >
-          <div style={topPaneStyle} className="shrink-0 flex flex-col items-center justify-center text-center p-5 bg-gradient-to-b from-[#120e15] to-[#050507]">
-            <h1 className="font-display text-xl sm:text-2xl text-[#f3eee8]">{t.exitedTitle}</h1>
-            <p className="text-sm text-zinc-400 mt-2 max-w-md leading-relaxed">{t.exitedDesc}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 flex items-center justify-center p-5 bg-[#09080c]">
-            <button
-              data-gp-item="true"
-              onClick={() => {
-                soundEngine.playUiClick();
-                setScreen('TITLE');
-              }}
-              className="min-h-[46px] px-7 py-2.5 bg-[#19151d] hover:bg-[#241e29] border border-[#3a303b] text-sm text-zinc-200 cursor-pointer whitespace-nowrap"
-            >
-              {t.reopenGame}
-            </button>
-          </div>
-        </div>
-      );
-    }
+
     return (
       <div
         ref={menuContainerRef}
@@ -3469,47 +3011,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-3 sm:p-5 text-center bg-gradient-to-b from-[#1a1114] to-[#060608]">
-            <Sparkles className={`w-7 h-7 ${isRedCurse ? 'text-red-400' : isFinalGame && fgArrested ? 'text-emerald-400' : isWhiteLabyrinth ? 'text-sky-300' : 'text-amber-300'} mb-1.5 shrink-0`} />
-            <div className={`text-xs font-mono-tabular uppercase tracking-wider ${isRedCurse ? 'text-red-300' : isFinalGame && fgArrested ? 'text-emerald-300' : isWhiteLabyrinth ? 'text-sky-300' : 'text-amber-300'}`}>
-              {isRedCurse && !rcEndingDiaryRead
-                ? rcEnd.amnesiaBadge
-                : isFinalGame
-                  ? fgArrested
-                    ? fgEnd.arrestedBadge
-                    : fgEnd.escapedBadge
-                  : isWhiteLabyrinth
-                    ? wlDawn
-                      ? wlEnd.dawnBadge
-                      : wlEnd.sealedBadge
-                    : dt.victoryBadge}
-            </div>
-            <h1 className={`font-display text-xl sm:text-3xl mt-1 ${isRedCurse ? 'text-red-200' : isFinalGame && fgArrested ? 'text-emerald-200' : isWhiteLabyrinth ? 'text-sky-100' : 'text-amber-200'}`}>
-              {isRedCurse
-                ? rcEndingDiaryRead
-                  ? rcEnd.rememberedTitle
-                  : rcEnd.amnesiaTitle
-                : isFinalGame
-                  ? fgArrested
-                    ? fgEnd.arrestedTitle
-                    : fgEnd.escapedTitle
-                  : isWhiteLabyrinth
-                    ? wlDawn
-                      ? wlEnd.dawnTitle
-                      : wlEnd.sealedTitle
-                    : dlcCopy.victoryTitle}
-            </h1>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {dlcEndingBody}
-          </div>
-        </div>
-      );
-    }
+
     return dlcEndingBody;
   }
 
@@ -3604,21 +3106,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-hidden flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#171123] to-[#060608]">
-            <Sparkles className="w-8 h-8 text-purple-300 mb-2" />
-            <div className="text-xs font-mono-tabular text-purple-300 uppercase tracking-wider">{et.victoryBadge}</div>
-            <h1 className="font-display text-2xl sm:text-3xl text-[#f5f0ea] mt-1">{extraCopy.victoryTitle}</h1>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {extraEndingBody}
-          </div>
-        </div>
-      );
-    }
+
     return extraEndingBody;
   }
 
@@ -3710,23 +3198,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-hidden flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#1a1114] to-[#060608]">
-            <div className="text-xs font-mono-tabular text-amber-400 uppercase tracking-wider">{t.endingUnlockedBadge}</div>
-            <h1 className={`font-display text-2xl sm:text-3xl mt-1 ${isSecret ? 'text-amber-300' : 'text-[#f5f0ea]'}`}>
-              {endData.title}
-            </h1>
-            <p className="text-xs text-red-400 mt-1">{endData.subtitle}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {endingBody}
-          </div>
-        </div>
-      );
-    }
+
     return endingBody;
   }
 
@@ -3783,23 +3255,7 @@ function MainGameApp() {
       </div>
     );
 
-    if (isDualWindowSplit) {
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`w-full h-[100dvh] bg-[#050406] flex ${splitContainerClass} overflow-hidden`}
-        >
-          <div style={topPaneStyle} className="shrink-0 flex flex-col items-center justify-center text-center p-5 bg-gradient-to-b from-[#1d0609] to-[#050406]">
-            <h1 className="font-display text-3xl sm:text-4xl text-red-500 mb-2">{t.gameOverTitle}</h1>
-            <p className="text-xs sm:text-sm text-zinc-300 max-w-md leading-relaxed">{t.gameOverDesc}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto p-5 flex items-center justify-center bg-[#09070a]">
-            <div className="max-w-md w-full">{actionButtons}</div>
-          </div>
-        </div>
-      );
-    }
+
 
     return (
       <div
@@ -3872,226 +3328,7 @@ function MainGameApp() {
       />
 
       {screen === 'PAUSED' &&
-        (isDualWindowSplit ? (
-          <div
-            ref={pauseModalRef}
-            className={`absolute inset-0 z-50 bg-black/95 flex ${splitContainerClass} overflow-hidden`}
-          >
-            {/* Top Screen: Pause Header / Save Overview / Feedback Toast */}
-            <div
-              style={topPaneStyle}
-              className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#140e18] to-[#070709]"
-            >
-              <PauseOrSaveIcon saveMode={pauseSaveView} />
-              <h2 className="font-display text-2xl sm:text-3xl text-[#f5f0ea] mt-2">
-                {pauseSaveView ? t.saveSlotsTitle : t.pauseTitle}
-              </h2>
-              <p className="text-xs text-zinc-400 mt-1 max-w-md">
-                {pauseSaveView
-                  ? t.saveSlotsSubtitle
-                  : activeExtra
-                    ? et.chapters[activeExtra].title
-                    : activeDlc
-                      ? dt.chapters[activeDlc].title
-                      : `${t.mainStoryLabel} · ${profile.name}`}
-              </p>
-              {saveToastSlot !== null && (
-                <div className="mt-3 py-1.5 px-3 bg-emerald-950/80 border border-emerald-500/70 text-xs font-semibold text-emerald-300">
-                  {t.progressSaved} ({t.saveSlotLabel} {saveToastSlot})
-                </div>
-              )}
-            </div>
-
-            <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-
-            {/* Bottom Screen: Interactive Pause Actions / 3 Save Slots */}
-            <div
-              style={bottomPaneStyle}
-              className="shrink-0 overflow-y-auto p-3.5 sm:p-5 bg-[#09080e]"
-            >
-              <div className="max-w-md mx-auto space-y-2.5">
-                {pauseSaveView ? (
-                  <>
-                    <div className="flex justify-end pb-1">
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setPauseSaveView(false);
-                        }}
-                        className="min-h-[38px] px-3.5 py-1.5 bg-[#17131c] hover:bg-[#231d2b] border border-[#352c38] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                        <span>{t.back}</span>
-                      </button>
-                    </div>
-                    {MANUAL_SAVE_SLOTS.map((slotId, idx) => {
-                      const slotNum = idx + 1;
-                      const existing = saveSlots[slotId];
-                      const chapterTitle = existing
-                        ? existing.extraChapter
-                          ? et.chapters[existing.extraChapter].title
-                          : existing.dlcChapter
-                            ? dt.chapters[existing.dlcChapter].title
-                            : t.mainStoryLabel
-                        : null;
-
-                      return (
-                        <button
-                          key={slotId}
-                          data-gp-item="true"
-                          onClick={() => handleSaveToSlot(slotId)}
-                          className={`w-full p-3 border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                            existing
-                              ? 'bg-[#151824] hover:bg-[#1b2133] border-sky-700/60'
-                              : 'bg-[#121017] hover:bg-[#1a1622] border-[#332a36]'
-                          }`}
-                        >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex items-center gap-2 text-xs font-semibold text-[#f5f0ea]">
-                              <Save className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                              <span>
-                                {t.saveSlotLabel} {slotNum}
-                              </span>
-                              {chapterTitle && (
-                                <span className="text-[11px] font-normal text-sky-300 truncate">
-                                  · {chapterTitle}
-                                </span>
-                              )}
-                            </div>
-                            {existing ? (
-                              <div className="text-[11px] text-zinc-400 truncate">
-                                {existing.profile.name} · {t.rooms[existing.roomId] ?? existing.roomId} ·{' '}
-                                {t.difficulties[existing.difficulty].name} ·{' '}
-                                {formatTime(Math.floor(existing.elapsedSeconds))}
-                              </div>
-                            ) : (
-                              <div className="text-[11px] text-zinc-500 truncate">{t.emptySaveSlot}</div>
-                            )}
-                          </div>
-                          <span
-                            className={`text-[11px] font-semibold px-2.5 py-1 border shrink-0 whitespace-nowrap ${
-                              existing
-                                ? 'bg-sky-900/70 border-sky-500/60 text-sky-100'
-                                : 'bg-emerald-900/60 border-emerald-500/60 text-emerald-100'
-                            }`}
-                          >
-                            {existing ? t.overwriteSave : t.saveHere}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        setSaveToastSlot(null);
-                        setScreen('PLAYING');
-                      }}
-                      className="min-h-[44px] w-full py-2.5 bg-red-900/90 hover:bg-red-800 text-white text-sm font-semibold border border-red-600/70 cursor-pointer"
-                    >
-                      {t.resume}
-                    </button>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setSaveToastSlot(null);
-                          setPauseSaveView(true);
-                        }}
-                        className="min-h-[44px] py-2.5 px-3 bg-sky-900/80 hover:bg-sky-800 border border-sky-400/65 text-xs sm:text-sm font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Save className="w-4 h-4 text-sky-200 shrink-0" />
-                        <span className="truncate">{t.saveProgress}</span>
-                      </button>
-
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setLoadModalOpen(true);
-                        }}
-                        className="min-h-[44px] py-2.5 px-3 bg-[#121622] hover:bg-[#192033] border border-sky-700/55 text-xs sm:text-sm font-medium text-sky-100 flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <FolderOpen className="w-4 h-4 text-sky-300 shrink-0" />
-                        <span className="truncate">{t.menuLoadGame}</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setSaveToastSlot(null);
-                          setScreen('PLAYING');
-                          setInventoryOpen(true);
-                        }}
-                        className="min-h-[44px] py-2.5 px-3 bg-[#17131d] hover:bg-[#231d2b] border border-amber-700/50 text-xs sm:text-sm font-medium text-amber-100 flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Backpack className="w-4 h-4 text-amber-300 shrink-0" />
-                        <span className="truncate">{t.inventoryTitle}</span>
-                      </button>
-
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
-                          setAchievementsModalOpen(true);
-                        }}
-                        className="min-h-[44px] py-2.5 px-3 bg-[#17131d] hover:bg-[#231d2b] border border-amber-600/45 text-xs sm:text-sm font-medium text-amber-200 flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
-                        <span className="truncate">{achievementStats.percent}%</span>
-                      </button>
-                    </div>
-
-                    <button
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        setReturnFromOptions('PAUSED');
-                        setScreen('OPTIONS');
-                      }}
-                      className="min-h-[42px] w-full py-2.5 bg-[#151219] hover:bg-[#1f1a24] border border-[#302831] text-sm text-zinc-200 cursor-pointer"
-                    >
-                      {t.menuOptions}
-                    </button>
-
-                    <button
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        soundEngine.stopAmbientDrone();
-                        setSaveToastSlot(null);
-                        setPauseSaveView(false);
-                        setInventoryOpen(false);
-                        if (activeExtra) {
-                          setActiveExtra(null);
-                          setScreen('EXTRA_MENU');
-                        } else if (activeDlc) {
-                          setActiveDlc(null);
-                          setScreen('DLC_MENU');
-                        } else {
-                          setScreen('MAIN_MENU');
-                        }
-                      }}
-                      className="min-h-[42px] w-full py-2.5 bg-[#100e13] hover:bg-zinc-900 border border-[#262027] text-sm text-zinc-400 hover:text-zinc-200 cursor-pointer"
-                    >
-                      {activeExtra ? et.backToExtraMenu : activeDlc ? dt.backToDlcMenu : t.returnToMenu}
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : (
+        ((
         <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-2 sm:p-4">
           <div
             ref={pauseModalRef}
@@ -4309,11 +3546,7 @@ function MainGameApp() {
   };
 
   return (
-    <DualScreenProvider
-      mode={settings.dualScreenMode ?? 'auto'}
-      deviceProfile={settings.dualScreenDevice ?? 'auto'}
-      metrics={viewportMetrics}
-    >
+    <>
       {renderScreen()}
 
       {achievementsModalOpen && (
@@ -4327,103 +3560,7 @@ function MainGameApp() {
       )}
 
       {loadModalOpen &&
-        (isDualWindowSplit ? (
-          <div
-            ref={loadModalRef}
-            className={`fixed inset-0 z-[55] bg-[#07070b]/95 flex ${splitContainerClass} overflow-hidden`}
-          >
-            {/* Top Screen: Load Title & Subtitle */}
-            <div
-              style={topPaneStyle}
-              className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#101524] to-[#07070b]"
-            >
-              <FolderOpen className="w-8 h-8 text-sky-300 mb-2 shrink-0" />
-              <h2 className="font-display text-2xl sm:text-3xl text-[#f5f0ea]">{t.loadGameTitle}</h2>
-              <p className="text-xs text-zinc-400 mt-1 max-w-md">{t.loadGameSubtitle}</p>
-            </div>
-            <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-            {/* Bottom Screen: Save Slots List */}
-            <div
-              style={bottomPaneStyle}
-              className="shrink-0 overflow-y-auto p-3.5 sm:p-5 bg-[#09080e]"
-            >
-              <div className="max-w-lg mx-auto space-y-2.5">
-                <div className="flex justify-end pb-1">
-                  <button
-                    data-gp-item="true"
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      setLoadModalOpen(false);
-                    }}
-                    className="min-h-[40px] px-3.5 py-1.5 bg-[#17131d] hover:bg-[#231d2b] border border-[#352c38] text-xs text-zinc-200 cursor-pointer"
-                  >
-                    {t.back}
-                  </button>
-                </div>
-                {MANUAL_SAVE_SLOTS.map((slotId, idx) => {
-                  const slotNum = idx + 1;
-                  const saved = saveSlots[slotId];
-                  const chapterTitle = saved
-                    ? saved.extraChapter
-                      ? et.chapters[saved.extraChapter].title
-                      : saved.dlcChapter
-                        ? dt.chapters[saved.dlcChapter].title
-                        : t.mainStoryLabel
-                    : null;
-                  if (!saved) {
-                    return (
-                      <div
-                        key={slotId}
-                        className="p-3 bg-[#110f15] border border-[#28212d] flex items-center justify-between gap-3 opacity-75"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-semibold text-zinc-400">
-                            {t.saveSlotLabel} {slotNum}
-                          </div>
-                          <div className="text-[11px] text-zinc-500 mt-0.5">{t.emptySaveSlot}</div>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div
-                      key={slotId}
-                      className="p-3 bg-[#141724] border border-sky-700/55 flex items-center justify-between gap-2.5"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="text-xs sm:text-sm font-semibold text-[#f5f0ea] truncate">
-                          <span className="text-sky-300">{t.saveSlotLabel} {slotNum}</span> · {chapterTitle}
-                        </div>
-                        <div className="text-[11px] text-zinc-300 truncate">
-                          {saved.profile.name} · {t.rooms[saved.roomId] ?? saved.roomId} ·{' '}
-                          {formatTime(Math.floor(saved.elapsedSeconds))}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          data-gp-item="true"
-                          onClick={() => handleLoadSaveSlot(saved)}
-                          className="min-h-[38px] px-3 py-1.5 bg-sky-800 hover:bg-sky-700 border border-sky-400/75 text-xs font-semibold text-white flex items-center gap-1 cursor-pointer"
-                        >
-                          <Play className="w-3.5 h-3.5 shrink-0" />
-                          <span>{t.loadSlotAction}</span>
-                        </button>
-                        <button
-                          data-gp-item="true"
-                          onClick={() => handleDeleteSaveSlot(slotId)}
-                          aria-label={`${t.deleteSlotAction} ${t.saveSlotLabel} ${slotNum}`}
-                          className="min-h-[38px] min-w-[38px] px-2 bg-[#1b141a] hover:bg-red-950 border border-red-800/55 text-xs text-red-300 flex items-center justify-center cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        ) : (
+        ((
         <div className="fixed inset-0 z-[55] bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
           <div
             ref={loadModalRef}
@@ -4679,7 +3816,7 @@ function MainGameApp() {
         language={settings.language}
         inGameplay={screen === 'PLAYING' || screen === 'MINIGAME_PLAY'}
       />
-    </DualScreenProvider>
+    </>
   );
 }
 
@@ -4755,8 +3892,5 @@ function deferComponent(loader: () => Promise<any>, exportName: string) {
 }
 
 export default function App() {
-  if (new URLSearchParams(window.location.search).get('screen') === 'bottom') {
-    return <DualScreenCompanionView fallbackLanguage="pt-PT" />;
-  }
   return <MainGameApp />;
 }

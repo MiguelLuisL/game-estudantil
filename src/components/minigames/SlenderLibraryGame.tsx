@@ -11,13 +11,9 @@ import { soundEngine } from '../../audio/soundEngine';
 import { LilyEscapeCopy } from '../../i18n/dlcTranslations';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode } from '../../types/game';
-import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
+import { useViewportLayout } from '../../utils/deviceLayout';
 import { GamepadButtonTracker, getActiveGamepad, useGamepadConnected } from '../../utils/gamepad';
-import {
-  publishDualScreenState,
-  readLastDualScreenState,
-  subscribeDualScreenCommands,
-} from '../../utils/dualScreenBridge';
+
 import { useGamepadNav } from '../../utils/useGamepadNav';
 import { MinigamePauseModal } from './MinigamePauseModal';
 
@@ -1136,7 +1132,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
   });
 
   const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
-  const ds = useDualScreen();
+
   const gamepadConnected = useGamepadConnected();
   const [keyboardActive, setKeyboardActive] = useState(controlMode === 'keyboard');
 
@@ -1201,53 +1197,9 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
     }
   }, [paused]);
 
-  useEffect(() => {
-    return subscribeDualScreenCommands((cmd) => {
-      if (cmd.type !== 'minigame_action' || cmd.minigame !== 'slender_library') return;
-      if (cmd.action === 'pause') {
-        setPaused((p) => !p);
-      } else if (cmd.action === 'restart') {
-        handleRestart();
-      } else if (cmd.action === 'back') {
-        handleBack();
-      } else if (cmd.action === 'move') {
-        touchControlRef.current.moveX = THREE.MathUtils.clamp(cmd.dx ?? 0, -1, 1);
-        touchControlRef.current.moveZ = THREE.MathUtils.clamp(cmd.dy ?? 0, -1, 1);
-      } else if (cmd.action === 'look') {
-        touchControlRef.current.lookDeltaX += cmd.dx ?? 0;
-        touchControlRef.current.lookDeltaY += cmd.dy ?? 0;
-      } else if (cmd.action === 'grab') {
-        touchControlRef.current.grabQueued = true;
-      } else if (cmd.action === 'flashlight') {
-        touchControlRef.current.flashlightToggleQueued = true;
-      } else if (cmd.action === 'sprint') {
-        touchControlRef.current.sprint = Boolean(cmd.value);
-      }
-    });
-  }, [handleBack, handleRestart]);
 
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    const lang = readLastDualScreenState()?.language ?? 'pt-PT';
-    publishDualScreenState({
-      ts: Date.now(),
-      language: lang,
-      screen: 'MINIGAME_PLAY',
-      minigame: {
-        id: 'slender_library',
-        paused,
-        ended: hud.status !== 'playing',
-        title: t.cards.slender_library.title,
-        slenderDanger: hud.stalkerActive && hud.dangerLevel > 28,
-        slenderFlashlightOn: hud.flashlightOn,
-        slenderBooks: hud.books,
-        stats: [
-          { label: t.slender.books, value: `${hud.books}/${hud.booksGoal}`, tone: 'amber' },
-          { label: t.slender.stamina, value: `${hud.stamina}%`, tone: 'cyan' },
-        ],
-      },
-    });
-  }, [ds.externalDisplayActive, hud, paused, t]);
+
+
 
   useEffect(() => {
     const container = mountRef.current;
@@ -2990,34 +2942,27 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
   const dsLookPointerRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const dsMovePointerRef = useRef<{ id: number; cx: number; cy: number } | null>(null);
 
-  const isDualWindowSplit = ds.active && !ds.externalDisplayActive;
-  const isHorizSplit = isDualWindowSplit && ds.orientation === 'horizontal';
+  const isHorizSplit = null;
 
   return (
     <div
       className={`relative w-full h-[100dvh] bg-[#020204] overflow-hidden select-none flex ${
         isHorizSplit ? 'flex-row' : 'flex-col'
-      } ${isDualWindowSplit ? '' : 'pb-[env(safe-area-inset-bottom)]'}`}
+      } ${'pb-[env(safe-area-inset-bottom)]'}`}
     >
       {/* Top Screen (or Full Viewport on Single-Screen / Display 0 External Mode) */}
       <div
         style={
-          isDualWindowSplit
-            ? isHorizSplit
-              ? { width: ds.topPanePx, height: '100%' }
-              : { height: ds.topPanePx }
-            : undefined
+          undefined
         }
         className={
-          isDualWindowSplit
-            ? `${isHorizSplit ? 'h-full' : 'w-full'} shrink-0 flex flex-col overflow-hidden relative bg-[#020204]`
-            : 'w-full flex-1 min-h-0 flex flex-col overflow-hidden relative'
+          'w-full flex-1 min-h-0 flex flex-col overflow-hidden relative'
         }
       >
         {/* Top Bar */}
         {!(introOpen || (isLilyEscape && hud.status !== 'playing')) && <div
           className={`relative z-20 flex flex-wrap items-center justify-between gap-2 px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bg-[#09070d]/95 border-b border-[#241b28] shrink-0 ${
-            isDualWindowSplit ? 'py-1.5 pt-[max(0.25rem,env(safe-area-inset-top))]' : 'py-2.5 pt-[max(0.5rem,env(safe-area-inset-top))]'
+            'py-2.5 pt-[max(0.5rem,env(safe-area-inset-top))]'
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -3033,31 +2978,14 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
             </button>
             <span
               className={`font-display text-sm sm:text-base text-[#f5f0ea] ${
-                isDualWindowSplit ? 'inline truncate max-w-[175px]' : 'hidden sm:inline'
+                'hidden sm:inline'
               }`}
             >
               {lilyEscapeCopy?.title ?? t.cards.slender_library.title}
             </span>
           </div>
 
-          {!ds.active && (
-            <div className="flex items-center gap-2 sm:gap-3 text-xs font-mono-tabular">
-              <div className="bg-[#120e17] border border-amber-800/60 px-3 py-1 text-amber-300 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>
-                  {t.slender.books}: <strong className="text-white">{hud.books}</strong> / {hud.booksGoal}
-                </span>
-              </div>
-              <div className="bg-[#120e17] border border-zinc-800 px-2.5 py-1 text-cyan-300">
-                {t.slender.stamina}: {hud.stamina}%
-              </div>
-              {hud.stalkerActive && hud.dangerLevel > 28 && (
-                <div className="bg-red-950/95 border border-red-600 px-2.5 py-1 text-red-200 font-bold">
-                  {t.slender.dangerNear}
-                </div>
-              )}
-            </div>
-          )}
+
 
           <div className="flex items-center gap-1.5">
             <button
@@ -3093,7 +3021,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
             }
             for (let i = 0; i < e.changedTouches.length; i++) {
               const touch = e.changedTouches[i];
-              if ((isDualWindowSplit || touch.clientX > window.innerWidth * 0.42) && !lookTouchRef.current) {
+              if ((touch.clientX > window.innerWidth * 0.42) && !lookTouchRef.current) {
                 lookTouchRef.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
               }
             }
@@ -3187,105 +3115,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
           )}
 
           {/* Single-screen Touch Move Pad & Action Buttons */}
-          {!ds.active && showTouchControls && hud.status === 'playing' && !paused && (
-            <>
-              <div
-                onTouchStart={(e) => {
-                  e.stopPropagation();
-                  const tc = e.changedTouches[0];
-                  movePadRef.current = { id: tc.identifier, cx: tc.clientX, cy: tc.clientY };
-                }}
-                onTouchMove={(e) => {
-                  e.stopPropagation();
-                  if (!movePadRef.current) return;
-                  for (let i = 0; i < e.changedTouches.length; i++) {
-                    const tc = e.changedTouches[i];
-                    if (tc.identifier === movePadRef.current.id) {
-                      const dx = THREE.MathUtils.clamp((tc.clientX - movePadRef.current.cx) / 36, -1, 1);
-                      const dz = THREE.MathUtils.clamp((tc.clientY - movePadRef.current.cy) / 36, -1, 1);
-                      touchControlRef.current.moveX = dx;
-                      touchControlRef.current.moveZ = dz;
-                    }
-                  }
-                }}
-                onTouchEnd={(e) => {
-                  e.stopPropagation();
-                  movePadRef.current = null;
-                  touchControlRef.current.moveX = 0;
-                  touchControlRef.current.moveZ = 0;
-                }}
-                onTouchCancel={(e) => {
-                  e.stopPropagation();
-                  movePadRef.current = null;
-                  touchControlRef.current.moveX = 0;
-                  touchControlRef.current.moveZ = 0;
-                }}
-                className={`absolute left-3 sm:left-4 z-20 rounded-full bg-black/55 border border-zinc-700 flex items-center justify-center text-[10px] text-zinc-400 touch-none ${
-                  layout === 'tablet'
-                    ? 'bottom-5 w-32 h-32'
-                    : isLandscapePhone
-                      ? 'bottom-3 w-22 h-22'
-                      : 'bottom-4 w-24 h-24'
-                }`}
-              >
-                MOVE
-              </div>
 
-              <div
-                onTouchStart={(e) => e.stopPropagation()}
-                onTouchMove={(e) => e.stopPropagation()}
-                onTouchEnd={(e) => e.stopPropagation()}
-                className={`absolute right-3 sm:right-4 z-20 flex flex-col gap-2 ${
-                  layout === 'tablet' ? 'bottom-5' : isLandscapePhone ? 'bottom-3' : 'bottom-4'
-                }`}
-              >
-                <button
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    touchControlRef.current.grabQueued = true;
-                  }}
-                  className={`bg-amber-900/85 active:bg-amber-700 border border-amber-500 text-xs font-semibold text-white flex items-center justify-center gap-1.5 touch-none ${
-                    layout === 'tablet' ? 'min-h-[52px] px-4' : 'min-h-[44px] px-3.5'
-                  }`}
-                >
-                  <Hand className="w-4 h-4" />
-                  {t.slender.grab}
-                </button>
-                <div className="flex gap-2">
-                  <button
-                    onPointerDown={(e) => {
-                      e.stopPropagation();
-                      touchControlRef.current.flashlightToggleQueued = true;
-                    }}
-                    className={`bg-black/75 active:bg-zinc-800 border border-zinc-600 text-xs text-zinc-200 flex items-center justify-center gap-1 touch-none ${
-                      layout === 'tablet' ? 'min-h-[50px] px-4' : 'min-h-[44px] px-3'
-                    }`}
-                  >
-                    <Flashlight className="w-4 h-4" />
-                  </button>
-                  <button
-                    onPointerDown={() => {
-                      touchControlRef.current.sprint = true;
-                    }}
-                    onPointerUp={() => {
-                      touchControlRef.current.sprint = false;
-                    }}
-                    onPointerCancel={() => {
-                      touchControlRef.current.sprint = false;
-                    }}
-                    onPointerLeave={() => {
-                      touchControlRef.current.sprint = false;
-                    }}
-                    className={`bg-red-900/85 active:bg-red-700 border border-red-500 text-xs font-semibold text-white touch-none ${
-                      layout === 'tablet' ? 'min-h-[50px] px-4' : 'min-h-[44px] px-3'
-                    }`}
-                  >
-                    {t.slender.sprint}
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
 
           {/* One failure choice screen for Lily's DLC; original minigame endings stay unchanged. */}
           {hud.status !== 'playing' && !paused && (
@@ -3311,12 +3141,12 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
               </div>
             ) : (
               <div className="absolute inset-0 z-30 bg-black/90 flex items-center justify-center p-2.5 sm:p-4">
-                <div ref={!isDualWindowSplit ? endModalRef : undefined} className="max-w-sm w-full bg-[#0e0a12] border border-red-800/75 p-4 sm:p-6 text-center space-y-3.5 sm:space-y-4 max-h-[94%] overflow-y-auto">
+                <div ref={endModalRef} className="max-w-sm w-full bg-[#0e0a12] border border-red-800/75 p-4 sm:p-6 text-center space-y-3.5 sm:space-y-4 max-h-[94%] overflow-y-auto">
                   <div className="flex justify-center">{hud.status === 'won' ? <Trophy className="w-10 h-10 text-amber-400" /> : <Eye className="w-10 h-10 text-red-500" />}</div>
                   <h2 className="font-display text-2xl text-white">{hud.status === 'won' ? t.slender.winTitle : t.slender.loseTitle}</h2>
                   <p className="text-xs text-zinc-300 leading-relaxed">{hud.status === 'won' ? t.slender.winDesc : t.slender.loseDesc}</p>
                   <div className="text-xs font-mono-tabular text-amber-300">{t.slender.books}: {hud.books} / {hud.booksGoal} · {hud.elapsedSec}s</div>
-                  {!isDualWindowSplit && (
+                  {(
                     <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                       <button data-gp-item="true" onClick={() => { soundEngine.playUiClick(); handleBack(); }} className="min-h-[42px] px-4 py-2 bg-[#17121c] border border-zinc-700 text-xs text-zinc-200 cursor-pointer">{t.backHub}</button>
                       <button data-gp-item="true" onClick={() => { soundEngine.playUiClick(); handleRestart(); }} className="min-h-[42px] px-4 py-2 bg-[#17121c] border border-red-500 text-xs font-semibold text-white cursor-pointer">{t.restart}</button>
@@ -3329,188 +3159,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         </div>
       </div>
 
-      {/* Dual-Screen Hinge + Bottom Companion Screen */}
-      {isDualWindowSplit && (
-        <>
-          <div
-            style={isHorizSplit ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx }}
-            className={`${isHorizSplit ? 'border-x' : 'w-full border-y'} shrink-0 bg-black border-zinc-900`}
-          />
-          <div
-            style={
-              isHorizSplit
-                ? { width: ds.bottomPanePx, height: '100%' }
-                : { height: ds.bottomPanePx }
-            }
-            className={`${
-              isHorizSplit ? 'h-full' : 'w-full'
-            } shrink-0 flex flex-col justify-between gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:py-2 bg-[#09070d] overflow-y-auto pb-[env(safe-area-inset-bottom)]`}
-          >
-            {/* Telemetry & Threat Alert Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono-tabular shrink-0">
-              <div className="bg-[#120e17] border border-amber-800/60 px-2.5 py-1 text-amber-300 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>
-                  {t.slender.books}: <strong className="text-white">{hud.books}</strong> / {hud.booksGoal}
-                </span>
-              </div>
-              <div className="bg-[#120e17] border border-zinc-800 px-2.5 py-1 text-cyan-300">
-                {t.slender.stamina}: {hud.stamina}%
-              </div>
-              <div
-                className={`border px-2.5 py-1 flex items-center gap-1 ${
-                  hud.flashlightOn
-                    ? 'bg-amber-950/60 border-amber-600/70 text-amber-200'
-                    : 'bg-[#120e17] border-zinc-800 text-zinc-400'
-                }`}
-              >
-                <Flashlight className="w-3 h-3" />
-                <span>{hud.flashlightOn ? 'ON' : 'OFF'}</span>
-              </div>
-              {hud.stalkerActive && hud.dangerLevel > 28 && (
-                <div className="bg-red-950/95 border border-red-600 px-2.5 py-1 text-red-200 font-bold">
-                  {t.slender.dangerNear}
-                </div>
-              )}
-            </div>
 
-            {hud.status !== 'playing' && !paused ? (
-              <div
-                ref={endModalRef}
-                className="flex-1 flex flex-wrap items-center justify-center gap-2.5"
-              >
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    handleBack();
-                  }}
-                  className="min-h-[44px] px-4 py-2 bg-[#17121c] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
-                >
-                  {t.backHub}
-                </button>
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    handleRestart();
-                  }}
-                  className="min-h-[44px] px-4 py-2 bg-[#17121c] border border-red-500 text-xs font-semibold text-white cursor-pointer"
-                >
-                  {t.restart}
-                </button>
-              </div>
-            ) : (
-              /* Bottom Controls: Virtual Move Pad + Look Touchpad + Action Buttons */
-              <div className="flex-1 min-h-0 flex items-center justify-between gap-2.5">
-                {/* Left Virtual Move Pad */}
-                <div
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const cx = rect.left + rect.width / 2;
-                    const cy = rect.top + rect.height / 2;
-                    dsMovePointerRef.current = { id: e.pointerId, cx, cy };
-                    touchControlRef.current.moveX = THREE.MathUtils.clamp((e.clientX - cx) / 36, -1, 1);
-                    touchControlRef.current.moveZ = THREE.MathUtils.clamp((e.clientY - cy) / 36, -1, 1);
-                  }}
-                  onPointerMove={(e) => {
-                    if (!dsMovePointerRef.current || dsMovePointerRef.current.id !== e.pointerId) return;
-                    touchControlRef.current.moveX = THREE.MathUtils.clamp(
-                      (e.clientX - dsMovePointerRef.current.cx) / 36,
-                      -1,
-                      1
-                    );
-                    touchControlRef.current.moveZ = THREE.MathUtils.clamp(
-                      (e.clientY - dsMovePointerRef.current.cy) / 36,
-                      -1,
-                      1
-                    );
-                  }}
-                  onPointerUp={() => {
-                    dsMovePointerRef.current = null;
-                    touchControlRef.current.moveX = 0;
-                    touchControlRef.current.moveZ = 0;
-                  }}
-                  onPointerCancel={() => {
-                    dsMovePointerRef.current = null;
-                    touchControlRef.current.moveX = 0;
-                    touchControlRef.current.moveZ = 0;
-                  }}
-                  className="w-24 h-24 shrink-0 rounded-full bg-black/75 border border-zinc-700 flex items-center justify-center text-[10px] tracking-wider text-zinc-400 touch-none cursor-pointer"
-                >
-                  MOVE
-                </div>
-
-                {/* Center Drag-to-Look Camera Pad */}
-                <div
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    dsLookPointerRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-                  }}
-                  onPointerMove={(e) => {
-                    if (!dsLookPointerRef.current || dsLookPointerRef.current.id !== e.pointerId) return;
-                    touchControlRef.current.lookDeltaX += e.clientX - dsLookPointerRef.current.x;
-                    touchControlRef.current.lookDeltaY += e.clientY - dsLookPointerRef.current.y;
-                    dsLookPointerRef.current.x = e.clientX;
-                    dsLookPointerRef.current.y = e.clientY;
-                  }}
-                  onPointerUp={() => {
-                    dsLookPointerRef.current = null;
-                  }}
-                  onPointerCancel={() => {
-                    dsLookPointerRef.current = null;
-                  }}
-                  className="flex-1 h-full max-h-[116px] bg-[#120e18] border border-[#2c2236] flex items-center justify-center text-[11px] uppercase tracking-widest text-zinc-400 touch-none cursor-crosshair select-none"
-                >
-                  <Eye className="w-4 h-4 mr-1.5 text-zinc-500" />
-                  LOOK
-                </div>
-
-                {/* Right Action Buttons */}
-                <div className="flex flex-col gap-2 shrink-0">
-                  <button
-                    onClick={() => {
-                      touchControlRef.current.grabQueued = true;
-                    }}
-                    className="min-h-[44px] px-3.5 bg-amber-900/90 active:bg-amber-700 border border-amber-500 text-xs font-semibold text-white flex items-center justify-center gap-1.5 touch-none cursor-pointer"
-                  >
-                    <Hand className="w-4 h-4" />
-                    {t.slender.grab}
-                  </button>
-                  <div className="flex gap-1.5">
-                    <button
-                      onClick={() => {
-                        touchControlRef.current.flashlightToggleQueued = true;
-                      }}
-                      className="min-h-[44px] px-3 bg-black/80 active:bg-zinc-800 border border-zinc-600 text-xs text-zinc-200 flex items-center justify-center touch-none cursor-pointer"
-                    >
-                      <Flashlight className="w-4 h-4" />
-                    </button>
-                    <button
-                      onPointerDown={() => {
-                        touchControlRef.current.sprint = true;
-                      }}
-                      onPointerUp={() => {
-                        touchControlRef.current.sprint = false;
-                      }}
-                      onPointerCancel={() => {
-                        touchControlRef.current.sprint = false;
-                      }}
-                      onPointerLeave={() => {
-                        touchControlRef.current.sprint = false;
-                      }}
-                      className="min-h-[44px] px-3 bg-red-900/90 active:bg-red-700 border border-red-500 text-xs font-semibold text-white touch-none cursor-pointer"
-                    >
-                      {t.slender.sprint}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </>
-      )}
 
       <MinigamePauseModal
         open={paused && !introOpen}

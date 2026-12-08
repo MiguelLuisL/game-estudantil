@@ -10,9 +10,6 @@
     <uses-feature
         android:name="android.hardware.gamepad"
         android:required="false" />
-    <uses-feature
-        android:name="android.software.activities_on_secondary_displays"
-        android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -25,21 +22,10 @@
         android:usesCleartextTraffic="false">
 
         <activity
-            android:name=".DualScreenActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:resizeableActivity="true"
-            android:taskAffinity="com.maldicao.estudantil.secondary"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
-            android:resizeableActivity="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

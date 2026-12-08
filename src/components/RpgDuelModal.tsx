@@ -3,7 +3,7 @@ import { Coffee, Flame, Heart, Package, Shield, Sparkles, Sword, Zap } from 'luc
 import { soundEngine } from '../audio/soundEngine';
 import { TranslationDict } from '../i18n/translations';
 import { Difficulty, Gender, Language } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 type SpellId = 'light_yumo' | 'sacred_flame' | 'ancient_seal' | 'dawn_prayer';
@@ -360,7 +360,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
   battleStateRef.current.subMenu = subMenu;
 
   const { layout, isLandscapePhone, height } = useViewportLayout();
-  const ds = useDualScreen();
+
 
   const heroReady = outcome === 'active' && heroAtb >= 100;
 
@@ -901,7 +901,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
   const arenaSection = (
     <div
       className={`relative border border-[#2b2738] ${
-        compactHeight || ds.active ? 'p-2 sm:p-3' : 'p-3 sm:p-4'
+        'p-3 sm:p-4'
       } overflow-hidden`}
       style={{ backgroundImage: 'radial-gradient(ellipse at 22% 40%, rgba(56,189,248,.14), transparent 34%), radial-gradient(ellipse at 78% 38%, rgba(168,85,247,.15), transparent 36%), linear-gradient(180deg,#131725 0%,#0a0d16 58%,#171118 100%)' }}
     >
@@ -1228,9 +1228,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
       {/* Narrative Log */}
       <div
         className={`bg-[#12101a] border border-[#2e293d] ${
-          compactHeight || ds.active
-            ? 'px-3 py-1.5 text-[11px] sm:text-xs min-h-[2.1rem]'
-            : 'px-3.5 py-2 text-xs sm:text-sm min-h-[2.5rem]'
+          'px-3.5 py-2 text-xs sm:text-sm min-h-[2.5rem]'
         } text-[#f1ece6] flex items-center`}
       >
         {combatLog}
@@ -1263,9 +1261,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
             <Sword className="w-4 h-4 text-cyan-300 shrink-0" />
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-semibold text-white truncate">{rb.btnAttack}</div>
-              {!isLandscapePhone && !ds.active && (
-                <div className="text-[10px] text-cyan-200/80 truncate">{rb.btnAttackDesc}</div>
-              )}
+
             </div>
           </button>
 
@@ -1281,9 +1277,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
             <Sparkles className="w-4 h-4 text-purple-300 shrink-0" />
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-semibold text-white truncate">{rb.btnMagic}</div>
-              {!isLandscapePhone && !ds.active && (
-                <div className="text-[10px] text-purple-200/80 truncate">{rb.btnMagicDesc}</div>
-              )}
+
             </div>
           </button>
 
@@ -1299,9 +1293,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
             <Package className="w-4 h-4 text-emerald-300 shrink-0" />
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-semibold text-white truncate">{atbText.btnItem}</div>
-              {!isLandscapePhone && !ds.active && (
-                <div className="text-[10px] text-emerald-200/80 truncate">{atbText.btnItemDesc}</div>
-              )}
+
             </div>
           </button>
 
@@ -1314,15 +1306,13 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
             <Shield className="w-4 h-4 text-sky-300 shrink-0" />
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-semibold text-white truncate">{rb.btnDefend}</div>
-              {!isLandscapePhone && !ds.active && (
-                <div className="text-[10px] text-sky-200/80 truncate">{rb.btnDefendDesc}</div>
-              )}
+
             </div>
           </button>
         </div>
       ) : subMenu === 'magic' ? (
         <div className="space-y-2">
-          <div className={`grid ${isLandscapePhone || ds.active ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'} gap-2`}>
+          <div className={`grid ${'grid-cols-1 sm:grid-cols-2'} gap-2`}>
             {(
               [
                 { id: 'light_yumo' as SpellId, cost: 16, cd: 0, Icon: Sparkles, color: 'border-amber-500/75 bg-amber-950/55 hover:bg-amber-900/65 text-amber-200' },
@@ -1414,53 +1404,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
     </>
   );
 
-  if (ds.active && !ds.externalDisplayActive) {
-    return (
-      <div
-        ref={containerRef}
-        className={`fixed inset-0 z-50 bg-[#050509] flex ${
-          ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'
-        } overflow-hidden pointer-events-auto`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div
-          style={
-            ds.orientation === 'horizontal'
-              ? { width: ds.topPanePx, height: '100%' }
-              : { height: ds.topPanePx, width: '100%' }
-          }
-          className="shrink-0 overflow-y-auto flex flex-col justify-center p-2.5 bg-[#07070b]"
-        >
-          <div
-            className={`mx-auto w-full max-w-2xl bg-[#0b0a11] border-2 ${
-              isLethalWarning ? 'border-red-600/85' : 'border-cyan-700/65'
-            } p-2.5 space-y-2 shadow-2xl`}
-          >
-            {headerSection}
-            {arenaSection}
-          </div>
-        </div>
-        <div
-          style={
-            ds.orientation === 'horizontal'
-              ? { width: ds.hingePx, height: '100%' }
-              : { height: ds.hingePx, width: '100%' }
-          }
-          className="shrink-0 bg-[#040406] border-y border-zinc-900"
-        />
-        <div
-          style={
-            ds.orientation === 'horizontal'
-              ? { width: ds.bottomPanePx, height: '100%' }
-              : { height: ds.bottomPanePx, width: '100%' }
-          }
-          className="shrink-0 overflow-y-auto flex flex-col justify-center p-2.5 bg-[#09080f]"
-        >
-          <div className="mx-auto w-full max-w-2xl space-y-2">{commandSection}</div>
-        </div>
-      </div>
-    );
-  }
+
 
   return (
     <div

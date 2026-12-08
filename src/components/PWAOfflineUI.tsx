@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { Language } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import {
   detectPlatformOS,
   isEmbeddedInIframe,
@@ -649,7 +649,7 @@ const DownloadCenterModalInner: React.FC<DownloadCenterModalProps> = ({
   onClose,
 }) => {
   const { layout, width, height, os, osLabel } = useViewportLayout();
-  const ds = useDualScreen();
+
   const isInstalledApp = useIsInstalledApp();
   const { isInstallable, isInstalled, isAndroid, isIOS, install } = usePWAInstall();
   const copy = PWA_TEXT[language];
@@ -955,27 +955,25 @@ const DownloadCenterModalInner: React.FC<DownloadCenterModalProps> = ({
       {/* Header */}
       <div
         className={`flex items-start justify-between gap-3 border-b border-[#282028] ${
-          ds.active ? 'px-3.5 py-2.5' : 'px-4 py-4 sm:px-6 sm:py-5'
+          'px-4 py-4 sm:px-6 sm:py-5'
         }`}
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-emerald-400 font-mono-tabular mb-0.5">
             <span>
               {copy.detectedDeviceLabel}: {displayDeviceSummary}
-              {ds.handheldModel ? ` · ${ds.handheldModel}` : ''} ({width}×{height})
+              ({width}×{height})
             </span>
           </div>
           <h2
             id="download-center-title"
             className={`font-display text-[#f5f0ea] ${
-              ds.active ? 'text-base sm:text-lg' : 'text-lg sm:text-2xl'
+              'text-lg sm:text-2xl'
             }`}
           >
             {copy.downloadModalTitle}
           </h2>
-          {!ds.active && (
-            <p className="text-xs sm:text-sm text-zinc-400 mt-1">{copy.downloadModalSubtitle}</p>
-          )}
+
         </div>
         <button
           data-gp-item="true"
@@ -1049,9 +1047,7 @@ const DownloadCenterModalInner: React.FC<DownloadCenterModalProps> = ({
   const modalScrollBody = (
     <div
       className={
-        ds.active
-          ? 'p-3 sm:p-4 space-y-3 flex-1 min-h-0 overflow-y-auto'
-          : 'p-4 sm:p-6 space-y-3.5 max-h-[68dvh] overflow-y-auto'
+        'p-4 sm:p-6 space-y-3.5 max-h-[68dvh] overflow-y-auto'
       }
     >
           {inIframe && (
@@ -1501,58 +1497,7 @@ const DownloadCenterModalInner: React.FC<DownloadCenterModalProps> = ({
         </div>
   );
 
-  if (ds.active && !ds.externalDisplayActive) {
-    const isHorizontal = ds.orientation === 'horizontal';
-    return (
-      <div
-        ref={modalRef}
-        className={`fixed inset-0 z-[75] flex ${
-          isHorizontal ? 'flex-row' : 'flex-col'
-        } bg-black/95 overflow-hidden`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="download-center-title"
-      >
-        <div
-          style={isHorizontal ? { width: ds.topPanePx } : { height: ds.topPanePx }}
-          className={`shrink-0 flex flex-col justify-between bg-[#0c0a0f] ${
-            isHorizontal ? 'h-full border-r' : 'w-full border-b'
-          } border-[#282028] overflow-y-auto`}
-        >
-          {modalHeaderAndTabs}
-          <p className="px-3.5 py-2 text-xs text-zinc-400 my-auto">
-            {copy.downloadModalSubtitle}
-          </p>
-        </div>
-        <div
-          style={isHorizontal ? { width: ds.hingePx } : { height: ds.hingePx }}
-          className={`shrink-0 bg-black ${
-            isHorizontal ? 'h-full border-x' : 'w-full border-y'
-          } border-zinc-900`}
-        />
-        <div
-          style={isHorizontal ? { width: ds.bottomPanePx } : { height: ds.bottomPanePx }}
-          className={`shrink-0 flex flex-col bg-[#0c0a0f] ${
-            isHorizontal ? 'h-full' : 'w-full'
-          } overflow-hidden`}
-        >
-          {modalScrollBody}
-          <div className="border-t border-[#282028] px-4 py-2 flex justify-end shrink-0">
-            <button
-              data-gp-item="true"
-              onClick={() => {
-                soundEngine.playUiClick();
-                onClose();
-              }}
-              className="min-h-[40px] px-5 py-1.5 bg-[#17141b] hover:bg-[#221d28] border border-[#362c38] text-xs sm:text-sm font-medium text-zinc-200 cursor-pointer"
-            >
-              {copy.close}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+
 
   return (
     <div

@@ -3,7 +3,7 @@ import { BookOpen, CheckCircle2, Clock, Package, Search, Skull, X } from 'lucide
 import { soundEngine } from '../audio/soundEngine';
 import { TranslationDict } from '../i18n/translations';
 import { ItemId, RedDiaryEntry } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 export const RED_CURSE_BODY_PARTS: ItemId[] = [
@@ -34,7 +34,7 @@ export const RedDiaryModal: React.FC<RedDiaryModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement | null>(null);
   const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
+
 
   useGamepadNav({
     active: true,
@@ -138,51 +138,7 @@ export const RedDiaryModal: React.FC<RedDiaryModalProps> = ({
     </div>
   );
 
-  if (ds.active && !ds.externalDisplayActive) {
-    return (
-      <div className={`fixed inset-0 z-50 bg-[#060406] flex ${ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'} overflow-hidden pointer-events-auto`}>
-        <div
-          style={ds.orientation === 'horizontal' ? { width: ds.topPanePx, height: '100%' } : { height: ds.topPanePx, width: '100%' }}
-          className="shrink-0 flex flex-col justify-between p-3.5 sm:p-5 bg-gradient-to-b from-[#1a0b10] to-[#080507] overflow-y-auto gap-3"
-        >
-          <div className="flex items-center justify-between border-b border-red-950 pb-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <BookOpen className="w-5 h-5 text-red-400 shrink-0" />
-              <h2 className="font-display text-base sm:text-lg text-[#f5ecec] truncate">
-                {t.redDiaryTitle}
-              </h2>
-            </div>
-            <span className="text-xs font-mono-tabular text-red-300 shrink-0 flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" />
-              00:00 · {t.hudDeathLoop} #{deathCount + 1}
-            </span>
-          </div>
-          {renderChecklist()}
-        </div>
 
-        <div style={ds.orientation === 'horizontal' ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx, width: '100%' }} className={`shrink-0 bg-[#040305] ${ds.orientation === 'horizontal' ? 'border-x' : 'border-y'} border-zinc-900`} />
-
-        <div
-          style={ds.orientation === 'horizontal' ? { width: ds.bottomPanePx, height: '100%' } : { height: ds.bottomPanePx, width: '100%' }}
-          ref={modalRef}
-          className="shrink-0 bg-[#0a0608] p-2.5 sm:p-3 flex flex-col gap-2 overflow-hidden"
-        >
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1">{renderEntries()}</div>
-          <button
-            data-gp-item="true"
-            onClick={() => {
-              soundEngine.playUiClick();
-              onClose();
-            }}
-            className="shrink-0 min-h-[42px] w-full py-2 bg-[#1a0d12] hover:bg-red-950/70 border border-red-900/60 text-xs sm:text-sm text-zinc-200 flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-            {t.back}
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   const modalMaxWidth =
     layout === 'pc' ? 'max-w-2xl' : layout === 'tablet' ? 'max-w-xl' : 'max-w-md';
