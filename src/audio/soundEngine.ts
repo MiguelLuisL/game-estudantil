@@ -977,6 +977,9 @@ class SoundEngine {
   private kartScreechSrc: AudioBufferSourceNode | null = null;
   private kartScreechGain: GainNode | null = null;
   private kartScreechFilter: BiquadFilterNode | null = null;
+  private kartRoadNoiseSrc: AudioBufferSourceNode | null = null;
+  private kartRoadNoiseGain: GainNode | null = null;
+  private kartRoadNoiseFilter: BiquadFilterNode | null = null;
   private lastCurbAt = 0;
 
   public startKartAudio() {
@@ -1046,10 +1049,25 @@ class SoundEngine {
     screechFilter.connect(screechGain);
     screechGain.connect(master);
 
+    // A softer filtered tyre/road bed gives speed a sense of contact and motion,
+    // while the sharper screech remains reserved for sustained drifts.
+    const roadNoiseSrc = ctx.createBufferSource();
+    roadNoiseSrc.buffer = noiseBuf;
+    roadNoiseSrc.loop = true;
+    const roadNoiseFilter = ctx.createBiquadFilter();
+    roadNoiseFilter.type = 'lowpass';
+    roadNoiseFilter.frequency.value = 280;
+    const roadNoiseGain = ctx.createGain();
+    roadNoiseGain.gain.value = 0.0001;
+    roadNoiseSrc.connect(roadNoiseFilter);
+    roadNoiseFilter.connect(roadNoiseGain);
+    roadNoiseGain.connect(master);
+
     oscMain.start();
     oscSub.start();
     oscHarm.start();
     screechSrc.start();
+    roadNoiseSrc.start();
 
     master.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.9 * this.volume), ctx.currentTime + 0.25);
 
@@ -1062,6 +1080,9 @@ class SoundEngine {
     this.kartScreechSrc = screechSrc;
     this.kartScreechGain = screechGain;
     this.kartScreechFilter = screechFilter;
+    this.kartRoadNoiseSrc = roadNoiseSrc;
+    this.kartRoadNoiseGain = roadNoiseGain;
+    this.kartRoadNoiseFilter = roadNoiseFilter;
     this.kartAudioActive = true;
   }
 
@@ -1099,6 +1120,12 @@ class SoundEngine {
     const screechVol = drift > 0.15 ? drift * 0.07 * this.volume : 0.0001;
     this.kartScreechGain?.gain.setTargetAtTime(screechVol, now, 0.04);
     this.kartScreechFilter?.frequency.setTargetAtTime(1050 + drift * 520, now, 0.05);
+
+    const roadNoiseVol = clampedSpeed > 0.06
+      ? (0.004 + Math.min(1, clampedSpeed) * 0.025) * (1 - drift * 0.28) * this.volume
+      : 0.0001;
+    this.kartRoadNoiseGain?.gain.setTargetAtTime(roadNoiseVol, now, 0.12);
+    this.kartRoadNoiseFilter?.frequency.setTargetAtTime(260 + clampedSpeed * 820, now, 0.12);
   }
 
   public stopKartAudio() {
@@ -1107,6 +1134,7 @@ class SoundEngine {
       this.kartEngineOscSub,
       this.kartEngineOscHarm,
       this.kartScreechSrc,
+      this.kartRoadNoiseSrc,
     ].forEach((node) => {
       if (node) {
         try {
@@ -1120,6 +1148,8 @@ class SoundEngine {
       this.kartEngineGain,
       this.kartScreechFilter,
       this.kartScreechGain,
+      this.kartRoadNoiseFilter,
+      this.kartRoadNoiseGain,
       this.kartMasterGain,
     ].forEach((node) => {
       if (node) {
@@ -1136,6 +1166,9 @@ class SoundEngine {
     this.kartScreechSrc = null;
     this.kartScreechFilter = null;
     this.kartScreechGain = null;
+    this.kartRoadNoiseSrc = null;
+    this.kartRoadNoiseFilter = null;
+    this.kartRoadNoiseGain = null;
     this.kartMasterGain = null;
     this.kartAudioActive = false;
   }

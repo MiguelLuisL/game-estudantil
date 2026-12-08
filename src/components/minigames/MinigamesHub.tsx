@@ -1,7 +1,6 @@
 import React, { RefObject } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
   Candy,
   Car,
   Crosshair,
@@ -72,12 +71,6 @@ export const MinigamesHub: React.FC<MinigamesHubProps> = ({
       icon: <Crosshair className="w-5 h-5 text-amber-300" />,
       accent: 'border-amber-800/60 hover:border-amber-500/80',
       recordText: records?.angryBestScore ? `${records.angryBestScore}` : t.noRecord,
-    },
-    {
-      id: 'slender_library',
-      icon: <BookOpen className="w-5 h-5 text-rose-400" />,
-      accent: 'border-rose-800/60 hover:border-rose-500/80',
-      recordText: records?.slenderBestBooks ? `${records.slenderBestBooks}/12` : t.noRecord,
     },
     {
       id: 'time_aparcer_1984',

@@ -84,19 +84,24 @@ const LEVELS: LevelSpec[] = [
     aiSpeedBase: 37,
     boostCount: 4,
     waypoints: [
+      // Intro layout: one readable front straight, a broad right sweeper, a tighter
+      // lower hairpin, then a flowing left-right section before returning to the grid.
       [0, 0, 76],
-      [48, 0, 76],
-      [84, 0, 56],
-      [90, 0, 14],
-      [64, 0, -14],
-      [82, 0, -56],
-      [44, 0, -84],
-      [-6, 0, -68],
-      [-54, 0, -84],
-      [-88, 0, -52],
-      [-76, 0, -6],
-      [-92, 0, 36],
-      [-62, 0, 72],
+      [42, 0, 76],
+      [78, 0, 64],
+      [96, 0, 34],
+      [94, 0, 0],
+      [72, 0, -26],
+      [32, 0, -34],
+      [8, 0, -50],
+      [-4, 0, -80],
+      [-38, 0, -92],
+      [-76, 0, -78],
+      [-92, 0, -48],
+      [-84, 0, -12],
+      [-96, 0, 24],
+      [-72, 0, 58],
+      [-38, 0, 72],
     ],
   },
   {
@@ -1781,6 +1786,25 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(spec.skyColor);
     scene.fog = new THREE.FogExp2(spec.fogColor, spec.fogDensity);
+    let disposed = false;
+    let panoramaTexture: THREE.Texture | null = null;
+    // The opening circuit gets a bespoke schoolyard skyline; the track and props
+    // remain real 3D geometry in front of this distant panoramic backdrop.
+    if (spec.horrorTheme === 'school_courtyard') {
+      new THREE.TextureLoader().load(
+        '/assets/kart_schoolyard_panorama.jpg',
+        (texture) => {
+          if (disposed) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.mapping = THREE.EquirectangularReflectionMapping;
+          panoramaTexture = texture;
+          scene.background = texture;
+        }
+      );
+    }
 
     let pmrem: THREE.PMREMGenerator | null = null;
     let envTarget: THREE.WebGLRenderTarget | null = null;
@@ -2741,7 +2765,6 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     };
 
     const gpTracker = new GamepadButtonTracker();
-    let disposed = false;
     let rafId = 0;
     let timeoutId = 0;
     let countdownSec = 3;
@@ -3168,6 +3191,10 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
 
     return () => {
       disposed = true;
+      if (panoramaTexture) {
+        panoramaTexture.dispose();
+        panoramaTexture = null;
+      }
       cancelAnimationFrame(rafId);
       window.clearTimeout(timeoutId);
       soundEngine.stopKartAudio();

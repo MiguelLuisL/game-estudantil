@@ -931,7 +931,7 @@ export const EXPANSION_ROOMS: Record<
       { x: 21, y: 9, radius: 220, color: 'rgba(186, 230, 253, 0.18)' },
     ],
     doors: [
-      { id: 'gym_to_courtyard', x: 1, y: 13, w: 1, h: 2, targetRoom: 'courtyard', targetX: 20, targetY: 7, labelKey: 'courtyard', plaque: 'PÁT' },
+      { id: 'gym_to_courtyard', x: 1, y: 13, w: 1, h: 2, targetRoom: 'courtyard', targetX: 24, targetY: 6, labelKey: 'courtyard', plaque: 'PÁT' },
       { id: 'gym_to_lockers', x: 26, y: 13, w: 1, h: 2, targetRoom: 'locker_room', targetX: 3, targetY: 6, labelKey: 'locker_room', plaque: 'BAL' },
       {
         id: 'gym_to_secret',
@@ -1145,7 +1145,7 @@ export function applySchoolExpansion(
   rooms.courtyard = appendDoorsAndProps(
     rooms.courtyard,
     [
-      { id: 'court_to_gym', x: 39, y: 5, w: 1, h: 2, targetRoom: 'gymnasium', targetX: 3, targetY: 13, labelKey: 'gymnasium', plaque: 'GIN' },
+      { id: 'court_to_gym', x: 25, y: 5, w: 1, h: 2, targetRoom: 'gymnasium', targetX: 3, targetY: 13, labelKey: 'gymnasium', plaque: 'GIN' },
     ],
     []
   );

@@ -36,7 +36,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VITÓRIA! O ZELADOR FOI PRESO!',
     youLoseMatch: 'FOSTE DERROTADO PELO ZELADOR',
     retryFight: 'Tentar Luta Novamente',
-    controlsHint: 'A/D Mover · W Saltar · S Defender · J Soco · K Chute · L Especial (50%+)',
+    controlsHint: 'A/D Mover · duplo toque para arrancar · W Saltar · S Defender · J Soco · K Chute · L Especial (50%+)',
     punchBtn: 'SOCO',
     kickBtn: 'CHUTE',
     specialBtn: 'ESPECIAL',
@@ -54,7 +54,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VITÓRIA! O ZELADOR FOI PRESO!',
     youLoseMatch: 'VOCÊ FOI DERROTADO PELO ZELADOR',
     retryFight: 'Tentar Luta Novamente',
-    controlsHint: 'A/D Mover · W Pular · S Defender · J Soco · K Chute · L Especial (50%+)',
+    controlsHint: 'A/D Mover · toque duplo para arrancar · W Pular · S Defender · J Soco · K Chute · L Especial (50%+)',
     punchBtn: 'SOCO',
     kickBtn: 'CHUTE',
     specialBtn: 'ESPECIAL',
@@ -72,7 +72,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: '¡VICTORIA! ¡EL CONSERJE FUE ARRESTADO!',
     youLoseMatch: 'FUISTE DERROTADO POR EL CONSERJE',
     retryFight: 'Reintentar Combate',
-    controlsHint: 'A/D Mover · W Saltar · S Bloquear · J Puño · K Patada · L Especial (50%+)',
+    controlsHint: 'A/D Mover · doble toque para avanzar rápido · W Saltar · S Bloquear · J Puño · K Patada · L Especial (50%+)',
     punchBtn: 'PUÑO',
     kickBtn: 'PATADA',
     specialBtn: 'ESPECIAL',
@@ -90,7 +90,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VICTOIRE ! LE CONCIERGE EST ARRÊTÉ !',
     youLoseMatch: 'VOUS AVEZ ÉTÉ VAINCU PAR LE CONCIERGE',
     retryFight: 'Rejouer le Combat',
-    controlsHint: 'A/D Bouger · W Sauter · S Parer · J Poing · K Pied · L Spécial (50%+)',
+    controlsHint: 'A/D Bouger · double impulsion pour foncer · W Sauter · S Parer · J Poing · K Pied · L Spécial (50%+)',
     punchBtn: 'POING',
     kickBtn: 'PIED',
     specialBtn: 'SPÉCIAL',
@@ -108,7 +108,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VICTORY! THE JANITOR IS ARRESTED!',
     youLoseMatch: 'DEFEATED BY THE JANITOR',
     retryFight: 'Retry Fight',
-    controlsHint: 'A/D Move · W Jump · S Block · J Punch · K Kick · L Special (50%+)',
+    controlsHint: 'A/D Move · double-tap to dash · W Jump · S Block · J Punch · K Kick · L Special (50%+)',
     punchBtn: 'PUNCH',
     kickBtn: 'KICK',
     specialBtn: 'SPECIAL',
@@ -126,7 +126,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VITTORIA! IL BIDELLO È STATO ARRESTATO!',
     youLoseMatch: 'SCONFITTO DAL BIDELLO',
     retryFight: 'Riprova Scontro',
-    controlsHint: 'A/D Muovi · W Salta · S Para · J Pugno · K Calcio · L Speciale (50%+)',
+    controlsHint: 'A/D Muovi · doppio tocco per scattare · W Salta · S Para · J Pugno · K Calcio · L Speciale (50%+)',
     punchBtn: 'PUGNO',
     kickBtn: 'CALCIO',
     specialBtn: 'SPECIALE',
@@ -144,7 +144,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: '胜利！校工已被警方逮捕！',
     youLoseMatch: '你被校工击败了',
     retryFight: '重新挑战',
-    controlsHint: 'A/D 移动 · W 跳跃 · S 防御 · J 轻拳 · K 重踢 · L 必杀技（50%+）',
+    controlsHint: 'A/D 移动 · 双击方向冲刺 · W 跳跃 · S 防御 · J 轻拳 · K 重踢 · L 必杀技（50%+）',
     punchBtn: '拳击',
     kickBtn: '重踢',
     specialBtn: '必杀',
@@ -165,6 +165,7 @@ interface SawFighterModalProps {
 type FighterStateKind =
   | 'idle'
   | 'walk'
+  | 'dash'
   | 'jump'
   | 'block'
   | 'punch'
@@ -346,6 +347,11 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
     let comboTimer = 0;
     let shakeTimer = 0;
     let aiCooldown = 0.7;
+    let dashCooldown = 0;
+    let lastDashTapLeft = Number.NEGATIVE_INFINITY;
+    let lastDashTapRight = Number.NEGATIVE_INFINITY;
+    let prevMoveLeft = false;
+    let prevMoveRight = false;
     let prevPunchPressed = false;
     let prevKickPressed = false;
     let prevSpecialPressed = false;
@@ -396,9 +402,21 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
       ctx.fill();
       ctx.scale(u.facing, 1);
       if (u.state === 'ko') { ctx.translate(0, -12); ctx.rotate(-Math.PI / 2); }
+      if (u.state === 'dash') {
+        const trailAlpha = Math.min(0.5, Math.max(0.12, u.stateTimer * 2.8));
+        ctx.strokeStyle = isBoss ? `rgba(248,113,113,${trailAlpha})` : `rgba(125,211,252,${trailAlpha})`;
+        ctx.lineWidth = 3;
+        for (let streak = 0; streak < 3; streak++) {
+          const y = -20 - streak * 14;
+          ctx.beginPath();
+          ctx.moveTo(-28 - streak * 7, y);
+          ctx.lineTo(-48 - streak * 9, y - 2);
+          ctx.stroke();
+        }
+      }
 
-      const bob = u.state === 'idle' ? Math.sin(timeSec * 5.8) * 1.8 : 0;
-      const stride = u.state === 'walk' ? Math.sin(timeSec * 15) * 8 : 0;
+      const bob = u.state === 'idle' ? Math.sin(timeSec * 5.8) * 1.8 : u.state === 'dash' ? Math.sin(timeSec * 42) * 1.2 : 0;
+      const stride = u.state === 'walk' || u.state === 'dash' ? Math.sin(timeSec * (u.state === 'dash' ? 34 : 15)) * (u.state === 'dash' ? 12 : 8) : 0;
       const hitFlash = u.flashTimer > 0 && Math.floor(u.flashTimer * 28) % 2 === 0;
       const skinTop = isBoss ? '#e2c9b8' : '#f4d2b8';
       const skinShade = isBoss ? '#8c6a60' : '#a76f5f';
@@ -580,6 +598,15 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
           const punchEdge = wantPunch && !prevPunchPressed;
           const kickEdge = wantKick && !prevKickPressed;
           const specialEdge = wantSpecial && !prevSpecialPressed;
+          const moveLeftEdge = moveLeft && !prevMoveLeft;
+          const moveRightEdge = moveRight && !prevMoveRight;
+          prevMoveLeft = moveLeft;
+          prevMoveRight = moveRight;
+          dashCooldown = Math.max(0, dashCooldown - dt);
+          const dashLeft = moveLeftEdge && timeSec - lastDashTapLeft <= 0.24 && dashCooldown <= 0;
+          const dashRight = moveRightEdge && timeSec - lastDashTapRight <= 0.24 && dashCooldown <= 0;
+          if (moveLeftEdge) lastDashTapLeft = timeSec;
+          if (moveRightEdge) lastDashTapRight = timeSec;
           prevPunchPressed = wantPunch;
           prevKickPressed = wantKick;
           prevSpecialPressed = wantSpecial;
@@ -603,6 +630,7 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
             player.state === 'punch' ||
             player.state === 'kick' ||
             player.state === 'special' ||
+            player.state === 'dash' ||
             player.state === 'hit' ||
             player.state === 'ko';
 
@@ -632,6 +660,14 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
               player.stateTimer = 0.22;
               player.hitRegistered = false;
               player.vx = player.facing * 45;
+            } else if ((dashLeft || dashRight) && player.y >= GROUND_Y) {
+              const dashDirection = dashLeft ? -1 : 1;
+              player.state = 'dash';
+              player.stateTimer = 0.16;
+              player.vx = dashDirection * 450;
+              player.hitRegistered = false;
+              dashCooldown = 0.42;
+              addSparks(player.x - dashDirection * 22, player.y - 5, '#7dd3fc', 5);
             } else if (wantBlock && player.y >= GROUND_Y) {
               player.state = 'block';
               player.vx = 0;

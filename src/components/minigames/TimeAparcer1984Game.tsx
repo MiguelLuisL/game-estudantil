@@ -4,6 +4,7 @@ import { ArrowLeft, BookOpen, Heart, Pause, Play, RotateCcw, Rocket, Volume2, X 
 import { Language } from '../../types/game';
 import { soundEngine } from '../../audio/soundEngine';
 import { GamepadButtonTracker, getActiveGamepad, readGamepadMoveVector } from '../../utils/gamepad';
+import { safeGetStorageItem, safeSetStorageItem } from '../../utils/safeStorage';
 
 interface TimeAparcer1984GameProps {
   language: Language;
@@ -19,6 +20,7 @@ const COPY = {
     wave: 'Onda', pause: 'Pausa', resume: 'Continuar', restart: 'Recomeçar', back: 'Sair',
     history: 'História', locked: 'Faz 100 pontos para desbloquear a história', unlocked: 'História desbloqueada!',
     gameOver: 'A linha temporal foi invadida', tryAgain: 'Tenta outra vez', ready: 'Agarra no teu caça e protege 1984',
+    graphicsError: 'Não foi possível iniciar os gráficos 3D neste dispositivo. Tenta novamente ou regressa ao menu.',
     moveLeft: 'Esquerda', moveRight: 'Direita', fire: 'Disparar', creator: 'Criado por MestreTuga',
     chapters: [
       { title: 'O sinal de 1984', body: 'Numa noite sem estrelas, um sinal atravessou o ruído de um velho ecrã: 1984. Não era uma chamada de socorro comum. Cada número repetia-se como um eco vindo de outro tempo, e pequenas naves surgiram no horizonte.' },
@@ -32,6 +34,7 @@ const COPY = {
     wave: 'Wave', pause: 'Pause', resume: 'Resume', restart: 'Restart', back: 'Exit',
     history: 'Story', locked: 'Reach 100 points to unlock the story', unlocked: 'Story unlocked!',
     gameOver: 'The timeline was breached', tryAgain: 'Try again', ready: 'Take the fighter and defend 1984',
+    graphicsError: '3D graphics could not start on this device. Try again or return to the menu.',
     moveLeft: 'Left', moveRight: 'Right', fire: 'Fire', creator: 'Created by MestreTuga',
     chapters: [
       { title: 'The 1984 signal', body: 'On a starless night, a signal cut through the static of an old screen: 1984. It was no ordinary distress call. Each digit repeated like an echo from another time, and strange ships appeared on the horizon.' },
@@ -70,6 +73,7 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
   const [runSeed, setRunSeed] = useState(0);
   const [storyAvailable, setStoryAvailable] = useState(historyUnlocked);
   const [touchDevice, setTouchDevice] = useState(false);
+  const [graphicsUnavailable, setGraphicsUnavailable] = useState(false);
   const t = language === 'pt-PT' || language === 'pt-BR' ? COPY.pt : COPY.en;
   const pausedRef = useRef(false);
   const overRef = useRef(false);
@@ -85,7 +89,7 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
 
   useEffect(() => {
     try {
-      const value = Number(localStorage.getItem('time-aparcer-1984-best') || 0);
+      const value = Number(safeGetStorageItem('time-aparcer-1984-best') || 0);
       if (Number.isFinite(value)) { bestScoreRef.current = value; setBestScore(value); }
     } catch { /* local storage may be unavailable */ }
   }, []);
@@ -115,12 +119,19 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
   useEffect(() => {
     const host = canvasHostRef.current;
     if (!host) return;
+    setGraphicsUnavailable(false);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     } catch {
+      setGraphicsUnavailable(true);
       return;
     }
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      setGraphicsUnavailable(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
     renderer.setClearColor(0x050713, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -336,7 +347,7 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
               if (newBest > bestScoreRef.current) {
                 bestScoreRef.current = newBest;
                 setBestScore(newBest);
-                try { localStorage.setItem('time-aparcer-1984-best', String(newBest)); } catch { /* ignored */ }
+                safeSetStorageItem('time-aparcer-1984-best', String(newBest));
               }
               onRecordScoreRef.current(score);
               if (score >= TARGET_SCORE) setStoryAvailable(true);
@@ -376,6 +387,7 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost, false);
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.LineSegments) {
           object.geometry.dispose();
@@ -448,6 +460,19 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
       {(paused || gameOver) && !showStory && <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"><section className="w-full max-w-sm space-y-4 border border-cyan-300/35 bg-[#080b18]/95 p-6 text-center shadow-[0_0_55px_rgba(34,211,238,0.16)]"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-950/50"><Rocket className="h-6 w-6 text-cyan-200" /></div><h2 className="font-display text-2xl text-white">{gameOver ? t.gameOver : t.pause}</h2>{gameOver && <p className="text-sm text-zinc-300">{t.score}: {score} · {t.best}: {bestScore}</p>}<div className="flex flex-wrap justify-center gap-2"><button onClick={() => { if (gameOver) restart(); else setPaused(false); }} className="flex min-h-11 items-center gap-2 border border-cyan-300/40 bg-cyan-950/60 px-4 text-sm font-semibold text-cyan-100"><Play className="h-4 w-4" />{gameOver ? t.tryAgain : t.resume}</button><button onClick={restart} className="flex min-h-11 items-center gap-2 border border-white/15 bg-white/5 px-4 text-sm"><RotateCcw className="h-4 w-4" />{t.restart}</button>{storyAvailable && <button onClick={() => setShowStory(true)} className="flex min-h-11 items-center gap-2 border border-amber-300/40 bg-amber-950/40 px-4 text-sm text-amber-100"><BookOpen className="h-4 w-4" />{t.history}</button>}<button onClick={onBack} className="flex min-h-11 items-center gap-2 border border-white/15 bg-white/5 px-4 text-sm"><ArrowLeft className="h-4 w-4" />{t.back}</button></div></section></div>}
 
       {showStory && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6"><article className="relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-amber-300/35 bg-[#090b16]/95 p-5 shadow-[0_0_65px_rgba(251,191,36,0.13)] sm:p-8"><button onClick={() => setShowStory(false)} aria-label="Close story" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center border border-white/15 bg-black/40"><X className="h-5 w-5" /></button><div className="mb-5 flex items-center gap-3"><BookOpen className="h-7 w-7 text-amber-200" /><div><p className="text-xs uppercase tracking-[0.28em] text-amber-300">{t.unlocked}</p><h2 className="font-display text-2xl text-white sm:text-3xl">TIME APARCER 1984</h2></div></div>{storyContent}</article></div>}
+
+      {graphicsUnavailable && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#03040b]/95 p-4 backdrop-blur-sm">
+          <section role="alert" className="w-full max-w-md space-y-4 border border-amber-300/35 bg-[#080b18] p-6 text-center shadow-[0_0_55px_rgba(34,211,238,0.16)]">
+            <h2 className="font-display text-xl text-amber-100">TIME APARCER 1984</h2>
+            <p className="text-sm leading-relaxed text-zinc-300">{t.graphicsError}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button onClick={restart} className="min-h-11 border border-cyan-300/40 bg-cyan-950/60 px-4 text-sm font-semibold text-cyan-100">{t.tryAgain}</button>
+              <button onClick={onBack} className="min-h-11 border border-white/15 bg-white/5 px-4 text-sm text-white">{t.back}</button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <div className="pointer-events-none absolute right-3 top-20 z-10 hidden items-center gap-1 text-[10px] text-zinc-500 sm:flex"><Volume2 className="h-3 w-3" />{t.ready}</div>
     </main>

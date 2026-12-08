@@ -66,8 +66,49 @@ for (const secret of schoolSecrets) {
 }
 
 const courtyard = ROOMS.courtyard;
-if (courtyard.width >= 68 || courtyard.height >= 48) {
-  errors.push('courtyard: expected a shorter footprint than the former 68×48 layout');
+if (courtyard.width > 28 || courtyard.height > 20) {
+  errors.push('courtyard: footprint exceeds the stable 28×20 tile limit');
+}
+
+const occupiedCourtyardTiles = new Set<string>();
+for (const prop of courtyard.props.filter((candidate) => candidate.solid)) {
+  for (let y = Math.floor(prop.y); y < Math.ceil(prop.y + prop.h); y++) {
+    for (let x = Math.floor(prop.x); x < Math.ceil(prop.x + prop.w); x++) {
+      const key = `${x},${y}`;
+      if (occupiedCourtyardTiles.has(key)) {
+        errors.push(`courtyard: solid props overlap at tile ${key}`);
+      }
+      occupiedCourtyardTiles.add(key);
+    }
+  }
+}
+
+const startX = Math.floor(courtyard.spawnX);
+const startY = Math.floor(courtyard.spawnY);
+const reachable = new Set<string>([`${startX},${startY}`]);
+const queue: Array<[number, number]> = [[startX, startY]];
+for (let index = 0; index < queue.length; index++) {
+  const [x, y] = queue[index];
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
+    const nx = x + dx;
+    const ny = y + dy;
+    const key = `${nx},${ny}`;
+    if (
+      nx < 0 || ny < 0 || nx >= courtyard.width || ny >= courtyard.height ||
+      occupiedCourtyardTiles.has(key) || reachable.has(key)
+    ) continue;
+    reachable.add(key);
+    queue.push([nx, ny]);
+  }
+}
+for (const door of courtyard.doors) {
+  let hasReachableThreshold = false;
+  for (let y = Math.floor(door.y); y < Math.ceil(door.y + door.h); y++) {
+    for (let x = Math.floor(door.x); x < Math.ceil(door.x + door.w); x++) {
+      if (reachable.has(`${x},${y}`)) hasReachableThreshold = true;
+    }
+  }
+  if (!hasReachableThreshold) errors.push(`courtyard: door "${door.id}" cannot be reached from spawn`);
 }
 
 if (errors.length) {
@@ -76,6 +117,6 @@ if (errors.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `Validated ${roomEntries.length} rooms: dimensions, spawns, door/prop bounds, door destinations, four school secret routes, and compact courtyard.`
+    `Validated ${roomEntries.length} rooms: bounds, spawns, door destinations, four school secrets, and courtyard route connectivity.`
   );
 }

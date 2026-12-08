@@ -3,9 +3,12 @@ import { ArrowLeft, Pause, RotateCcw, Skull, Target } from 'lucide-react';
 import { ControlMode } from '../../types/game';
 import { GamepadButtonTracker, getActiveGamepad } from '../../utils/gamepad';
 
-const W = 320;
-const H = 200;
-const VIEW_H = 158;
+const RENDER_SCALE = 1.25;
+const LOGICAL_W = 320;
+const LOGICAL_H = 200;
+const W = LOGICAL_W * RENDER_SCALE;
+const H = LOGICAL_H * RENDER_SCALE;
+const VIEW_H = 158 * RENDER_SCALE;
 const HUD_Y = VIEW_H;
 const TILE = 64;
 const FOV = Math.PI / 3;
@@ -102,6 +105,13 @@ function makeWallTextures(): HTMLCanvasElement[] {
     } else if (variant === 2) {
       for(let y=0;y<64;y+=16){c.fillStyle=colors[1];c.fillRect(0,y,64,2);c.fillRect(0,y+14,64,2);c.fillStyle=colors[2];for(let x=0;x<64;x+=16)c.fillRect(x,y,2,16);c.fillStyle='#d4bd81';c.fillRect(4,y+5,3,3);c.fillRect(56,y+5,3,3);}
       c.fillStyle=colors[2];c.fillRect(27,0,10,64);c.fillStyle='#9b734c';c.fillRect(29,0,2,64);
+    } else if (variant === 3) {
+      const moss = c.createLinearGradient(0, 0, 64, 64);
+      moss.addColorStop(0, 'rgba(105,136,75,.48)'); moss.addColorStop(.42, 'rgba(71,91,52,.05)'); moss.addColorStop(1, 'rgba(25,36,28,.52)');
+      c.fillStyle = moss; c.fillRect(0, 0, 64, 64);
+      for(let y=0;y<64;y+=16){c.fillStyle=colors[2];c.fillRect(0,y,64,2);const offset=(y/16%2)*14;for(let x=-14;x<64;x+=28){c.fillStyle=colors[1];c.fillRect(x+offset,y+3,24,12);c.fillStyle=colors[0];c.fillRect(x+offset+1,y+4,22,10);}}
+      c.strokeStyle='rgba(18,26,20,.8)';c.lineWidth=2;c.beginPath();c.moveTo(45,0);c.lineTo(39,14);c.lineTo(47,23);c.lineTo(38,36);c.lineTo(42,52);c.stroke();
+      for(let i=0;i<24;i++){const x=(i*17+variant*13)%64,y=(i*29+variant*7)%64;c.fillStyle=i%3?'rgba(12,20,14,.34)':'rgba(174,151,86,.34)';c.fillRect(x,y,1+(i%3),1+(i%2));}
     } else {
       for(let y=0;y<64;y+=16){const offset=(y/16%2)*12;c.fillStyle=colors[2];c.fillRect(0,y,64,2);for(let x=-12;x<64;x+=24){c.fillRect(x+offset,y,2,16);c.fillStyle=colors[1];c.fillRect(x+offset+3,y+4,2,2);c.fillStyle=colors[0];}}
       for(let i=0;i<22;i++){const x=(i*29+variant*13)%64,y=(i*17+variant*21)%64;c.fillStyle=i%3?'rgba(16,13,14,.25)':'rgba(222,177,120,.25)';c.fillRect(x,y,1+(i%3),1+(i%2));}
@@ -235,6 +245,18 @@ export function CrishdoomGame({ language, controlMode, pauseLabel, resumeLabel, 
       for(const object of visible)renderBillboard(object.x,object.y,object.bitmap,object.scale);
       // Projectiles and crosshair.
       for(const shot of g.shots){if(!shot.friendly)continue;const rx=shot.x-g.x,ry=shot.y-g.y,inv=1/(planeX*dirY-dirX*planeY),tx=inv*(dirY*rx-dirX*ry),ty=inv*(-planeY*rx+planeX*ry);if(ty>0){const sx=W/2*(1+tx/ty),sy=horizon; if(sx>0&&sx<W&&ty<depth[Math.floor(sx)]){b.fillStyle='#ffec9e';b.fillRect(sx-2,sy-2,4,4);}}}
+      // Soft colored horizon bloom plus a dark edge vignette add depth without
+      // the multi-pass shadow cost of a full 3D post-processing pipeline.
+      const horizonBloom = b.createRadialGradient(W * 0.5, horizon, 2, W * 0.5, horizon, W * 0.62);
+      horizonBloom.addColorStop(0, 'rgba(248,113,113,.12)');
+      horizonBloom.addColorStop(1, 'rgba(248,113,113,0)');
+      b.fillStyle = horizonBloom;
+      b.fillRect(0, 0, W, VIEW_H);
+      const vignette = b.createRadialGradient(W * 0.5, horizon, VIEW_H * 0.18, W * 0.5, horizon, W * 0.72);
+      vignette.addColorStop(0, 'rgba(0,0,0,0)');
+      vignette.addColorStop(1, 'rgba(4,2,6,.46)');
+      b.fillStyle = vignette;
+      b.fillRect(0, 0, W, VIEW_H);
       // Classic first-person shotgun at the foot of the viewport.
       if(g.status==='playing'||g.status==='won'||g.status==='lost')drawShotgun(b,g);
       drawHud(b,g,text);
@@ -278,20 +300,29 @@ function pickupSprite(kind:Pickup['kind']):HTMLCanvasElement {
 }
 
 function drawShotgun(c:CanvasRenderingContext2D,g:GameState){
+  c.save();
+  c.scale(RENDER_SCALE, RENDER_SCALE);
   const bob=Math.sin(g.bob)*2, x=150, y=116+bob;
   if(g.flash>0){c.fillStyle='#fff3b0';c.fillRect(x+4,y-19,20,14);c.fillStyle='#ff8b32';c.fillRect(x+8,y-26,12,12);c.fillStyle='#fff9d4';c.fillRect(x+11,y-28,6,8);}
   c.fillStyle='#18191a';c.fillRect(x+4,y+4,22,31);c.fillStyle='#57534a';c.fillRect(x+7,y-4,16,22);c.fillStyle='#242528';c.fillRect(x+9,y-16,12,19);c.fillStyle='#9c9278';c.fillRect(x+11,y-19,8,5);c.fillStyle='#111214';c.fillRect(x+12,y-16,3,14);c.fillRect(x+17,y-16,3,14);c.fillStyle='#78634b';c.fillRect(x+5,y+21,7,15);c.fillStyle='#a38a65';c.fillRect(x+6,y+20,5,2);c.fillStyle='#343437';c.fillRect(x+19,y+20,5,14);c.fillStyle='#bba477';c.fillRect(x+8,y+5,13,3);
+  c.restore();
 }
 
 function drawHud(c:CanvasRenderingContext2D,g:GameState,t:ReturnType<typeof textFor>){
-  c.fillStyle='#575957';c.fillRect(0,HUD_Y,W,H-HUD_Y);c.fillStyle='#a8aaa3';c.fillRect(0,HUD_Y,W,2);c.fillStyle='#373b3c';c.fillRect(0,HUD_Y+3,W,1);
-  for(let x=2;x<W;x+=12){c.fillStyle=x%24?'#6d706e':'#8b8d87';c.fillRect(x,HUD_Y+5,7,2);}
-  c.fillStyle='#17191b';c.fillRect(0,HUD_Y+9,W,H-HUD_Y-9);c.fillStyle='#82847e';c.fillRect(1,HUD_Y+10,W-2,1);
-  const red='#d52e2c';c.font='bold 13px monospace';c.textAlign='center';c.fillStyle=red;c.fillText(String(g.ammo).padStart(3,'0'),32,HUD_Y+25);c.font='bold 6px monospace';c.fillStyle='#e3ddd2';c.fillText(t.ammo.toUpperCase(),32,HUD_Y+34);
-  c.font='bold 13px monospace';c.fillStyle=red;c.fillText(`${Math.ceil(g.health)}%`,88,HUD_Y+25);c.font='bold 6px monospace';c.fillStyle='#e3ddd2';c.fillText(t.health.toUpperCase(),88,HUD_Y+34);
+  c.save();
+  c.scale(RENDER_SCALE, RENDER_SCALE);
+  const logicalW = LOGICAL_W;
+  const logicalH = LOGICAL_H;
+  const logicalHudY = 158;
+  c.fillStyle='#575957';c.fillRect(0,logicalHudY,logicalW,logicalH-logicalHudY);c.fillStyle='#a8aaa3';c.fillRect(0,logicalHudY,logicalW,2);c.fillStyle='#373b3c';c.fillRect(0,logicalHudY+3,logicalW,1);
+  for(let x=2;x<logicalW;x+=12){c.fillStyle=x%24?'#6d706e':'#8b8d87';c.fillRect(x,logicalHudY+5,7,2);}
+  c.fillStyle='#17191b';c.fillRect(0,logicalHudY+9,logicalW,logicalH-logicalHudY-9);c.fillStyle='#82847e';c.fillRect(1,logicalHudY+10,logicalW-2,1);
+  const red='#d52e2c';c.font='bold 13px monospace';c.textAlign='center';c.fillStyle=red;c.fillText(String(g.ammo).padStart(3,'0'),32,logicalHudY+25);c.font='bold 6px monospace';c.fillStyle='#e3ddd2';c.fillText(t.ammo.toUpperCase(),32,logicalHudY+34);
+  c.font='bold 13px monospace';c.fillStyle=red;c.fillText(`${Math.ceil(g.health)}%`,88,logicalHudY+25);c.font='bold 6px monospace';c.fillStyle='#e3ddd2';c.fillText(t.health.toUpperCase(),88,logicalHudY+34);
   // Tiny pixel portrait and armor plate inspired by the handheld game's metal status bar.
-  c.fillStyle='#2c2b28';c.fillRect(133,HUD_Y+10,42,36);c.fillStyle='#9a8766';c.fillRect(138,HUD_Y+13,32,30);c.fillStyle='#d7c39b';c.fillRect(142,HUD_Y+15,24,25);c.fillStyle='#786349';c.fillRect(143,HUD_Y+14,22,4);c.fillStyle='#24211d';c.fillRect(145,HUD_Y+23,5,3);c.fillRect(158,HUD_Y+23,5,3);c.fillStyle='#e3c89a';c.fillRect(146,HUD_Y+23,2,2);c.fillRect(159,HUD_Y+23,2,2);c.fillStyle='#6e2823';c.fillRect(150,HUD_Y+32,9,3);c.fillStyle='#c8b791';c.fillRect(153,HUD_Y+27,3,5);
-  c.font='bold 13px monospace';c.fillStyle='#ddd3ae';c.fillText(`${Math.ceil(g.armor)}%`,208,HUD_Y+25);c.font='bold 6px monospace';c.fillStyle='#ddd3ae';c.fillText(t.armor.toUpperCase(),208,HUD_Y+34);
-  c.fillStyle='#aeb2ae';c.fillRect(239,HUD_Y+11,2,33);c.font='bold 6px monospace';c.textAlign='left';c.fillStyle='#dfd8b7';c.fillText('BUL',246,HUD_Y+17);c.fillText('SHELL',246,HUD_Y+25);c.fillText('ROCK',246,HUD_Y+33);c.fillText('CELL',246,HUD_Y+41);c.fillStyle='#f0d27c';c.fillText(`${String(g.ammo).padStart(3,'0')}/200`,276,HUD_Y+17);c.fillText('048/050',276,HUD_Y+25);c.fillText('000/050',276,HUD_Y+33);c.fillText('000/300',276,HUD_Y+41);
+  c.fillStyle='#2c2b28';c.fillRect(133,logicalHudY+10,42,36);c.fillStyle='#9a8766';c.fillRect(138,logicalHudY+13,32,30);c.fillStyle='#d7c39b';c.fillRect(142,logicalHudY+15,24,25);c.fillStyle='#786349';c.fillRect(143,logicalHudY+14,22,4);c.fillStyle='#24211d';c.fillRect(145,logicalHudY+23,5,3);c.fillRect(158,logicalHudY+23,5,3);c.fillStyle='#e3c89a';c.fillRect(146,logicalHudY+23,2,2);c.fillRect(159,logicalHudY+23,2,2);c.fillStyle='#6e2823';c.fillRect(150,logicalHudY+32,9,3);c.fillStyle='#c8b791';c.fillRect(153,logicalHudY+27,3,5);
+  c.font='bold 13px monospace';c.fillStyle='#ddd3ae';c.fillText(`${Math.ceil(g.armor)}%`,208,logicalHudY+25);c.font='bold 6px monospace';c.fillStyle='#ddd3ae';c.fillText(t.armor.toUpperCase(),208,logicalHudY+34);
+  c.fillStyle='#aeb2ae';c.fillRect(239,logicalHudY+11,2,33);c.font='bold 6px monospace';c.textAlign='left';c.fillStyle='#dfd8b7';c.fillText('BUL',246,logicalHudY+17);c.fillText('SHELL',246,logicalHudY+25);c.fillText('ROCK',246,logicalHudY+33);c.fillText('CELL',246,logicalHudY+41);c.fillStyle='#f0d27c';c.fillText(`${String(g.ammo).padStart(3,'0')}/200`,276,logicalHudY+17);c.fillText('048/050',276,logicalHudY+25);c.fillText('000/050',276,logicalHudY+33);c.fillText('000/300',276,logicalHudY+41);
   c.textAlign='left';
+  c.restore();
 }

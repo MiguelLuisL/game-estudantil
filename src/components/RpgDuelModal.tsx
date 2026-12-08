@@ -907,6 +907,23 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
     >
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 opacity-70 pointer-events-none" style={{ backgroundImage: 'linear-gradient(180deg,transparent,rgba(12,10,14,.88)), repeating-linear-gradient(90deg,transparent 0 13%,rgba(164,137,102,.08) 13.1% 13.25%,transparent 13.4% 26%)' }} />
       <div aria-hidden="true" className="absolute left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-amber-100/20 to-transparent pointer-events-none" />
+      <svg aria-hidden="true" viewBox="0 0 1000 400" preserveAspectRatio="none" className="absolute inset-0 h-full w-full pointer-events-none opacity-80">
+        <defs>
+          <linearGradient id="atbHallGlass" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#2563eb" stopOpacity=".12" /><stop offset="1" stopColor="#0b1020" stopOpacity=".02" /></linearGradient>
+          <linearGradient id="atbDioramaFloor" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#baa071" stopOpacity=".08" /><stop offset="1" stopColor="#b57a42" stopOpacity=".02" /></linearGradient>
+          <radialGradient id="atbBattleLight"><stop stopColor="#fde68a" stopOpacity=".24" /><stop offset="1" stopColor="#fde68a" stopOpacity="0" /></radialGradient>
+        </defs>
+        <path d="M90 230V114Q90 22 180 22T270 114V230M730 230V114Q730 22 820 22T910 114V230" fill="url(#atbHallGlass)" stroke="#94a3b8" strokeOpacity=".2" strokeWidth="3" />
+        <path d="M115 230V118Q115 48 180 48T245 118V230M755 230V118Q755 48 820 48T885 118V230" fill="none" stroke="#c4b5fd" strokeOpacity=".12" strokeWidth="2" />
+        <path d="M0 242H1000V400H0Z" fill="url(#atbDioramaFloor)" />
+        <ellipse cx="500" cy="278" rx="270" ry="64" fill="url(#atbBattleLight)" />
+        <ellipse cx="500" cy="286" rx="175" ry="28" fill="none" stroke="#fbbf24" strokeOpacity=".17" strokeWidth="2" />
+        <ellipse cx="500" cy="286" rx="128" ry="19" fill="none" stroke="#a5b4fc" strokeOpacity=".14" strokeWidth="1" />
+        <g stroke="#d6bc8b" strokeOpacity=".11" strokeWidth="1">
+          <path d="M500 242L80 400M500 242L220 400M500 242L360 400M500 242L640 400M500 242L780 400M500 242L920 400" />
+          <path d="M0 270H1000M0 302H1000M0 348H1000M0 385H1000" />
+        </g>
+      </svg>
       <div className="relative z-10 grid grid-cols-2 gap-3 sm:gap-4 items-center">
         {/* Hero (Player + Purifying Sword + ATB + Limit) */}
         <div className={`flex flex-col items-center ${compactHeight ? 'space-y-1' : 'space-y-1.5'} relative min-w-0`}>

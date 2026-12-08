@@ -2789,34 +2789,6 @@ function MainGameApp() {
       );
     }
 
-    if (activeMinigame === 'slender_library') {
-      return (
-        <SlenderLibraryGame
-          t={mt}
-          controlMode={settings.controlMode}
-          pauseLabel={t.pauseTitle}
-          resumeLabel={t.resume}
-          onBack={goBackToHub}
-          onRecordResult={(booksCollected: number, timeSec: number, won: boolean) => {
-            setProgress((prev) => {
-              const rec = prev.minigameRecords ?? {};
-              return {
-                ...prev,
-                minigameRecords: {
-                  ...rec,
-                  slenderBestBooks: Math.max(rec.slenderBestBooks ?? 0, booksCollected),
-                  slenderBestTimeSec:
-                    won && (rec.slenderBestTimeSec === undefined || timeSec < rec.slenderBestTimeSec)
-                      ? timeSec
-                      : rec.slenderBestTimeSec,
-                },
-              };
-            });
-          }}
-        />
-      );
-    }
-
     if (activeMinigame === 'crishdoom') {
       return (
         <CrishdoomGame
