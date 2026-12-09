@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Pause, RotateCcw, Skull, Target } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, DoorOpen, Footprints, Pause, RotateCcw, Skull, Target } from 'lucide-react';
 import { ControlMode } from '../../types/game';
 import { GamepadButtonTracker, getActiveGamepad } from '../../utils/gamepad';
 import { soundEngine } from '../../audio/soundEngine';
@@ -7,10 +7,9 @@ import { soundEngine } from '../../audio/soundEngine';
 const RENDER_SCALE = 1.25;
 const LOGICAL_W = 320;
 const LOGICAL_H = 200;
-const W = LOGICAL_W * RENDER_SCALE;
-const H = LOGICAL_H * RENDER_SCALE;
-const VIEW_H = 158 * RENDER_SCALE;
-const HUD_Y = VIEW_H;
+const BASE_RENDER_W = LOGICAL_W * RENDER_SCALE;
+const BASE_RENDER_H = LOGICAL_H * RENDER_SCALE;
+const BASE_VIEW_H = 158 * RENDER_SCALE;
 const TILE = 64;
 const FOV = Math.PI / 3;
 const MAP_W = 30;
@@ -18,7 +17,7 @@ const MAP_H = 19;
 
 type EnemyKind = 'imp' | 'witch' | 'demon' | 'keeper';
 type GameStatus = 'intro' | 'playing' | 'won' | 'lost';
-type PickupKind = 'health' | 'ammo' | 'armor' | 'shotgun' | 'superShotgun' | 'goldKey';
+type PickupKind = 'health' | 'ammo' | 'armor' | 'shotgun' | 'superShotgun' | 'chaingun' | 'goldKey';
 interface Enemy { x: number; y: number; kind: EnemyKind; hp: number; maxHp: number; attack: number; alive: boolean; miniBoss?: boolean; }
 interface Pickup { x: number; y: number; kind: PickupKind; alive: boolean; }
 const pickupSpriteCache: Partial<Record<PickupKind, HTMLCanvasElement>> = {};
@@ -33,19 +32,19 @@ interface GameState {
 interface Props { language: string; controlMode?: ControlMode; pauseLabel: string; resumeLabel: string; onBack: () => void; onRecordScore: (score: number) => void; }
 
 const textFor = (language: string) => {
-  const pt={subtitle:'O CASTELO DO ZELADOR',start:'ENTER / A PARA ENTRAR NA FORTALEZA',controls:'WASD / SETAS MOVEM · RATO / A DISPARA · E ABRE / EXAMINA · GAMEPAD',health:'VIDA',armor:'ARMADURA',ammo:'MUNIÇÃO',score:'BAIXAS',objective:'ENCONTRA A BRUXA · APANHA A CHAVE DE OURO · ABRE O CASTELO',objectiveWitch:'DERROTA A BRUXA PARA OBTER A CHAVE DE OURO',objectiveKey:'CHAVE DE OURO OBTIDA · ABRE A PORTA DO CASTELO',objectivePickupKey:'A BRUXA CAIU · APANHA A CHAVE DE OURO',objectiveKeeper:'A PORTA ESTÁ ABERTA · ENCONTRA O FANTASMA DO ZELADOR',boss:'FANTASMA DO ZELADOR',witchBoss:'BRUXA · MINI-CHEFE',win:'O ZELADOR FOI DERROTADO',lose:'MORRESTE',restart:'JOGAR DE NOVO',shoot:'DISPARAR',forward:'AVANÇAR',back:'RECUAR',left:'ESQ.',right:'DIR.',pause:'EM PAUSA',interact:'E · ABRIR / EXAMINAR',goldKey:'CHAVE DE OURO',secretsFoundLabel:'SEGREDOS',locked:'A PORTA PRECISA DA CHAVE DE OURO',unlocked:'A CHAVE DE OURO ABREU O CASTELO',keyDropped:'A BRUXA LARGOU A CHAVE · APANHA-A',secretFound:'ÁREA SECRETA ENCONTRADA',pickupHealth:'VIDA +25',pickupAmmo:'MUNIÇÃO +12',pickupArmor:'ARMADURA +25',pickupShotgun:'CAÇADEIRA OBTIDA',pickupSuperShotgun:'SUPER CAÇADEIRA OBTIDA',pickupGoldKey:'CHAVE DE OURO OBTIDA',weaponPistol:'PISTOLA',weaponShotgun:'CAÇADEIRA',weaponSuperShotgun:'SUPER CAÇADEIRA'};
+  const pt={subtitle:'O CASTELO DO ZELADOR',start:'ENTER / A PARA ENTRAR NA FORTALEZA',controls:'WASD / SETAS MOVEM · RATO / A DISPARA · E ABRE / EXAMINA · GAMEPAD',health:'VIDA',armor:'ARMADURA',ammo:'MUNIÇÃO',score:'BAIXAS',objective:'ENCONTRA A BRUXA · APANHA A CHAVE DE OURO · ABRE O CASTELO',objectiveWitch:'DERROTA A BRUXA PARA OBTER A CHAVE DE OURO',objectiveKey:'CHAVE DE OURO OBTIDA · ABRE A PORTA DO CASTELO',objectivePickupKey:'A BRUXA CAIU · APANHA A CHAVE DE OURO',objectiveKeeper:'A PORTA ESTÁ ABERTA · ENCONTRA O FANTASMA DO ZELADOR',boss:'FANTASMA DO ZELADOR',witchBoss:'BRUXA · MINI-CHEFE',win:'O ZELADOR FOI DERROTADO',lose:'MORRESTE',restart:'JOGAR DE NOVO',shoot:'DISPARAR',forward:'AVANÇAR',back:'RECUAR',left:'ESQ.',right:'DIR.',pause:'EM PAUSA',interact:'E · ABRIR / EXAMINAR',goldKey:'CHAVE DE OURO',secretsFoundLabel:'SEGREDOS',locked:'A PORTA PRECISA DA CHAVE DE OURO',unlocked:'A CHAVE DE OURO ABREU O CASTELO',keyDropped:'A BRUXA LARGOU A CHAVE · APANHA-A',secretFound:'ÁREA SECRETA ENCONTRADA',pickupHealth:'VIDA +25',pickupAmmo:'MUNIÇÃO +12',pickupArmor:'ARMADURA +25',pickupShotgun:'CAÇADEIRA OBTIDA',pickupSuperShotgun:'SUPER CAÇADEIRA OBTIDA',pickupChaingun:'METRALHADORA OBTIDA',pickupGoldKey:'CHAVE DE OURO OBTIDA',weaponPistol:'PISTOLA',weaponShotgun:'CAÇADEIRA',weaponSuperShotgun:'SUPER CAÇADEIRA',weaponChaingun:'METRALHADORA',enemyImpName:'IMP RASTEJANTE',enemyImpDesc:'Persegue-te de perto; dispara projéteis lentos.',enemyWitchName:'BRUXA DA CRIPTA',enemyWitchDesc:'Mini-chefe móvel; usa rajadas em leque e guarda a chave de ouro.',enemyDemonName:'DEMÓNIO DE CHIFRES',enemyDemonDesc:'Avança para te esmagar; conserva distância e armadura.',enemyKeeperName:'FANTASMA DO ZELADOR',enemyKeeperDesc:'Guardião final depois da porta de ouro; alterna perseguição e salvas espectrais.'};
   const copy:Record<string,typeof pt>={
     'pt-PT':pt,'pt-BR':{...pt,subtitle:'O CASTELO DO ZELADOR',start:'ENTER / A PARA ENTRAR NA FORTALEZA',controls:'WASD / SETAS MOVEM · RATO / A DISPARA · E ABRE / EXAMINA · GAMEPAD',health:'VIDA',ammo:'MUNIÇÃO',score:'ABATES',objective:'ENCONTRE A BRUXA · PEGUE A CHAVE DE OURO · ABRA O CASTELO',objectiveWitch:'DERROTE A BRUXA PARA OBTER A CHAVE DE OURO',objectivePickupKey:'A BRUXA CAIU · PEGUE A CHAVE DE OURO',objectiveKeeper:'A PORTA ESTÁ ABERTA · ENCONTRE O FANTASMA DO ZELADOR',interact:'E · ABRIR / EXAMINAR',goldKey:'CHAVE DE OURO',secretsFoundLabel:'SEGREDOS',locked:'A PORTA PRECISA DA CHAVE DE OURO',unlocked:'A CHAVE DE OURO ABRIU O CASTELO',keyDropped:'A BRUXA LARGOU A CHAVE · APANHA-A',secretFound:'ÁREA SECRETA ENCONTRADA',boss:'ESPÍRITO DO ZELADOR',win:'O ZELADOR FOI DERROTADO',lose:'VOCÊ MORREU',restart:'JOGAR NOVAMENTE',shoot:'ATIRAR',forward:'AVANÇAR',back:'RECUAR',left:'ESQ.',right:'DIR.',pause:'PAUSADO'},
-    es:{...pt,subtitle:'CASTILLO DEL CONSERJE',start:'PULSA INTRO / A PARA ENTRAR',controls:'WASD / FLECHAS MOVER · RATÓN / A DISPARAR · E ABRIR · GAMEPAD',health:'VIDA',armor:'ARMADURA',ammo:'MUNICIÓN',score:'BAJAS',objective:'ENCUENTRA A LA BRUJA · CONSIGUE LA LLAVE DORADA',objectiveWitch:'DERROTA A LA BRUJA PARA OBTENER LA LLAVE DORADA',objectivePickupKey:'LA BRUJA CAYÓ · RECOGE LA LLAVE DORADA',objectiveKeeper:'PUERTA ABIERTA · ENCUENTRA AL FANTASMA DEL CONSERJE',interact:'E · ABRIR / EXAMINAR',goldKey:'LLAVE DORADA',secretsFoundLabel:'SECRETOS',locked:'LA PUERTA NECESITA LA LLAVE DORADA',unlocked:'LA LLAVE DORADA ABRIÓ EL CASTILLO',keyDropped:'LA BRUJA SOLTÓ LA LLAVE · RECOGÉLA',secretFound:'ZONA SECRETA ENCONTRADA',pickupShotgun:'ESCOPETA RECOGIDA',pickupSuperShotgun:'SUPER ESCOPETA RECOGIDA',pickupGoldKey:'LLAVE DORADA RECOGIDA',weaponPistol:'PISTOLA',weaponShotgun:'ESCOPETA',weaponSuperShotgun:'SUPER ESCOPETA',boss:'ESPÍRITU DEL CONSERJE',win:'EL CONSERJE HA CAÍDO',lose:'HAS MUERTO',restart:'JUGAR DE NUEVO',shoot:'DISPARAR',forward:'AVANZAR',back:'ATRÁS',left:'IZQ.',right:'DER.',pause:'EN PAUSA'},
-    fr:{...pt,subtitle:'LE CHÂTEAU DU GARDIEN',start:'ENTRÉE / A POUR ENTRER',controls:'WASD / FLÈCHES BOUGER · SOURIS / A TIRER · E OUVRIR · MANETTE',health:'VIE',armor:'ARMURE',ammo:'MUNITIONS',score:'ÉLIMINATIONS',objective:'TROUVE LA SORCIÈRE · PRENDS LA CLÉ D’OR',objectiveWitch:'VAINCS LA SORCIÈRE POUR OBTENIR LA CLÉ D’OR',objectivePickupKey:'LA SORCIÈRE EST VAINCUE · PRENDS LA CLÉ',objectiveKeeper:'PORTE OUVERTE · TROUVE LE FANTÔME DU GARDIEN',interact:'E · OUVRIR / EXAMINER',goldKey:'CLÉ D’OR',secretsFoundLabel:'SECRETS',locked:'IL FAUT LA CLÉ D’OR POUR OUVRIR',unlocked:'LA CLÉ D’OR A OUVERT LE CHÂTEAU',secretFound:'ZONE SECRÈTE TROUVÉE',boss:'ESPRIT DU GARDIEN',win:'LE GARDIEN EST VAINCU',lose:'VOUS ÊTES MORT',restart:'REJOUER',shoot:'TIRER',forward:'AVANCER',back:'RECULER',left:'GAUCHE',right:'DROITE',pause:'EN PAUSE'},
-    en:{...pt,subtitle:'THE KEEPER’S CASTLE',start:'PRESS ENTER / A TO ENTER THE FORTRESS',controls:'WASD / ARROWS MOVE · MOUSE / A FIRE · E OPEN / SEARCH · GAMEPAD',health:'HEALTH',armor:'ARMOR',ammo:'AMMO',score:'KILLS',objective:'FIND THE WITCH · TAKE THE GOLD KEY · OPEN THE KEEP',objectiveWitch:'DEFEAT THE WITCH TO CLAIM THE GOLD KEY',objectivePickupKey:'THE WITCH IS DOWN · COLLECT THE GOLD KEY',objectiveKeeper:'GATE OPEN · FIND THE KEEPER’S GHOST',interact:'E · OPEN / SEARCH',goldKey:'GOLD KEY',secretsFoundLabel:'SECRETS',locked:'THE GOLD KEY IS NEEDED FOR THIS DOOR',unlocked:'THE GOLD KEY OPENS THE KEEP',keyDropped:'THE WITCH DROPPED THE KEY · PICK IT UP',secretFound:'SECRET AREA FOUND',witchBoss:'WITCH · MINI-BOSS',pickupShotgun:'SHOTGUN PICKED UP',pickupSuperShotgun:'SUPER SHOTGUN PICKED UP',pickupGoldKey:'GOLD KEY PICKED UP',weaponPistol:'PISTOL',weaponShotgun:'SHOTGUN',weaponSuperShotgun:'SUPER SHOTGUN',boss:'THE KEEPER’S SPIRIT',win:'THE KEEPER HAS FALLEN',lose:'YOU DIED',restart:'PLAY AGAIN',shoot:'FIRE',forward:'MOVE',back:'BACK',left:'TURN LEFT',right:'TURN RIGHT',pause:'PAUSED',pickupHealth:'HEALTH +25',pickupAmmo:'AMMO +12',pickupArmor:'ARMOR +25'},
-    it:{...pt,subtitle:'IL CASTELLO DEL CUSTODE',start:'PREMI INVIO / A PER ENTRARE',controls:'WASD / FRECCE MUOVI · MOUSE / A SPARA · E APRI · GAMEPAD',health:'SALUTE',armor:'ARMATURA',ammo:'MUNIZIONI',score:'UCCISIONI',objective:'TROVA LA STREGA · PRENDI LA CHIAVE D’ORO',objectiveWitch:'SCONFIGGI LA STREGA PER OTTENERE LA CHIAVE D’ORO',objectivePickupKey:'LA STREGA È CADUTA · PRENDI LA CHIAVE',objectiveKeeper:'PORTA APERTA · TROVA IL FANTASMA DEL CUSTODE',interact:'E · APRI / ESAMINA',goldKey:'CHIAVE D’ORO',secretsFoundLabel:'SEGRETI',locked:'SERVE LA CHIAVE D’ORO PER APRIRE',unlocked:'LA CHIAVE D’ORO HA APERTO IL CASTELLO',secretFound:'AREA SEGRETA TROVATA',boss:'SPIRITO DEL CUSTODE',win:'IL CUSTODE È CADUTO',lose:'SEI MORTO',restart:'RIGIOCA',shoot:'SPARA',forward:'AVANTI',back:'INDIETRO',left:'SIN.',right:'DES.',pause:'IN PAUSA'},
-    'zh-CN':{...pt,subtitle:'看守者的城堡',start:'按回车 / A 进入堡垒',controls:'WASD / 方向键移动 · 鼠标 / A 射击 · E 开门 · 手柄',health:'生命',armor:'护甲',ammo:'弹药',score:'击杀',objective:'找到女巫 · 取得金钥匙 · 打开城堡',objectiveWitch:'击败女巫以取得金钥匙',objectivePickupKey:'女巫已被击败 · 拾取金钥匙',objectiveKeeper:'大门已开 · 寻找看守者幽灵',interact:'E · 开门 / 搜查',goldKey:'金钥匙',secretsFoundLabel:'秘密区域',locked:'这扇门需要金钥匙',unlocked:'金钥匙打开了城堡',secretFound:'发现秘密区域',witchBoss:'女巫 · 小头目',boss:'看守者之魂',win:'看守者已被击败',lose:'你阵亡了',restart:'重新开始',shoot:'开火',forward:'前进',back:'后退',left:'左转',right:'右转',pause:'已暂停'}
+    es:{...pt,subtitle:'CASTILLO DEL CONSERJE',start:'PULSA INTRO / A PARA ENTRAR',controls:'WASD / FLECHAS MOVER · RATÓN / A DISPARAR · E ABRIR · GAMEPAD',health:'VIDA',armor:'ARMADURA',ammo:'MUNICIÓN',score:'BAJAS',objective:'ENCUENTRA A LA BRUJA · CONSIGUE LA LLAVE DORADA',objectiveWitch:'DERROTA A LA BRUJA PARA OBTENER LA LLAVE DORADA',objectivePickupKey:'LA BRUJA CAYÓ · RECOGE LA LLAVE DORADA',objectiveKeeper:'PUERTA ABIERTA · ENCUENTRA AL FANTASMA DEL CONSERJE',interact:'E · ABRIR / EXAMINAR',goldKey:'LLAVE DORADA',secretsFoundLabel:'SECRETOS',locked:'LA PUERTA NECESITA LA LLAVE DORADA',unlocked:'LA LLAVE DORADA ABRIÓ EL CASTILLO',keyDropped:'LA BRUJA SOLTÓ LA LLAVE · RECOGÉLA',secretFound:'ZONA SECRETA ENCONTRADA',pickupShotgun:'ESCOPETA RECOGIDA',pickupSuperShotgun:'SUPER ESCOPETA RECOGIDA',pickupGoldKey:'LLAVE DORADA RECOGIDA',weaponPistol:'PISTOLA',weaponShotgun:'ESCOPETA',weaponSuperShotgun:'SUPER ESCOPETA',weaponChaingun:'METRALLETA',pickupChaingun:'METRALLETA RECOGIDA',enemyImpName:'DIABLILLO DEL CASTILLO',enemyImpDesc:'Te persigue de cerca y lanza proyectiles lentos.',enemyWitchName:'BRUJA DE LA CRIPTA',enemyWitchDesc:'Minijefa móvil; dispara ráfagas en abanico y protege la llave dorada.',enemyDemonName:'DEMONIO CORNUDO',enemyDemonDesc:'Se abalanza para aplastarte; conserva distancia y armadura.',enemyKeeperName:'FANTASMA DEL CONSERJE',enemyKeeperDesc:'Guardián final tras la puerta dorada; alterna persecución y salvas espectrales.',boss:'ESPÍRITU DEL CONSERJE',win:'EL CONSERJE HA CAÍDO',lose:'HAS MUERTO',restart:'JUGAR DE NUEVO',shoot:'DISPARAR',forward:'AVANZAR',back:'ATRÁS',left:'IZQ.',right:'DER.',pause:'EN PAUSA'},
+    fr:{...pt,subtitle:'LE CHÂTEAU DU GARDIEN',start:'ENTRÉE / A POUR ENTRER',controls:'WASD / FLÈCHES BOUGER · SOURIS / A TIRER · E OUVRIR · MANETTE',health:'VIE',armor:'ARMURE',ammo:'MUNITIONS',score:'ÉLIMINATIONS',objective:'TROUVE LA SORCIÈRE · PRENDS LA CLÉ D’OR',objectiveWitch:'VAINCS LA SORCIÈRE POUR OBTENIR LA CLÉ D’OR',objectivePickupKey:'LA SORCIÈRE EST VAINCUE · PRENDS LA CLÉ',objectiveKeeper:'PORTE OUVERTE · TROUVE LE FANTÔME DU GARDIEN',interact:'E · OUVRIR / EXAMINER',goldKey:'CLÉ D’OR',secretsFoundLabel:'SECRETS',locked:'IL FAUT LA CLÉ D’OR POUR OUVRIR',unlocked:'LA CLÉ D’OR A OUVERT LE CHÂTEAU',secretFound:'ZONE SECRÈTE TROUVÉE',weaponChaingun:'MITRAILLEUSE',pickupChaingun:'MITRAILLEUSE TROUVÉE',enemyImpName:'DIABLOTIN DU CHÂTEAU',enemyImpDesc:'Te traque de près et tire des projectiles lents.',enemyWitchName:'SORCIÈRE DE LA CRYPTE',enemyWitchDesc:'Mini-boss mobile; lance des salves en éventail et garde la clé d’or.',enemyDemonName:'DÉMON CORNU',enemyDemonDesc:'Charge pour t’écraser; garde tes distances et ton armure.',enemyKeeperName:'FANTÔME DU GARDIEN',enemyKeeperDesc:'Boss final derrière la porte dorée; alterne poursuite et salves spectrales.',boss:'ESPRIT DU GARDIEN',win:'LE GARDIEN EST VAINCU',lose:'VOUS ÊTES MORT',restart:'REJOUER',shoot:'TIRER',forward:'AVANCER',back:'RECULER',left:'GAUCHE',right:'DROITE',pause:'EN PAUSE'},
+    en:{...pt,subtitle:'THE KEEPER’S CASTLE',start:'PRESS ENTER / A TO ENTER THE FORTRESS',controls:'WASD / ARROWS MOVE · MOUSE / A FIRE · E OPEN / SEARCH · GAMEPAD',health:'HEALTH',armor:'ARMOR',ammo:'AMMO',score:'KILLS',objective:'FIND THE WITCH · TAKE THE GOLD KEY · OPEN THE KEEP',objectiveWitch:'DEFEAT THE WITCH TO CLAIM THE GOLD KEY',objectivePickupKey:'THE WITCH IS DOWN · COLLECT THE GOLD KEY',objectiveKeeper:'GATE OPEN · FIND THE KEEPER’S GHOST',interact:'E · OPEN / SEARCH',goldKey:'GOLD KEY',secretsFoundLabel:'SECRETS',locked:'THE GOLD KEY IS NEEDED FOR THIS DOOR',unlocked:'THE GOLD KEY OPENS THE KEEP',keyDropped:'THE WITCH DROPPED THE KEY · PICK IT UP',secretFound:'SECRET AREA FOUND',witchBoss:'WITCH · MINI-BOSS',pickupShotgun:'SHOTGUN PICKED UP',pickupSuperShotgun:'SUPER SHOTGUN PICKED UP',pickupChaingun:'CHAINGUN PICKED UP',pickupGoldKey:'GOLD KEY PICKED UP',weaponPistol:'PISTOL',weaponShotgun:'SHOTGUN',weaponSuperShotgun:'SUPER SHOTGUN',weaponChaingun:'CHAINGUN',boss:'THE KEEPER’S SPIRIT',enemyImpName:'CASTLE IMP',enemyImpDesc:'Hunts you at close range and fires slow bolts.',enemyWitchName:'CRYPT WITCH',enemyWitchDesc:'A mobile miniboss that fires fan-shaped volleys and guards the golden key.',enemyDemonName:'HORNED DEMON',enemyDemonDesc:'Charges to crush you; keep your distance and armor.',enemyKeeperName:'THE KEEPER’S GHOST',enemyKeeperDesc:'Final guardian beyond the gold door; alternates pursuit with spectral volleys.',win:'THE KEEPER HAS FALLEN',lose:'YOU DIED',restart:'PLAY AGAIN',shoot:'FIRE',forward:'MOVE',back:'BACK',left:'TURN LEFT',right:'TURN RIGHT',pause:'PAUSED',pickupHealth:'HEALTH +25',pickupAmmo:'AMMO +12',pickupArmor:'ARMOR +25'},
+    it:{...pt,subtitle:'IL CASTELLO DEL CUSTODE',start:'PREMI INVIO / A PER ENTRARE',controls:'WASD / FRECCE MUOVI · MOUSE / A SPARA · E APRI · GAMEPAD',health:'SALUTE',armor:'ARMATURA',ammo:'MUNIZIONI',score:'UCCISIONI',objective:'TROVA LA STREGA · PRENDI LA CHIAVE D’ORO',objectiveWitch:'SCONFIGGI LA STREGA PER OTTENERE LA CHIAVE D’ORO',objectivePickupKey:'LA STREGA È CADUTA · PRENDI LA CHIAVE',objectiveKeeper:'PORTA APERTA · TROVA IL FANTASMA DEL CUSTODE',interact:'E · APRI / ESAMINA',goldKey:'CHIAVE D’ORO',secretsFoundLabel:'SEGRETI',locked:'SERVE LA CHIAVE D’ORO PER APRIRE',unlocked:'LA CHIAVE D’ORO HA APERTO IL CASTELLO',secretFound:'AREA SEGRETA TROVATA',weaponChaingun:'MITRAGLIATRICE',pickupChaingun:'MITRAGLIATRICE TROVATA',enemyImpName:'IMP DEL CASTELLO',enemyImpDesc:'Ti insegue da vicino e spara proiettili lenti.',enemyWitchName:'STREGA DELLA CRIPTA',enemyWitchDesc:'Mini-boss mobile; spara raffiche a ventaglio e custodisce la chiave d’oro.',enemyDemonName:'DEMONE CORNUTO',enemyDemonDesc:'Carica per schiacciarti; mantieni distanza e armatura.',enemyKeeperName:'FANTASMA DEL CUSTODE',enemyKeeperDesc:'Boss finale oltre la porta dorata; alterna inseguimenti e raffiche spettrali.',boss:'SPIRITO DEL CUSTODE',win:'IL CUSTODE È CADUTO',lose:'SEI MORTO',restart:'RIGIOCA',shoot:'SPARA',forward:'AVANTI',back:'INDIETRO',left:'SIN.',right:'DES.',pause:'IN PAUSA'},
+    'zh-CN':{...pt,subtitle:'看守者的城堡',start:'按回车 / A 进入堡垒',controls:'WASD / 方向键移动 · 鼠标 / A 射击 · E 开门 · 手柄',health:'生命',armor:'护甲',ammo:'弹药',score:'击杀',objective:'找到女巫 · 取得金钥匙 · 打开城堡',objectiveWitch:'击败女巫以取得金钥匙',objectivePickupKey:'女巫已被击败 · 拾取金钥匙',objectiveKeeper:'大门已开 · 寻找看守者幽灵',interact:'E · 开门 / 搜查',goldKey:'金钥匙',secretsFoundLabel:'秘密区域',locked:'这扇门需要金钥匙',unlocked:'金钥匙打开了城堡',secretFound:'发现秘密区域',witchBoss:'女巫 · 小头目',weaponChaingun:'链式机枪',pickupChaingun:'获得链式机枪',enemyImpName:'城堡小恶魔',enemyImpDesc:'近距离追猎你，并发射缓慢的弹丸。',enemyWitchName:'墓穴女巫',enemyWitchDesc:'灵活的小头目，会扇形齐射并守护金钥匙。',enemyDemonName:'角魔',enemyDemonDesc:'会冲锋撞击；保持距离并利用护甲。',enemyKeeperName:'看守者幽灵',enemyKeeperDesc:'金门之后的最终守卫，会交替追击并发射幽灵弹幕。',boss:'看守者之魂',win:'看守者已被击败',lose:'你阵亡了',restart:'重新开始',shoot:'开火',forward:'前进',back:'后退',left:'左转',right:'右转',pause:'已暂停'}
   };
   return copy[language]??pt;
 };
 
-function makeMap(): number[][] {
+export function makeMap(): number[][] {
   const map = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(1));
   const room = (x1: number, y1: number, x2: number, y2: number) => {
     for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) map[y][x] = 0;
@@ -57,7 +56,10 @@ function makeMap(): number[][] {
   room(8, 15, 13, 17); room(16, 15, 21, 17);
   room(1, 7, 4, 10); // sealed first secret cache
   room(4, 15, 6, 17); // sealed crypt cache
+  room(24, 9, 28, 13); // hidden reliquary beneath the keep
   const hall = (x1: number, y1: number, x2: number, y2: number) => room(x1, y1, x2, y2);
+  hall(26, 6, 26, 9);
+  map[7][26] = 4; // third secret door, inside the gold-key keep
   hall(5, 3, 8, 3); hall(10, 5, 10, 8); hall(13, 10, 16, 10);
   hall(18, 5, 18, 8); hall(21, 3, 24, 3);
   hall(10, 12, 10, 15); hall(18, 12, 18, 15);
@@ -73,7 +75,7 @@ function makeMap(): number[][] {
   return map;
 }
 
-function makeEnemies(): Enemy[] {
+export function makeEnemies(): Enemy[] {
   const spawn = (x: number, y: number, kind: EnemyKind, hp: number, miniBoss = false): Enemy => ({
     x: (x + .5) * TILE, y: (y + .5) * TILE, kind, hp, maxHp: hp, attack: Math.random() * 80, alive: true, miniBoss,
   });
@@ -81,7 +83,7 @@ function makeEnemies(): Enemy[] {
     spawn(4, 2, 'imp', 3), spawn(10, 2, 'imp', 3), spawn(11, 9, 'imp', 3),
     spawn(9, 10, 'witch', 15, true), // the gold key drops only from this crypt mini-boss
     spawn(18, 11, 'demon', 6), spawn(19, 2, 'imp', 4), spawn(17, 16, 'witch', 5),
-    spawn(26, 3, 'keeper', 28), spawn(27, 5, 'demon', 7),
+    spawn(26, 3, 'keeper', 28), spawn(27, 5, 'demon', 7), spawn(27, 11, 'imp', 5),
   ];
 }
 
@@ -118,7 +120,30 @@ function hasLineOfSight(map:number[][],x1:number,y1:number,x2:number,y2:number):
   return true;
 }
 
-function makeInitialState(): GameState {
+function findAimedEnemy(g:GameState):EnemyKind|null {
+  let closest:Enemy|undefined;
+  let closestDistance=520;
+  for(const enemy of g.enemies){
+    if(!enemy.alive)continue;
+    const dx=enemy.x-g.x,dy=enemy.y-g.y,distance=Math.hypot(dx,dy);
+    const difference=Math.atan2(Math.sin(Math.atan2(dy,dx)-g.angle),Math.cos(Math.atan2(dy,dx)-g.angle));
+    if(distance<closestDistance&&Math.abs(difference)<0.13&&hasLineOfSight(g.map,g.x,g.y,enemy.x,enemy.y)){
+      closest=enemy;closestDistance=distance;
+    }
+  }
+  return closest?.kind??null;
+}
+
+function getEnemyDescription(kind:EnemyKind,text:ReturnType<typeof textFor>){
+  switch(kind){
+    case 'imp':return {name:text.enemyImpName,description:text.enemyImpDesc};
+    case 'witch':return {name:text.enemyWitchName,description:text.enemyWitchDesc};
+    case 'demon':return {name:text.enemyDemonName,description:text.enemyDemonDesc};
+    case 'keeper':return {name:text.enemyKeeperName,description:text.enemyKeeperDesc};
+  }
+}
+
+export function makeInitialState(): GameState {
   return {
     x:2.5*TILE,y:3.5*TILE,angle:0,health:100,armor:0,ammo:48,weaponLevel:0,hasGoldKey:false,secretsFound:0,
     message:'',messageTimer:0,status:'intro',frame:0,fireCooldown:0,hurtCooldown:0,score:0,shots:[],enemies:makeEnemies(),pickups:[
@@ -130,6 +155,10 @@ function makeInitialState(): GameState {
       {x:18.5*TILE,y:10.5*TILE,kind:'health',alive:true},
       {x:25.5*TILE,y:5.5*TILE,kind:'health',alive:true},
       {x:5.5*TILE,y:15.4*TILE,kind:'ammo',alive:true},
+      {x:25.2*TILE,y:10.7*TILE,kind:'armor',alive:true},
+      {x:27.3*TILE,y:11.5*TILE,kind:'ammo',alive:true},
+      {x:25.5*TILE,y:12.1*TILE,kind:'health',alive:true},
+      {x:26.8*TILE,y:12*TILE,kind:'chaingun',alive:true},
     ],flash:0,bob:0,map:makeMap(),
   };
 }
@@ -158,6 +187,9 @@ function makeWallTextures(): HTMLCanvasElement[] {
     }
     return canvas;
   });
+  const carvedPillar=document.createElement('canvas');carvedPillar.width=64;carvedPillar.height=64;
+  const pillar=carvedPillar.getContext('2d')!;pillar.fillStyle='#625b50';pillar.fillRect(0,0,64,64);pillar.fillStyle='#aaa08b';pillar.fillRect(5,0,8,64);pillar.fillRect(51,0,8,64);pillar.fillStyle='#403a35';pillar.fillRect(0,6,64,5);pillar.fillRect(0,54,64,5);pillar.fillStyle='#887e69';pillar.fillRect(17,0,30,64);pillar.fillStyle='#b7a88b';pillar.fillRect(20,0,3,64);pillar.fillRect(42,0,3,64);pillar.fillStyle='#4a433d';pillar.fillRect(25,15,14,2);pillar.fillRect(25,46,14,2);pillar.strokeStyle='#403a35';pillar.lineWidth=2;pillar.beginPath();pillar.moveTo(22,18);pillar.lineTo(32,27);pillar.lineTo(42,18);pillar.moveTo(22,45);pillar.lineTo(32,36);pillar.lineTo(42,45);pillar.stroke();
+  textures.push(carvedPillar);
   const goldDoor=document.createElement('canvas');goldDoor.width=64;goldDoor.height=64;
   const gd=goldDoor.getContext('2d')!;gd.fillStyle='#17120c';gd.fillRect(0,0,64,64);gd.fillStyle='#71521b';gd.fillRect(4,2,56,60);gd.fillStyle='#c79a35';gd.fillRect(8,5,48,56);gd.fillStyle='#392812';gd.fillRect(12,9,40,52);gd.strokeStyle='#edc75a';gd.lineWidth=3;gd.strokeRect(14,11,36,48);gd.fillStyle='#f6df89';gd.beginPath();gd.arc(32,34,9,0,Math.PI*2);gd.fill();gd.fillStyle='#482d0b';gd.fillRect(29,33,6,17);gd.fillStyle='#f8e5aa';gd.fillRect(30,45,4,7);
   const secretDoor=document.createElement('canvas');secretDoor.width=64;secretDoor.height=64;
@@ -194,28 +226,28 @@ export function CrishdoomGame({ language, controlMode, pauseLabel, resumeLabel, 
   const keysRef=useRef(new Set<string>());
   const [paused,setPaused]=useState(false);
   const pausedRef=useRef(false);pausedRef.current=paused;
-  const [hud,setHud]=useState({health:100,armor:0,ammo:48,score:0,status:'intro' as GameStatus,bossHp:0,witchHp:0,hasGoldKey:false,secretsFound:0,weaponLevel:0,nearDoor:0,message:''});
+  const [hud,setHud]=useState({health:100,armor:0,ammo:48,score:0,status:'intro' as GameStatus,bossHp:0,witchHp:0,hasGoldKey:false,secretsFound:0,weaponLevel:0,nearDoor:0,message:'',targetKind:null as EnemyKind|null});
   const [touchVisible,setTouchVisible]=useState(controlMode==='touch');
   const text=textFor(language);
   const onRecordRef=useRef(onRecordScore);onRecordRef.current=onRecordScore;
   const onBackRef=useRef(onBack);onBackRef.current=onBack;
   const [runToken,setRunToken]=useState(0);
 
-  const reset=useCallback(()=>{gameRef.current=makeInitialState();inputRef.current={forward:0,strafe:0,turn:0,fire:false,run:false,interact:false};keysRef.current.clear();setHud({health:100,armor:0,ammo:48,score:0,status:'intro',bossHp:0,witchHp:0,hasGoldKey:false,secretsFound:0,weaponLevel:0,nearDoor:0,message:''});setPaused(false);setRunToken(v=>v+1);},[]);
+  const reset=useCallback(()=>{gameRef.current=makeInitialState();inputRef.current={forward:0,strafe:0,turn:0,fire:false,run:false,interact:false};keysRef.current.clear();setHud({health:100,armor:0,ammo:48,score:0,status:'intro',bossHp:0,witchHp:0,hasGoldKey:false,secretsFound:0,weaponLevel:0,nearDoor:0,message:'',targetKind:null});setPaused(false);setRunToken(v=>v+1);},[]);
   const fire=useCallback(()=>{
     const g=gameRef.current;
     if(g.status==='intro'){g.status='playing';setHud(v=>({...v,status:'playing'}));return;}
     if(g.status!=='playing'||pausedRef.current||g.fireCooldown>0)return;
     const ammoCost=g.weaponLevel===2?2:1;
     if(g.ammo<ammoCost){soundEngine.playCrishDryFire();return;}
-    g.ammo-=ammoCost;g.fireCooldown=g.weaponLevel===0?11:g.weaponLevel===1?16:23;g.flash=6;
+    g.ammo-=ammoCost;g.fireCooldown=g.weaponLevel===0?11:g.weaponLevel===1?16:g.weaponLevel===2?23:4;g.flash=6;
     soundEngine.playCrishShot(g.weaponLevel);
-    const pellets=g.weaponLevel===0?1:g.weaponLevel===1?5:9;
-    const spread=g.weaponLevel===0?0:g.weaponLevel===1?.09:.2;
+    const pellets=g.weaponLevel===0||g.weaponLevel===3?1:g.weaponLevel===1?5:9;
+    const spread=g.weaponLevel===0?0:g.weaponLevel===1?.09:g.weaponLevel===2?.2:.025;
     for(let i=0;i<pellets;i++){
       const angle=g.angle+(pellets===1?0:(i/(pellets-1)-.5)*spread);
       const dx=Math.cos(angle),dy=Math.sin(angle);
-      g.shots.push({x:g.x+dx*20,y:g.y+dy*20,dx,dy,speed:g.weaponLevel===0?23:20,damage:1,friendly:true,life:52});
+      g.shots.push({x:g.x+dx*20,y:g.y+dy*20,dx,dy,speed:g.weaponLevel===0?23:20,damage:g.weaponLevel===3?2:1,friendly:true,life:52});
     }
   },[]);
   const interact=useCallback(()=>{
@@ -241,8 +273,24 @@ export function CrishdoomGame({ language, controlMode, pauseLabel, resumeLabel, 
 
   useEffect(()=>{
     const canvas=canvasRef.current;const ctx=canvas?.getContext('2d',{alpha:false});if(!canvas||!ctx)return;
-    const walls=makeWallTextures(),sprites=makeEnemySprites(),depth=new Float32Array(W);
-    const buffer=document.createElement('canvas');buffer.width=W;buffer.height=H;const b=buffer.getContext('2d',{alpha:false})!;b.imageSmoothingEnabled=false;
+    const walls=makeWallTextures(),sprites=makeEnemySprites();
+    let renderW=BASE_RENDER_W,renderH=BASE_RENDER_H,viewH=BASE_VIEW_H;
+    let depth=new Float32Array(renderW);
+    const buffer=document.createElement('canvas');const b=buffer.getContext('2d',{alpha:false})!;
+    const resizeRenderTarget=()=>{
+      const rect=canvas.getBoundingClientRect();
+      const cssW=Math.max(240,rect.width||BASE_RENDER_W),cssH=Math.max(180,rect.height||BASE_RENDER_H);
+      const scale=Math.min(1,480/Math.max(cssW,cssH));
+      renderW=Math.max(200,Math.round(cssW*scale));renderH=Math.max(180,Math.round(cssH*scale));
+      viewH=Math.max(140,Math.round(renderH*(BASE_VIEW_H/BASE_RENDER_H)));
+      if(canvas.width!==renderW||canvas.height!==renderH){canvas.width=renderW;canvas.height=renderH;}
+      if(buffer.width!==renderW||buffer.height!==renderH){buffer.width=renderW;buffer.height=renderH;depth=new Float32Array(renderW);}
+      ctx.imageSmoothingEnabled=false;b.imageSmoothingEnabled=false;
+    };
+    const resizeObserver=typeof ResizeObserver!=='undefined'?new ResizeObserver(resizeRenderTarget):null;
+    resizeObserver?.observe(canvas);
+    window.addEventListener('resize',resizeRenderTarget);
+    resizeRenderTarget();
     const tracker=new GamepadButtonTracker();let raf=0,last=performance.now(),hudTimer=0;
     const fireEnemy=(e:Enemy,g:GameState)=>{
       const base=Math.atan2(g.y-e.y,g.x-e.x);
@@ -345,99 +393,200 @@ export function CrishdoomGame({ language, controlMode, pauseLabel, resumeLabel, 
           if(p.kind==='ammo'){g.ammo+=12;showMessage(g,textFor(language).pickupAmmo);}
           if(p.kind==='armor'){g.armor=Math.min(100,g.armor+25);showMessage(g,textFor(language).pickupArmor);}
           if(p.kind==='shotgun'){g.weaponLevel=Math.max(g.weaponLevel,1);g.ammo+=12;showMessage(g,textFor(language).pickupShotgun);}
-          if(p.kind==='superShotgun'){g.weaponLevel=2;g.ammo+=16;showMessage(g,textFor(language).pickupSuperShotgun);}
+          if(p.kind==='superShotgun'){g.weaponLevel=Math.max(g.weaponLevel,2);g.ammo+=16;showMessage(g,textFor(language).pickupSuperShotgun);}
+          if(p.kind==='chaingun'){g.weaponLevel=3;g.ammo+=24;showMessage(g,textFor(language).pickupChaingun);}
           if(p.kind==='goldKey'){g.hasGoldKey=true;showMessage(g,textFor(language).pickupGoldKey);}
           soundEngine.playCrishPickup(p.kind);
         }
         if(g.health<=0){g.status='lost';soundEngine.playCrishDeath();}
       }
       // Sky, red hellish horizon and textured floor cast like a classic software renderer.
-      const horizon=VIEW_H/2+Math.sin(g.bob)*1.5;
-      const sky=b.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#7e181b');sky.addColorStop(.55,'#c64b2d');sky.addColorStop(1,'#e9a65d');b.fillStyle=sky;b.fillRect(0,0,W,horizon);
-      for(let i=0;i<10;i++){const hx=(i*53-g.frame*.12%(W+80)+W+80)%(W+80)-40;b.fillStyle=i%2?'rgba(247,188,111,.23)':'rgba(62,26,31,.22)';b.fillRect(hx,18+(i*19%48),20+(i*11%42),2+(i%4));}
-      b.fillStyle='#261d21';b.fillRect(0,horizon-2,W,3);
+      const horizon=viewH/2+Math.sin(g.bob)*1.5;
+      const sky=b.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#101216');sky.addColorStop(.52,'#35312f');sky.addColorStop(1,'#8e6847');b.fillStyle=sky;b.fillRect(0,0,renderW,horizon);
+      // Ribbed stone vault and distant torch niches establish a castle interior instead of an open hell-sky.
+      b.strokeStyle='rgba(175,151,113,.32)';b.lineWidth=Math.max(1,renderW/400*2);
+      for(let i=0;i<5;i++){const x=renderW*(i/4);b.beginPath();b.moveTo(x,0);b.quadraticCurveTo(renderW/2,horizon*.72,renderW/2+(x-renderW/2)*.72,horizon);b.stroke();}
+      for(let i=0;i<7;i++){const lx=renderW*(i+.5)/7,ly=horizon*(.22+(i%2)*.09),glow=b.createRadialGradient(lx,ly,1,lx,ly,renderW*.09);glow.addColorStop(0,'rgba(255,190,99,.22)');glow.addColorStop(1,'rgba(255,150,60,0)');b.fillStyle=glow;b.fillRect(lx-renderW*.09,ly-renderW*.09,renderW*.18,renderW*.18);b.fillStyle='#cf9c56';b.fillRect(lx-2,ly,4,Math.max(4,renderW/100));}
+      b.fillStyle='#261d21';b.fillRect(0,horizon-2,renderW,3);
       const dirX=Math.cos(g.angle),dirY=Math.sin(g.angle),planeX=-dirY*Math.tan(FOV/2),planeY=dirX*Math.tan(FOV/2);
-      for(let y=Math.floor(horizon);y<VIEW_H;y++){
-        const p=y-horizon||.001,rowDist=(VIEW_H*.52)/p;
+      for(let y=Math.floor(horizon);y<viewH;y++){
+        const p=y-horizon||.001,rowDist=(viewH*.52)/p;
         const leftX=dirX-planeX,leftY=dirY-planeY,rightX=dirX+planeX,rightY=dirY+planeY;
-        let worldX=g.x+rowDist*TILE*leftX,worldY=g.y+rowDist*TILE*leftY;const stepX=rowDist*TILE*(rightX-leftX)/W,stepY=rowDist*TILE*(rightY-leftY)/W;
-        for(let x=0;x<W;x++){const tx=Math.floor(worldX/TILE),ty=Math.floor(worldY/TILE);let shade=1/(1+rowDist*.0036);if((tx+ty)%2===0)shade*=.86;const grit=((tx*13+ty*7+x+y)%9===0)?1.08:1;const base=(y>horizon+25)?[74,72,59]:[90,72,48];b.fillStyle=`rgb(${Math.min(255,base[0]*shade*grit)|0},${Math.min(255,base[1]*shade*grit)|0},${Math.min(255,base[2]*shade*grit)|0})`;b.fillRect(x,y,1,1);if((Math.floor(worldX/16)+Math.floor(worldY/16))%17===0){b.fillStyle=`rgba(170,139,89,${.12*shade})`;b.fillRect(x,y,1,1);}worldX+=stepX;worldY+=stepY;}
+        let worldX=g.x+rowDist*TILE*leftX,worldY=g.y+rowDist*TILE*leftY;const stepX=rowDist*TILE*(rightX-leftX)/renderW,stepY=rowDist*TILE*(rightY-leftY)/renderW;
+        for(let x=0;x<renderW;x++){
+          const tx=Math.floor(worldX/TILE),ty=Math.floor(worldY/TILE);
+          const shade=1,grit=((tx*13+ty*7+x+y)%9===0)?1.04:1;
+          const greatHall=tx>=8&&tx<=12&&ty<=5,keep=tx>=24&&tx<=28&&ty<=6,crypt=ty>=15;
+          const tile=((Math.floor(worldX/64)+Math.floor(worldY/64))%2===0);
+          const palette=greatHall?(tile?[110,94,69]:[83,75,63]):keep?(tile?[111,91,60]:[82,70,52]):crypt?(tile?[69,73,67]:[49,55,53]):(tile?[82,76,66]:[66,63,58]);
+          const mortar=(worldX%64<1.5||worldY%64<1.5)?0.68:1;
+          b.fillStyle=`rgb(${Math.min(255,palette[0]*shade*grit*mortar)|0},${Math.min(255,palette[1]*shade*grit*mortar)|0},${Math.min(255,palette[2]*shade*grit*mortar)|0})`;
+          b.fillRect(x,y,1,1);
+          if(greatHall&&Math.floor(worldY/16)%4===0){b.fillStyle=`rgba(196,151,83,${.09*shade})`;b.fillRect(x,y,1,1);}
+          worldX+=stepX;worldY+=stepY;
+        }
       }
       // Raycast textured walls; one column at a time keeps the low-resolution GBA pixel look.
-      for(let x=0;x<W;x++){
-        const cameraX=2*x/W-1,rayX=dirX+planeX*cameraX,rayY=dirY+planeY*cameraX;let mapX=Math.floor(g.x/TILE),mapY=Math.floor(g.y/TILE);
+      for(let x=0;x<renderW;x++){
+        const cameraX=2*x/renderW-1,rayX=dirX+planeX*cameraX,rayY=dirY+planeY*cameraX;let mapX=Math.floor(g.x/TILE),mapY=Math.floor(g.y/TILE);
         const deltaX=Math.abs(1/(rayX||.0001)),deltaY=Math.abs(1/(rayY||.0001));let stepX=0,stepY=0,sideX=0,sideY=0;
         if(rayX<0){stepX=-1;sideX=(g.x/TILE-mapX)*deltaX;}else{stepX=1;sideX=(mapX+1-g.x/TILE)*deltaX;}
         if(rayY<0){stepY=-1;sideY=(g.y/TILE-mapY)*deltaY;}else{stepY=1;sideY=(mapY+1-g.y/TILE)*deltaY;}
         let side=0,cell=0,steps=0;while(!cell&&steps++<40){if(sideX<sideY){sideX+=deltaX;mapX+=stepX;side=0;}else{sideY+=deltaY;mapY+=stepY;side=1;}cell=mapY<0||mapY>=MAP_H||mapX<0||mapX>=MAP_W?1:g.map[mapY][mapX];}
         let dist=side===0?sideX-deltaX:sideY-deltaY;dist=Math.max(.02,dist);depth[x]=dist*TILE;
         let wallX=side===0?g.y/TILE+dist*rayY:g.x/TILE+dist*rayX;wallX-=Math.floor(wallX);let texX=Math.floor(wallX*64);if((side===0&&rayX>0)||(side===1&&rayY<0))texX=63-texX;
-        const wallH=Math.min(VIEW_H*2,Math.floor(VIEW_H*1.08/dist));let top=Math.max(0,Math.floor(horizon-wallH/2)),bottom=Math.min(VIEW_H,Math.floor(horizon+wallH/2));const tex=cell===3?walls[4]:cell===4?walls[5]:walls[(cell===2?2:((mapX*7+mapY*13+cell)%4+4)%4)];
-        b.drawImage(tex,texX,0,1,64,x,top,1,bottom-top);if(side===1){b.fillStyle='rgba(0,0,0,.22)';b.fillRect(x,top,1,bottom-top);}const fog=Math.min(.48,dist*.018);if(fog){b.fillStyle=`rgba(18,13,19,${fog})`;b.fillRect(x,top,1,bottom-top);}
+        const wallH=Math.min(viewH*2,Math.floor(viewH*1.08/dist));let top=Math.max(0,Math.floor(horizon-wallH/2)),bottom=Math.min(viewH,Math.floor(horizon+wallH/2));const material=cell===3?5:cell===4?6:cell===2?4:mapY>=15?3:(mapX>=24||(mapX>=16&&mapY<=5)?2:(mapX>=8&&mapX<=12&&mapY<=5?1:((mapX*7+mapY*13+cell)%4+4)%4));const tex=walls[material];
+        b.drawImage(tex,texX,0,1,64,x,top,1,bottom-top);
       }
       // Billboard foes and pickups with the wall depth buffer providing proper occlusion.
-      const renderBillboard=(wx:number,wy:number,bitmap:HTMLCanvasElement,scale:number)=>{const rx=wx-g.x,ry=wy-g.y,inv=1/(planeX*dirY-dirX*planeY),transX=inv*(dirY*rx-dirX*ry),transY=inv*(-planeY*rx+planeX*ry);if(transY<=8)return;const screenX=Math.floor(W/2*(1+transX/transY)),height=Math.min(VIEW_H*1.4,Math.abs(VIEW_H*TILE/transY)*scale),width=height*bitmap.width/bitmap.height,top=Math.floor(horizon-height/2),left=Math.floor(screenX-width/2);
-        for(let stripe=Math.max(0,left);stripe<Math.min(W,left+width);stripe++){if(transY>=depth[stripe])continue;const texX=Math.floor((stripe-left)/width*bitmap.width);b.drawImage(bitmap,texX,0,1,bitmap.height,stripe,top,width/bitmap.width,height);}
+      const renderBillboard=(wx:number,wy:number,bitmap:HTMLCanvasElement,scale:number)=>{const rx=wx-g.x,ry=wy-g.y,inv=1/(planeX*dirY-dirX*planeY),transX=inv*(dirY*rx-dirX*ry),transY=inv*(-planeY*rx+planeX*ry);if(transY<=8)return;const screenX=Math.floor(renderW/2*(1+transX/transY)),height=Math.min(viewH*1.4,Math.abs(viewH*TILE/transY)*scale),width=height*bitmap.width/bitmap.height,top=Math.floor(horizon-height/2),left=Math.floor(screenX-width/2);
+        for(let stripe=Math.max(0,left);stripe<Math.min(renderW,left+width);stripe++){if(transY>=depth[stripe])continue;const texX=Math.floor((stripe-left)/width*bitmap.width);b.drawImage(bitmap,texX,0,1,bitmap.height,stripe,top,width/bitmap.width,height);}
       };
-      const visible=[...g.enemies.filter(e=>e.alive).map(e=>({x:e.x,y:e.y,bitmap:sprites[e.kind],scale:e.kind==='keeper'?1.72:e.miniBoss?1.58:1,enemy:e})),...g.pickups.filter(p=>p.alive).map(p=>({x:p.x,y:p.y,bitmap:pickupSprite(p.kind),scale:p.kind==='goldKey' ? 0.78 : (p.kind==='shotgun'||p.kind==='superShotgun' ? 0.68 : 0.48),enemy:null}))].sort((a,c)=>Math.hypot(c.x-g.x,c.y-g.y)-Math.hypot(a.x-g.x,a.y-g.y));
+      const visible=[...g.enemies.filter(e=>e.alive).map(e=>({x:e.x,y:e.y,bitmap:sprites[e.kind],scale:e.kind==='keeper'?1.72:e.miniBoss?1.58:1,enemy:e})),...g.pickups.filter(p=>p.alive).map(p=>({x:p.x,y:p.y,bitmap:pickupSprite(p.kind),scale:p.kind==='goldKey' ? 0.78 : (p.kind==='shotgun'||p.kind==='superShotgun'||p.kind==='chaingun' ? 0.68 : 0.48),enemy:null}))].sort((a,c)=>Math.hypot(c.x-g.x,c.y-g.y)-Math.hypot(a.x-g.x,a.y-g.y));
       for(const object of visible)renderBillboard(object.x,object.y,object.bitmap,object.scale);
       // Enemy bolts are visible and color-coded, so the improved attack patterns are readable.
-      for(const shot of g.shots){const rx=shot.x-g.x,ry=shot.y-g.y,inv=1/(planeX*dirY-dirX*planeY),tx=inv*(dirY*rx-dirX*ry),ty=inv*(-planeY*rx+planeX*ry);if(ty>0){const sx=W/2*(1+tx/ty),sy=horizon+VIEW_H*.035;if(sx>0&&sx<W&&ty<depth[Math.floor(sx)]){const size=Math.max(2,Math.min(8,Math.floor(VIEW_H/ty*5)));b.fillStyle=shot.friendly?'#ffec9e':'#ff684e';b.fillRect(sx-size/2,sy-size/2,size,size);if(!shot.friendly){b.fillStyle='#fff1a1';b.fillRect(sx-1,sy-1,2,2);}}}}
+      for(const shot of g.shots){const rx=shot.x-g.x,ry=shot.y-g.y,inv=1/(planeX*dirY-dirX*planeY),tx=inv*(dirY*rx-dirX*ry),ty=inv*(-planeY*rx+planeX*ry);if(ty>0){const sx=renderW/2*(1+tx/ty),sy=horizon+viewH*.035;if(sx>0&&sx<renderW&&ty<depth[Math.floor(sx)]){const size=Math.max(2,Math.min(8,Math.floor(viewH/ty*5)));b.fillStyle=shot.friendly?'#ffec9e':'#ff684e';b.fillRect(sx-size/2,sy-size/2,size,size);if(!shot.friendly){b.fillStyle='#fff1a1';b.fillRect(sx-1,sy-1,2,2);}}}}
       // Soft colored horizon bloom plus a dark edge vignette add depth without
       // the multi-pass shadow cost of a full 3D post-processing pipeline.
-      const horizonBloom = b.createRadialGradient(W * 0.5, horizon, 2, W * 0.5, horizon, W * 0.62);
+      const horizonBloom = b.createRadialGradient(renderW * 0.5, horizon, 2, renderW * 0.5, horizon, renderW * 0.62);
       horizonBloom.addColorStop(0, 'rgba(248,113,113,.12)');
       horizonBloom.addColorStop(1, 'rgba(248,113,113,0)');
       b.fillStyle = horizonBloom;
-      b.fillRect(0, 0, W, VIEW_H);
-      const vignette = b.createRadialGradient(W * 0.5, horizon, VIEW_H * 0.18, W * 0.5, horizon, W * 0.72);
+      b.fillRect(0, 0, renderW, viewH);
+      const vignette = b.createRadialGradient(renderW * 0.5, horizon, viewH * 0.18, renderW * 0.5, horizon, renderW * 0.72);
       vignette.addColorStop(0, 'rgba(0,0,0,0)');
       vignette.addColorStop(1, 'rgba(4,2,6,.46)');
       b.fillStyle = vignette;
-      b.fillRect(0, 0, W, VIEW_H);
+      b.fillRect(0, 0, renderW, viewH);
       // The weapon changes as hidden caches are found, with a lightweight banner for discoveries.
-      if(g.status==='playing'||g.status==='won'||g.status==='lost')drawShotgun(b,g);
-      if(g.messageTimer>0){b.fillStyle='rgba(10,8,5,.78)';b.fillRect(W*.18,VIEW_H-68,W*.64,15);b.textAlign='center';b.fillStyle='#ffdf81';b.font='bold 7px monospace';b.fillText(g.message,W/2,VIEW_H-58);b.textAlign='left';}
-      drawHud(b,g,text);
-      if(g.status==='intro'){b.fillStyle='rgba(10,8,8,.64)';b.fillRect(0,0,W,VIEW_H);b.textAlign='center';b.fillStyle='#ffe1ae';b.font='bold 17px monospace';b.fillText('CRISHDOOM',W/2,43);b.fillStyle='#fff';b.font='bold 8px monospace';b.fillText(text.subtitle,W/2,58);b.fillStyle='#e8d5a9';b.fillText(text.start,W/2,83);b.fillStyle='#ded4c5';b.font='6px monospace';b.fillText(text.controls,W/2,98);b.textAlign='left';}
-      if(pausedRef.current){b.fillStyle='rgba(4,4,5,.72)';b.fillRect(0,0,W,VIEW_H);b.textAlign='center';b.fillStyle='#eee';b.font='bold 16px monospace';b.fillText(text.pause,W/2,72);b.textAlign='left';}
-      if(g.status==='won'||g.status==='lost'){b.fillStyle='rgba(0,0,0,.72)';b.fillRect(0,0,W,VIEW_H);b.textAlign='center';b.fillStyle=g.status==='won'?'#ffe1a4':'#e45b49';b.font='bold 13px monospace';b.fillText(g.status==='won'?text.win:text.lose,W/2,70);b.font='7px monospace';b.fillStyle='#fff';b.fillText(g.status==='won'?text.boss:`${text.health}: 0`,W/2,84);b.textAlign='left';}
+      if(g.status==='playing'||g.status==='won'||g.status==='lost')drawShotgun(b,g,renderW,renderH);
+      if(g.messageTimer>0){b.fillStyle='rgba(10,8,5,.78)';b.fillRect(renderW*.18,viewH-68,renderW*.64,15);b.textAlign='center';b.fillStyle='#ffdf81';b.font='bold 7px monospace';b.fillText(g.message,renderW/2,viewH-58);b.textAlign='left';}
+      drawHud(b,g,text,renderW,renderH);
+      if(g.status==='intro'){const introScale=Math.max(.5,Math.min(2,Math.min(renderW/BASE_RENDER_W,viewH/BASE_VIEW_H)));b.fillStyle='rgba(10,8,8,.64)';b.fillRect(0,0,renderW,viewH);b.textAlign='center';b.fillStyle='#ffe1ae';b.font=`bold ${17*introScale}px monospace`;b.fillText('CRISHDOOM',renderW/2,viewH*.22);b.fillStyle='#fff';b.font=`bold ${8*introScale}px monospace`;b.fillText(text.subtitle,renderW/2,viewH*.3);b.fillStyle='#e8d5a9';b.fillText(text.start,renderW/2,viewH*.42);b.fillStyle='#ded4c5';b.font=`${6*introScale}px monospace`;b.fillText(text.controls,renderW/2,viewH*.5);b.textAlign='left';}
+      if(pausedRef.current){b.fillStyle='rgba(4,4,5,.72)';b.fillRect(0,0,renderW,viewH);b.textAlign='center';b.fillStyle='#eee';b.font='bold 16px monospace';b.fillText(text.pause,renderW/2,72);b.textAlign='left';}
+      if(g.status==='won'||g.status==='lost'){b.fillStyle='rgba(0,0,0,.72)';b.fillRect(0,0,renderW,viewH);b.textAlign='center';b.fillStyle=g.status==='won'?'#ffe1a4':'#e45b49';b.font='bold 13px monospace';b.fillText(g.status==='won'?text.win:text.lose,renderW/2,70);b.font='7px monospace';b.fillStyle='#fff';b.fillText(g.status==='won'?text.boss:`${text.health}: 0`,renderW/2,84);b.textAlign='left';}
       ctx.imageSmoothingEnabled=false;ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
-      hudTimer+=dt;if(hudTimer>.12){hudTimer=0;const boss=g.enemies.find(e=>e.kind==='keeper'),witch=g.enemies.find(e=>e.miniBoss),door=getDoorInFront(g);setHud({health:Math.ceil(g.health),armor:Math.ceil(g.armor),ammo:g.ammo,score:g.score,status:g.status,bossHp:boss?.alive?Math.ceil(100*boss.hp/boss.maxHp):0,witchHp:witch?.alive?Math.ceil(100*witch.hp/witch.maxHp):0,hasGoldKey:g.hasGoldKey,secretsFound:g.secretsFound,weaponLevel:g.weaponLevel,nearDoor:door?.type??0,message:g.messageTimer>0?g.message:''});}
+      hudTimer+=dt;if(hudTimer>.12){hudTimer=0;const boss=g.enemies.find(e=>e.kind==='keeper'),witch=g.enemies.find(e=>e.miniBoss),door=getDoorInFront(g);setHud({health:Math.ceil(g.health),armor:Math.ceil(g.armor),ammo:g.ammo,score:g.score,status:g.status,bossHp:boss?.alive?Math.ceil(100*boss.hp/boss.maxHp):0,witchHp:witch?.alive?Math.ceil(100*witch.hp/witch.maxHp):0,hasGoldKey:g.hasGoldKey,secretsFound:g.secretsFound,weaponLevel:g.weaponLevel,nearDoor:door?.type??0,message:g.messageTimer>0?g.message:'',targetKind:findAimedEnemy(g)});}
       raf=requestAnimationFrame(tick);
     };
-    raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);
+    raf=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(raf);resizeObserver?.disconnect();window.removeEventListener('resize',resizeRenderTarget);};
   },[fire,begin,interact,language,runToken]);
 
   useEffect(()=>{setTouchVisible(controlMode==='touch'||(typeof navigator!=='undefined'&&navigator.maxTouchPoints>0));},[controlMode]);
   const setMove=(key:keyof InputState,value:number)=>{inputRef.current[key]=value as never;};
-  const pointerButton=(key:keyof InputState,value:number)=>({onPointerDown:(e:React.PointerEvent)=>{e.preventDefault();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);setMove(key,value);},onPointerUp:()=>setMove(key,0),onPointerCancel:()=>setMove(key,0),onPointerLeave:()=>setMove(key,0)});
+  const pointerButton=(key:keyof InputState,value:number)=>({onPointerDown:(e:React.PointerEvent)=>{e.preventDefault();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);if(gameRef.current.status==='intro')begin();setMove(key,value);},onPointerUp:()=>setMove(key,0),onPointerCancel:()=>setMove(key,0),onLostPointerCapture:()=>setMove(key,0)});
   const game=gameRef.current;
   const witchAlive=game.enemies.some(e=>e.miniBoss&&e.alive);
   const objectiveLabel=!hud.hasGoldKey?(witchAlive?text.objectiveWitch:text.objectivePickupKey):game.map[3][22]===3?text.objectiveKey:text.objectiveKeeper;
   const keeperGateOpen=game.map[3][22]===0;
   const activeBossHp=hud.witchHp>0?hud.witchHp:keeperGateOpen?hud.bossHp:0;
   const activeBossName=hud.witchHp>0?text.witchBoss:text.boss;
-  const reservedHeight=touchVisible?'220px':'150px';
-  const textControls=<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9px] sm:text-[10px] tracking-wide text-amber-100/75"><span>WASD / ↑↓ andar</span><span>←→ virar</span><span>ESPAÇO disparar</span><span>E abrir / examinar</span><span>SHIFT correr</span></div>;
+  const enemyInfo = hud.targetKind ? getEnemyDescription(hud.targetKind, text) : null;
+  const textControls=<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full border border-[#89724d]/40 bg-black/55 px-4 py-2 text-[9px] tracking-wide text-amber-100/80 backdrop-blur-sm sm:text-[10px]"><span>WASD / ↑↓ andar</span><span>←→ virar</span><span>ESPAÇO disparar</span><span>E abrir / examinar</span><span>SHIFT correr</span></div>;
+  const touchButtonClass='pointer-events-auto touch-manipulation select-none rounded-2xl border border-amber-100/35 bg-gradient-to-br from-[#5f5140]/90 via-[#292724]/95 to-[#171719]/95 text-amber-50 shadow-[0_8px_20px_rgba(0,0,0,.5),inset_0_1px_0_rgba(255,255,255,.18)] backdrop-blur-sm transition active:scale-95 active:brightness-125';
+  const fireButtonClass='pointer-events-auto touch-manipulation select-none flex h-[min(5.25rem,18vw)] w-[min(5.25rem,18vw)] items-center justify-center rounded-full border-2 border-rose-200/80 bg-gradient-to-br from-[#ff8261] via-[#a82825] to-[#451416] text-white shadow-[0_0_26px_rgba(220,45,40,.38),inset_0_2px_5px_rgba(255,255,255,.35)] transition active:scale-90 active:brightness-125';
 
-  return <div className="w-full h-[100dvh] min-h-0 bg-[#100d0c] text-zinc-100 flex flex-col items-center justify-center p-1 sm:p-2 gap-1 select-none overflow-hidden">
-    <div className="w-full shrink-0 flex items-center justify-between gap-2"><button onClick={onBack} className="min-h-9 px-2 sm:px-3 border border-[#57473c] bg-[#201a18] flex items-center gap-2 text-xs"><ArrowLeft size={15}/>Voltar</button><div className="font-mono text-[10px] sm:text-sm text-amber-100 tracking-[.18em] truncate">CRISHDOOM <span className="text-red-400">·</span> {text.subtitle}</div><button onClick={()=>setPaused(v=>!v)} disabled={hud.status!=='playing'} className="min-h-9 px-3 border border-[#57473c] bg-[#201a18] disabled:opacity-40"><Pause size={16}/></button></div>
-    <div className="relative w-full flex flex-1 justify-center items-center min-h-0">
-      <canvas ref={canvasRef} width={W} height={H} onPointerDown={e=>{if(e.pointerType==='mouse'&&e.button===0){if(gameRef.current.status==='intro')begin();else fire();}else if(gameRef.current.status==='intro')begin();}} onContextMenu={e=>{e.preventDefault();fire();}} style={{width:`min(100%, calc((100dvh - ${reservedHeight}) * 1.6))`,maxHeight:`calc(100dvh - ${reservedHeight})`}} className="aspect-[8/5] border-[3px] border-[#746250] shadow-[0_0_32px_#a4442544] [image-rendering:pixelated] touch-none" />
-      <div className="absolute left-2 right-2 top-2 flex flex-col items-start gap-0.5 text-[8px] sm:text-[10px] font-bold font-mono text-red-100 bg-black/55 px-2 py-1 pointer-events-none"><span><Skull size={11} className="inline mr-1"/>{hud.score} · {text.secretsFoundLabel} {hud.secretsFound}/2 · {hud.hasGoldKey?text.goldKey:'—'}</span><span className="max-w-full leading-tight"><Target size={11} className="inline mr-1"/>{objectiveLabel}</span></div>
-      {hud.nearDoor>0&&hud.status==='playing'&&<div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-black/80 border border-amber-400 px-3 py-1 text-[10px] sm:text-xs font-bold text-amber-100 pointer-events-none">E · {hud.nearDoor===3&&!hud.hasGoldKey?text.locked:text.interact}</div>}
-      {activeBossHp>0&&<div className="absolute top-9 left-1/4 right-1/4 flex flex-col gap-0.5"><span className="text-center text-[8px] font-mono text-red-100 drop-shadow">{activeBossName}</span><div className="h-2 bg-black/80 border border-red-900"><div className="h-full bg-red-600 transition-[width]" style={{width:`${activeBossHp}%`}}/></div></div>}
-      {paused&&<div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 gap-3"><h2 className="font-mono text-xl">{pauseLabel}</h2><button onClick={()=>setPaused(false)} className="px-6 py-2 bg-red-900 border border-red-400">{resumeLabel}</button><button onClick={reset} className="px-6 py-2 bg-zinc-800 border border-zinc-500"><RotateCcw size={14} className="inline mr-2"/>{text.restart}</button><button onClick={onBack} className="px-6 py-2 bg-zinc-900 border border-zinc-600">Voltar</button></div>}
-      {(hud.status==='won'||hud.status==='lost')&&<div className="absolute inset-0 flex flex-col items-center justify-center bg-black/65 gap-3"><h2 className="font-mono text-xl font-black text-amber-100">{hud.status==='won'?text.win:text.lose}</h2><button onClick={reset} className="px-5 py-2 bg-red-900 border border-red-400 font-bold"><RotateCcw size={14} className="inline mr-2"/>{text.restart}</button></div>}
+  return (
+    <div className="relative isolate h-[100dvh] min-h-[100svh] w-full overflow-hidden bg-[#100d0c] text-zinc-100 select-none">
+      <canvas
+        ref={canvasRef}
+        width={BASE_RENDER_W}
+        height={BASE_RENDER_H}
+        onPointerDown={e=>{
+          if(e.pointerType==='mouse'&&e.button===0){
+            if(gameRef.current.status==='intro')begin();else fire();
+          }else if(gameRef.current.status==='intro')begin();
+        }}
+        onContextMenu={e=>{e.preventDefault();fire();}}
+        style={{imageRendering:'pixelated',touchAction:'none'}}
+        className="absolute inset-0 h-full w-full touch-none [image-rendering:pixelated]"
+        aria-label="Crishdoom: O Castelo do Zelador"
+      />
+
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-2 pt-[max(.5rem,env(safe-area-inset-top))] sm:px-4">
+        <button onClick={onBack} className="pointer-events-auto flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-black/60 px-3 text-xs font-semibold text-zinc-100 shadow-lg backdrop-blur-md transition hover:bg-black/80 active:scale-95">
+          <ArrowLeft size={16}/><span>Voltar</span>
+        </button>
+        <div className="min-w-0 rounded-xl border border-amber-100/15 bg-black/55 px-3 py-1.5 text-center font-mono text-[10px] font-bold tracking-[.16em] text-amber-100 shadow-lg backdrop-blur-md sm:text-sm">
+          <span className="text-red-400">CRISHDOOM</span><span className="text-white/40"> · </span><span className="truncate">{text.subtitle}</span>
+        </div>
+        <button onClick={()=>setPaused(v=>!v)} disabled={hud.status!=='playing'} aria-label={pauseLabel} className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-black/60 text-zinc-100 shadow-lg backdrop-blur-md transition hover:bg-black/80 active:scale-95 disabled:opacity-40">
+          <Pause size={17}/>
+        </button>
+      </header>
+
+      <div className="pointer-events-none absolute left-2 right-2 top-[max(3.5rem,calc(env(safe-area-inset-top)+3rem))] z-10 flex flex-col items-start gap-1 sm:left-4 sm:right-auto sm:max-w-[min(34rem,65vw)]">
+        <div className="rounded-lg border border-red-200/20 bg-[#110d0c]/75 px-2.5 py-1.5 font-mono text-[9px] font-bold leading-snug text-red-50 shadow-lg backdrop-blur-sm sm:text-[11px]">
+          <div><Skull size={12} className="mr-1 inline text-rose-300"/>{hud.score} · {text.secretsFoundLabel} {hud.secretsFound}/3 · {hud.hasGoldKey?text.goldKey:'—'}</div>
+          <div className="mt-0.5 flex items-start gap-1 text-amber-100"><Target size={12} className="mt-0.5 shrink-0 text-amber-300"/><span>{objectiveLabel}</span></div>
+        </div>
+      </div>
+
+      {hud.status==='playing'&&<Crosshair className="pointer-events-none absolute left-1/2 top-[39.5%] z-10 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-amber-100/65 drop-shadow" aria-hidden="true"/>}
+
+      {enemyInfo&&hud.status==='playing'&&(
+        <div className="pointer-events-none absolute right-2 top-[max(6.5rem,calc(env(safe-area-inset-top)+6rem))] z-10 w-[min(15rem,46vw)] rounded-lg border border-cyan-100/30 bg-[#071316]/75 px-2.5 py-2 shadow-lg backdrop-blur-sm sm:right-4 sm:w-64">
+          <div className="font-mono text-[9px] font-black tracking-wider text-cyan-100 sm:text-[11px]">{enemyInfo.name}</div>
+          <p className="mt-0.5 text-[8px] leading-snug text-slate-100/85 sm:text-[10px]">{enemyInfo.description}</p>
+        </div>
+      )}
+
+      {hud.nearDoor>0&&hud.status==='playing'&&(
+        <div className="pointer-events-none absolute bottom-[max(6.5rem,calc(env(safe-area-inset-bottom)+6rem))] left-1/2 z-10 -translate-x-1/2 rounded-lg border border-amber-300/70 bg-black/80 px-3 py-1.5 text-center text-[9px] font-bold text-amber-100 shadow-xl sm:text-xs">
+          <DoorOpen size={13} className="mr-1 inline"/>{hud.nearDoor===3&&!hud.hasGoldKey?text.locked:text.interact}
+        </div>
+      )}
+
+      {activeBossHp>0&&(
+        <div className="pointer-events-none absolute left-1/4 right-1/4 top-[max(3.5rem,calc(env(safe-area-inset-top)+3.25rem))] z-10 flex flex-col gap-1 rounded-md bg-black/45 px-2 py-1 backdrop-blur-sm">
+          <span className="text-center font-mono text-[8px] font-bold text-red-100 drop-shadow sm:text-[10px]">{activeBossName}</span>
+          <div className="h-2 overflow-hidden rounded-full border border-red-900 bg-black/80"><div className="h-full bg-gradient-to-r from-red-950 via-red-600 to-amber-300 transition-[width]" style={{width:`${activeBossHp}%`}}/></div>
+        </div>
+      )}
+
+      {touchVisible&&(
+        <div className="pointer-events-none absolute inset-x-0 bottom-[max(7.5rem,calc(env(safe-area-inset-bottom)+17vh))] z-30 flex items-end justify-between gap-2 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-10 sm:px-6 sm:pb-5">
+          <div className="pointer-events-auto flex flex-col items-center gap-1 rounded-[1.6rem] border border-white/10 bg-black/25 p-1.5 backdrop-blur-[2px]">
+            <button {...pointerButton('forward',1)} aria-label={text.forward} className={`${touchButtonClass} flex h-11 w-11 items-center justify-center sm:h-14 sm:w-14`}><ArrowUp size={22}/></button>
+            <div className="flex items-center gap-1">
+              <button {...pointerButton('turn',-1)} aria-label={text.left} className={`${touchButtonClass} flex h-11 w-11 items-center justify-center sm:h-14 sm:w-14`}><ArrowLeft size={22}/></button>
+              <button {...pointerButton('forward',-1)} aria-label={text.back} className={`${touchButtonClass} flex h-11 w-11 items-center justify-center sm:h-14 sm:w-14`}><ArrowDown size={22}/></button>
+              <button {...pointerButton('turn',1)} aria-label={text.right} className={`${touchButtonClass} flex h-11 w-11 items-center justify-center sm:h-14 sm:w-14`}><ArrowRight size={22}/></button>
+            </div>
+          </div>
+
+          <div className="pointer-events-auto flex flex-col items-end gap-2">
+            <div className="flex items-center gap-2">
+              <button {...pointerButton('run',1)} aria-label="Correr" className={`${touchButtonClass} flex h-10 w-10 items-center justify-center rounded-full text-amber-200 sm:h-12 sm:w-12`}><Footprints size={18}/></button>
+              <button onClick={()=>{if(gameRef.current.status==='intro')begin();interact();}} aria-label={text.interact} className={`${touchButtonClass} flex h-10 w-10 items-center justify-center rounded-full text-amber-100 sm:h-12 sm:w-12`}><DoorOpen size={18}/></button>
+              <button onClick={()=>setPaused(v=>!v)} aria-label={pauseLabel} className={`${touchButtonClass} flex h-10 w-10 items-center justify-center rounded-full text-zinc-100 sm:h-12 sm:w-12`}><Pause size={18}/></button>
+            </div>
+            <button {...pointerButton('fire',1)} aria-label={text.shoot} className={fireButtonClass}>
+              <span className="flex flex-col items-center gap-0.5"><Crosshair size={27}/><span className="text-[8px] font-black tracking-[.15em]">{text.shoot}</span></span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!touchVisible&&<div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">{textControls}</div>}
+
+      {paused&&(
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-black/75 p-4 backdrop-blur-sm">
+          <h2 className="font-mono text-xl font-black text-amber-100">{pauseLabel}</h2>
+          <button onClick={()=>setPaused(false)} className="min-h-12 rounded-xl border border-red-200/60 bg-gradient-to-br from-red-700 to-red-950 px-7 font-bold shadow-lg">{resumeLabel}</button>
+          <button onClick={reset} className="min-h-11 rounded-xl border border-zinc-400/30 bg-zinc-800/90 px-6 text-sm"><RotateCcw size={14} className="mr-2 inline"/>{text.restart}</button>
+          <button onClick={onBack} className="min-h-11 rounded-xl border border-zinc-400/20 bg-zinc-950/90 px-6 text-sm">Voltar</button>
+        </div>
+      )}
+      {(hud.status==='won'||hud.status==='lost')&&(
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-black/70 p-4 backdrop-blur-sm">
+          <h2 className="font-mono text-xl font-black text-amber-100">{hud.status==='won'?text.win:text.lose}</h2>
+          <button onClick={reset} className="min-h-12 rounded-xl border border-red-200/70 bg-gradient-to-br from-red-700 to-red-950 px-6 font-bold shadow-lg"><RotateCcw size={14} className="mr-2 inline"/>{text.restart}</button>
+          <button onClick={onBack} className="min-h-11 rounded-xl border border-zinc-400/20 bg-zinc-950/90 px-6 text-sm">Voltar</button>
+        </div>
+      )}
     </div>
-    {!touchVisible&&<div className="w-full flex items-center justify-center">{textControls}</div>}
-    {touchVisible&&<div className="w-full max-w-2xl flex items-center justify-between gap-2 shrink-0">
-      <div className="grid grid-cols-3 grid-rows-2 gap-1"><span/><button {...pointerButton('forward',1)} className="h-9 w-11 sm:h-10 sm:w-12 bg-[#352a25] border border-[#8e7158]">▲</button><span/><button {...pointerButton('turn',-1)} className="h-9 w-11 sm:h-10 sm:w-12 bg-[#352a25] border border-[#8e7158]">◀</button><button {...pointerButton('forward',-1)} className="h-9 w-11 sm:h-10 sm:w-12 bg-[#352a25] border border-[#8e7158]">▼</button><button {...pointerButton('turn',1)} className="h-9 w-11 sm:h-10 sm:w-12 bg-[#352a25] border border-[#8e7158]">▶</button></div>
-      <button {...pointerButton('fire',1)} onPointerDown={e=>{e.preventDefault();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);if(gameRef.current.status==='intro')begin();setMove('fire',1);}} className="h-12 sm:h-14 px-4 sm:px-6 bg-red-900 border-2 border-red-400 text-xs font-black tracking-widest shadow-lg">{text.shoot}</button>
-      <div className="flex flex-col gap-1"><button {...pointerButton('strafe',-1)} className="h-7 w-14 bg-[#352a25] border border-[#8e7158] text-xs">STR ◀</button><button {...pointerButton('strafe',1)} className="h-7 w-14 bg-[#352a25] border border-[#8e7158] text-xs">STR ▶</button><button onClick={interact} title={text.interact} className="h-7 w-14 bg-amber-800 border border-amber-300 text-[10px] font-bold">E · USAR</button></div>
-    </div>}
-  </div>;
+  );
 }
 
 function pickupSprite(kind:PickupKind):HTMLCanvasElement {
@@ -452,18 +601,22 @@ function pickupSprite(kind:PickupKind):HTMLCanvasElement {
     x.fillStyle='#1c3d50';x.beginPath();x.moveTo(12,3);x.lineTo(20,7);x.lineTo(18,18);x.lineTo(12,22);x.lineTo(6,18);x.lineTo(4,7);x.closePath();x.fill();x.fillStyle='#66a6be';x.beginPath();x.moveTo(12,5);x.lineTo(18,8);x.lineTo(16,16);x.lineTo(12,19);x.lineTo(8,16);x.lineTo(6,8);x.closePath();x.fill();x.fillStyle='#d3e7d2';x.fillRect(11,7,2,10);
   }else if(kind==='shotgun'||kind==='superShotgun'){
     x.fillStyle='#4b3320';x.fillRect(4,14,8,7);x.fillStyle='#92704b';x.fillRect(6,12,13,5);x.fillStyle='#272b2e';x.fillRect(11,8,11,5);x.fillStyle='#aeb4ae';x.fillRect(13,7,8,2);x.fillStyle='#101417';x.fillRect(15,8,2,5);if(kind==='superShotgun'){x.fillStyle='#c3c1aa';x.fillRect(13,5,9,2);x.fillStyle='#111518';x.fillRect(18,8,2,5);}
+  }else if(kind==='chaingun'){
+    x.fillStyle='#282a2a';x.fillRect(3,11,18,8);x.fillStyle='#8d8c79';x.fillRect(7,8,13,6);x.fillStyle='#161819';x.fillRect(17,6,7,3);x.fillRect(20,7,3,11);x.fillStyle='#bbad81';x.fillRect(5,18,7,4);x.fillStyle='#d8c998';x.fillRect(9,9,7,2);
   }else if(kind==='goldKey'){
     x.shadowColor='#ffd74c';x.shadowBlur=5;x.strokeStyle='#ffdc51';x.lineWidth=3;x.beginPath();x.arc(8,9,5,0,Math.PI*2);x.stroke();x.fillStyle='#ffdf62';x.fillRect(11,8,10,4);x.fillRect(17,11,3,4);x.fillRect(14,11,2,3);x.shadowBlur=0;x.fillStyle='#fff1ab';x.fillRect(6,6,2,2);
   }
   pickupSpriteCache[kind]=c;return c;
 }
 
-function drawShotgun(c:CanvasRenderingContext2D,g:GameState){
-  c.save();c.scale(RENDER_SCALE,RENDER_SCALE);
+function drawShotgun(c:CanvasRenderingContext2D,g:GameState,renderW:number,renderH:number){
+  c.save();c.scale(renderW/BASE_RENDER_W,renderH/BASE_RENDER_H);c.scale(RENDER_SCALE,RENDER_SCALE);
   const bob=Math.sin(g.bob)*2,x=150,y=116+bob;
   if(g.flash>0){c.fillStyle='#fff3b0';c.fillRect(x+4,y-19,20,14);c.fillStyle='#ff8b32';c.fillRect(x+8,y-26,12,12);c.fillStyle='#fff9d4';c.fillRect(x+11,y-28,6,8);}
   if(g.weaponLevel===0){
     c.fillStyle='#17191a';c.fillRect(x+7,y+8,17,27);c.fillStyle='#413b32';c.fillRect(x+9,y-3,14,21);c.fillStyle='#25282b';c.fillRect(x+11,y-13,12,15);c.fillStyle='#a39b83';c.fillRect(x+13,y-16,8,4);c.fillStyle='#17181a';c.fillRect(x+15,y-13,3,13);c.fillStyle='#6c5136';c.fillRect(x+4,y+23,8,13);
+  }else if(g.weaponLevel===3){
+    c.fillStyle='#151819';c.fillRect(x+3,y+9,25,27);c.fillStyle='#4d514b';c.fillRect(x+6,y-1,21,23);c.fillStyle='#252a2d';c.fillRect(x+12,y-16,19,10);c.fillStyle='#a6a38c';c.fillRect(x+19,y-14,14,4);c.fillStyle='#171a1c';c.fillRect(x+27,y-13,7,3);c.fillStyle='#706148';c.fillRect(x+4,y+24,12,13);c.fillStyle='#bfaa74';c.fillRect(x+8,y+3,15,3);c.fillRect(x+20,y-5,5,10);
   }else{
     c.fillStyle='#18191a';c.fillRect(x+4,y+4,22,31);c.fillStyle='#57534a';c.fillRect(x+7,y-4,16,22);c.fillStyle='#242528';c.fillRect(x+9,y-16,12,19);c.fillStyle='#9c9278';c.fillRect(x+11,y-19,8,5);c.fillStyle='#111214';c.fillRect(x+12,y-16,3,14);c.fillRect(x+17,y-16,3,14);c.fillStyle='#78634b';c.fillRect(x+5,y+21,7,15);c.fillStyle='#a38a65';c.fillRect(x+6,y+20,5,2);c.fillStyle='#343437';c.fillRect(x+19,y+20,5,14);c.fillStyle='#bba477';c.fillRect(x+8,y+5,13,3);
     if(g.weaponLevel===2){c.fillStyle='#c0b59b';c.fillRect(x+9,y-23,14,4);c.fillStyle='#101214';c.fillRect(x+11,y-22,4,17);c.fillRect(x+18,y-22,4,17);c.fillStyle='#825f3c';c.fillRect(x+4,y+14,6,12);}
@@ -471,8 +624,9 @@ function drawShotgun(c:CanvasRenderingContext2D,g:GameState){
   c.restore();
 }
 
-function drawHud(c:CanvasRenderingContext2D,g:GameState,t:ReturnType<typeof textFor>){
+function drawHud(c:CanvasRenderingContext2D,g:GameState,t:ReturnType<typeof textFor>,renderW:number,renderH:number){
   c.save();
+  c.scale(renderW/BASE_RENDER_W,renderH/BASE_RENDER_H);
   c.scale(RENDER_SCALE, RENDER_SCALE);
   const logicalW = LOGICAL_W;
   const logicalH = LOGICAL_H;
@@ -485,7 +639,7 @@ function drawHud(c:CanvasRenderingContext2D,g:GameState,t:ReturnType<typeof text
   // Tiny pixel portrait and armor plate inspired by the handheld game's metal status bar.
   c.fillStyle='#2c2b28';c.fillRect(133,logicalHudY+10,42,36);c.fillStyle='#9a8766';c.fillRect(138,logicalHudY+13,32,30);c.fillStyle='#d7c39b';c.fillRect(142,logicalHudY+15,24,25);c.fillStyle='#786349';c.fillRect(143,logicalHudY+14,22,4);c.fillStyle='#24211d';c.fillRect(145,logicalHudY+23,5,3);c.fillRect(158,logicalHudY+23,5,3);c.fillStyle='#e3c89a';c.fillRect(146,logicalHudY+23,2,2);c.fillRect(159,logicalHudY+23,2,2);c.fillStyle='#6e2823';c.fillRect(150,logicalHudY+32,9,3);c.fillStyle='#c8b791';c.fillRect(153,logicalHudY+27,3,5);
   c.font='bold 13px monospace';c.fillStyle='#ddd3ae';c.fillText(`${Math.ceil(g.armor)}%`,208,logicalHudY+25);c.font='bold 6px monospace';c.fillStyle='#ddd3ae';c.fillText(t.armor.toUpperCase(),208,logicalHudY+34);
-  c.fillStyle='#aeb2ae';c.fillRect(239,logicalHudY+11,2,33);c.font='bold 5px monospace';c.textAlign='left';c.fillStyle='#dfd8b7';c.fillText(g.weaponLevel===2?'SUPER SHOTGUN':g.weaponLevel===1?'SHOTGUN':'PISTOL',246,logicalHudY+17);c.fillText(g.hasGoldKey?'GOLD KEY: YES':'GOLD KEY: NO',246,logicalHudY+25);c.fillText('SECRETS',246,logicalHudY+33);c.fillText('AMMO',246,logicalHudY+41);c.fillStyle='#f0d27c';c.fillText(`${String(g.ammo).padStart(3,'0')}`,294,logicalHudY+17);c.fillText(`${g.secretsFound}/2`,294,logicalHudY+33);c.fillText(`${String(g.ammo).padStart(3,'0')}`,294,logicalHudY+41);
+  c.fillStyle='#aeb2ae';c.fillRect(239,logicalHudY+11,2,33);c.font='bold 5px monospace';c.textAlign='left';c.fillStyle='#dfd8b7';c.fillText(g.weaponLevel===3?t.weaponChaingun:g.weaponLevel===2?t.weaponSuperShotgun:g.weaponLevel===1?t.weaponShotgun:t.weaponPistol,246,logicalHudY+17);c.fillText(g.hasGoldKey?'GOLD KEY: YES':'GOLD KEY: NO',246,logicalHudY+25);c.fillText('SECRETS',246,logicalHudY+33);c.fillText('AMMO',246,logicalHudY+41);c.fillStyle='#f0d27c';c.fillText(`${String(g.ammo).padStart(3,'0')}`,294,logicalHudY+17);c.fillText(`${g.secretsFound}/2`,294,logicalHudY+33);c.fillText(`${String(g.ammo).padStart(3,'0')}`,294,logicalHudY+41);
   c.textAlign='left';
   c.restore();
 }
