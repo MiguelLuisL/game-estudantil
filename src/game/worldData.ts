@@ -46,6 +46,8 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'atr_exit_sign', type: 'flickering_exit_sign', x: 10, y: 13, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
       { id: 'atr_papers', type: 'scattered_papers', x: 5, y: 12, w: 2, h: 1.5, solid: false, interactId: 'inspect_scattered_papers' },
       { id: 'atr_handprints', type: 'blood_handprints_wall', x: 20, y: 5, w: 1, h: 1.8, solid: false, interactId: 'inspect_blood_handprints' },
+      { id: 'atr_water_fountain', type: 'water_fountain', x: 1, y: 10, w: 1, h: 1, solid: true },
+      { id: 'atr_school_poster', type: 'wall_poster', x: 20, y: 4, w: 1, h: 1, solid: false },
       { id: 'atr_class_photos_left', type: 'school_photo_wall', x: 2, y: 0, w: 4, h: 1, solid: false, interactId: 'inspect_school_photos' },
       { id: 'atr_class_photos_right', type: 'school_photo_wall', x: 16, y: 0, w: 4, h: 1, solid: false, interactId: 'inspect_school_photos' },
       { id: 'main_gate', type: 'main_gate', x: 10, y: 14, w: 2, h: 1, solid: true, interactId: 'main_gate_interact' },

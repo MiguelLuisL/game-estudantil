@@ -1,4 +1,6 @@
 import { AchievementId, EndingId, SavedProgress } from '../types/game';
+import { DLC_CHAPTERS } from '../i18n/dlcTranslations';
+import { EXTRA_CHAPTERS } from '../i18n/extraTranslations';
 
 export type AchievementCategory = 'story' | 'secret' | 'dlc';
 
@@ -184,6 +186,13 @@ export function evaluateAchievements(progress: SavedProgress): {
   const isComplete100 = BASE_ACHIEVEMENTS.every((a) => unlockedSet.has(a.id));
 
   return { unlocked, newlyUnlocked, isComplete100 };
+}
+
+export function isDigitalBookUnlocked(progress: SavedProgress): boolean {
+  const mainStoryComplete = evaluateAchievements(progress).isComplete100;
+  const allExtrasComplete = EXTRA_CHAPTERS.every((chapter) => progress.completedExtras?.includes(chapter.id));
+  const allDlcsComplete = DLC_CHAPTERS.every((chapter) => progress.completedDlcs?.includes(chapter.id));
+  return mainStoryComplete && allExtrasComplete && allDlcsComplete;
 }
 
 export function getAchievementStats(progress: SavedProgress) {

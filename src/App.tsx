@@ -29,6 +29,7 @@ import {
 import { soundEngine } from './audio/soundEngine';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
+import { DigitalLoreBookScreen } from './components/DigitalLoreBookScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
 import {
   AutoScreenBadge,
@@ -36,7 +37,7 @@ import {
   OfflineStatusCard,
   PWAInstallButton,
 } from './components/PWAOfflineUI';
-import { evaluateAchievements, getAchievementStats } from './game/achievements';
+import { evaluateAchievements, getAchievementStats, isDigitalBookUnlocked } from './game/achievements';
 import { ROOMS, TILE_SIZE } from './game/worldData';
 import { ACHIEVEMENT_TRANSLATIONS } from './i18n/achievementTranslations';
 import { DLC_CHAPTERS, DLC_TRANSLATIONS } from './i18n/dlcTranslations';
@@ -522,6 +523,11 @@ function MainGameApp() {
   const mt = MINIGAME_TRANSLATIONS[settings.language];
   const at = ACHIEVEMENT_TRANSLATIONS[settings.language];
   const achievementStats = getAchievementStats(progress);
+  const digitalBookUnlocked = isDigitalBookUnlocked(progress);
+
+  useEffect(() => {
+    if (screen === 'DIGITAL_BOOK' && !digitalBookUnlocked) setScreen('MAIN_MENU');
+  }, [screen, digitalBookUnlocked]);
 
   // Sync audio & persist settings (works across browsers, PWAs, and file:// APK WebViews)
   useEffect(() => {
@@ -1720,6 +1726,20 @@ function MainGameApp() {
           </span>
         </button>
 
+        {digitalBookUnlocked && (
+          <button
+            data-gp-item="true"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setScreen('DIGITAL_BOOK');
+            }}
+            className="min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#19140d] hover:bg-[#241b0f] border border-amber-600/60 text-left text-sm font-semibold text-amber-100 transition-colors cursor-pointer flex items-center justify-between"
+          >
+            <span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-amber-300" />{settings.language === 'en' ? 'Digital lore book' : settings.language === 'es' ? 'Libro digital de lore' : settings.language === 'fr' ? 'Livre numérique de lore' : settings.language === 'it' ? 'Libro digitale di lore' : settings.language === 'zh-CN' ? '数字设定集' : 'Livro digital de lore'}</span>
+            <span className="text-xs text-amber-400">100%</span>
+          </button>
+        )}
+
         <button
           data-gp-item="true"
           onClick={() => {
@@ -1847,6 +1867,13 @@ function MainGameApp() {
         )}
       </div>
     );
+  }
+
+  // The lore book is not mounted or exposed until every campaign is complete.
+  if (screen === 'DIGITAL_BOOK') {
+    return digitalBookUnlocked ? (
+      <DigitalLoreBookScreen language={settings.language} onBack={() => setScreen('MAIN_MENU')} />
+    ) : null;
   }
 
   // 3B. DLC MENU (Unlocked strictly by True Ending)
