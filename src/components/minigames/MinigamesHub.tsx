@@ -1,35 +1,45 @@
 import React, { RefObject } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   Candy,
   Car,
   Crosshair,
   Footprints,
   Ghost,
+  Skull,
+  Orbit,
   Volume2,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
-import { MinigameId, MinigameRecords } from '../../types/game';
+import { getTimeAparcer1984Lore } from '../../i18n/timeAparcer1984Lore';
+import { Language, MinigameId, MinigameRecords } from '../../types/game';
 import { useViewportLayout } from '../../utils/deviceLayout';
 
 interface MinigamesHubProps {
   t: MinigameBundle;
+  language: Language;
   records?: MinigameRecords;
   containerRef: RefObject<HTMLDivElement | null>;
   onSelectMinigame: (id: MinigameId) => void;
+  onOpenTimeAparcerLore: () => void;
   onBack: () => void;
 }
 
 export const MinigamesHub: React.FC<MinigamesHubProps> = ({
   t,
+  language,
   records,
   containerRef,
   onSelectMinigame,
+  onOpenTimeAparcerLore,
   onBack,
 }) => {
   const { layout, width, height, isLandscapePhone } = useViewportLayout();
+  const storyCopy = getTimeAparcer1984Lore(language);
+  const timeAparcerLoreUnlocked = (records?.timeAparcerBestScore ?? 0) >= 100;
   const deviceLabel = layout === 'pc' ? 'PC' : layout === 'tablet' ? 'Tablet' : 'Smartphone';
 
   const items: {
@@ -72,10 +82,16 @@ export const MinigamesHub: React.FC<MinigamesHubProps> = ({
       recordText: records?.angryBestScore ? `${records.angryBestScore}` : t.noRecord,
     },
     {
-      id: 'slender_library',
-      icon: <BookOpen className="w-5 h-5 text-rose-400" />,
-      accent: 'border-rose-800/60 hover:border-rose-500/80',
-      recordText: records?.slenderBestBooks ? `${records.slenderBestBooks}/12` : t.noRecord,
+      id: 'time_aparcer_1984',
+      icon: <Orbit className="w-5 h-5 text-cyan-300" />,
+      accent: 'border-cyan-800/60 hover:border-cyan-500/80',
+      recordText: records?.timeAparcerBestScore ? `${records.timeAparcerBestScore}` : t.noRecord,
+    },
+    {
+      id: 'crishdoom',
+      icon: <Skull className="w-5 h-5 text-red-300" />,
+      accent: 'border-red-900/70 hover:border-red-500/80',
+      recordText: records?.crishdoomBestScore ? `${records.crishdoomBestScore}` : t.noRecord,
     },
   ];
 
@@ -167,6 +183,26 @@ export const MinigamesHub: React.FC<MinigamesHubProps> = ({
             );
           })}
         </div>
+
+        {timeAparcerLoreUnlocked && (
+          <button
+            data-gp-item="true"
+            onClick={() => {
+              soundEngine.playUiClick();
+              onOpenTimeAparcerLore();
+            }}
+            className="group flex w-full items-center gap-4 border border-amber-300/35 bg-gradient-to-r from-[#21170d] via-[#17141b] to-[#0e1520] p-4 text-left shadow-[0_0_32px_rgba(251,191,36,.08)] transition hover:border-amber-200/70 hover:from-[#30200d] sm:p-5"
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center border border-amber-200/30 bg-amber-950/50 text-amber-200">
+              <BookOpen className="h-6 w-6" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-base text-amber-100 sm:text-lg">{storyCopy.archiveTitle}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-zinc-300">{storyCopy.archiveDescription}</span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-amber-300 transition group-hover:translate-x-1" />
+          </button>
+        )}
       </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 {
   "name": "maldicao-estudantil",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.4",
   "description": "Jogo 2D de terror e visual novel estilo Ib ambientado numa escola assombrada.",
   "author": "Maldicao Estudantil",
   "type": "module",
@@ -19,7 +19,13 @@
     "build:apk:release": "npm run build && node scripts/sync-android.mjs && gradle -p android assembleRelease",
     "clean": "rm -rf dist server.js release android/app/build android/app/src/main/assets/www",
     "lint": "tsc --noEmit",
-    "validate:room-collisions": "tsx scripts/validate-room-collisions.ts"
+    "validate:deferred-components": "node scripts/validate-deferred-components.mjs",
+    "validate:screens": "tsx scripts/validate-screen-layout.ts",
+    "validate:world-data": "tsx scripts/validate-world-data.ts",
+    "validate:story-start": "node scripts/validate-story-start.mjs",
+    "validate:crishdoom": "tsx scripts/validate-crishdoom.ts",
+    "validate:digital-book": "tsx scripts/validate-digital-book.ts",
+    "validate:game-controls": "tsx scripts/validate-game-controls.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

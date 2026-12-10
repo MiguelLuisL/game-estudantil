@@ -114,7 +114,8 @@ let cachedTtsClient: { apiKey: string; client: GoogleGenAI } | null = null;
 
 function getTtsClient(): GoogleGenAI | null {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
+  const paidTierConfirmed = process.env.GEMINI_API_PAID_TIER_CONFIRMED === 'true';
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY' || !paidTierConfirmed) return null;
   if (cachedTtsClient && cachedTtsClient.apiKey === apiKey) {
     return cachedTtsClient.client;
   }

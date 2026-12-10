@@ -30,7 +30,9 @@ export type MinigameId =
   | 'spooky_tetris'
   | 'endless_runner'
   | 'angry_haunt'
-  | 'slender_library';
+  | 'slender_library'
+  | 'time_aparcer_1984'
+  | 'crishdoom';
 
 export type DlcChapterId =
   | 'dlc_lake_street'
@@ -49,11 +51,15 @@ export type ScreenState =
   | 'TITLE'
   | 'MAIN_MENU'
   | 'DLC_MENU'
+  | 'LILY_DLC_GAME'
   | 'EXTRA_MENU'
   | 'OPTIONS'
   | 'CHARACTER_SELECT'
   | 'MINIGAMES_MENU'
   | 'MINIGAME_PLAY'
+  | 'TIME_APARCER_STORY'
+  | 'CREDITS'
+  | 'DIGITAL_BOOK'
   | 'PLAYING'
   | 'PAUSED'
   | 'ENDING'
@@ -535,6 +541,13 @@ export type PropType =
   | 'knight_guardian'
   | 'past_mirror'
   | 'purification_scroll'
+  | 'grave_marker'
+  | 'grave_fence'
+  | 'mausoleum'
+  | 'football_goal'
+  | 'pool_ladder'
+  | 'basketball_hoop'
+  | 'street_car'
   | 'past_echo'
   | 'toilet_stall'
   | 'toilet_stall_secret'
@@ -662,7 +675,13 @@ export type FloorZoneStyle =
   | 'stone'
   | 'checker'
   | 'carpet_dots'
-  | 'gym_court';
+  | 'asphalt'
+  | 'gym_court'
+  | 'football_pitch'
+  | 'pool_water'
+  | 'cemetery_grass'
+  | 'basketball_court'
+  | 'cemetery_path';
 
 export interface FloorZone {
   x: number;
@@ -702,25 +721,12 @@ export interface PlayerProfile {
   gender: Gender;
 }
 
-export type DualScreenMode = 'auto' | 'single';
-
-export type DualScreenDeviceProfile =
-  | 'auto'
-  | 'ayn_thor'
-  | 'retroid_duo'
-  | 'anbernic_rg_ds'
-  | 'anbernic_rg_dds'
-  | 'surface_duo'
-  | 'custom_2screen';
-
 export interface GameSettings {
   language: Language;
   difficulty: Difficulty;
   controlMode: ControlMode;
   controlModeAuto?: boolean;
   inputBindings?: InputBindings;
-  dualScreenMode?: DualScreenMode;
-  dualScreenDevice?: DualScreenDeviceProfile;
   muted: boolean;
   volume: number;
   voiceEnabled?: boolean;
@@ -735,6 +741,8 @@ export interface MinigameRecords {
   angryBestScore?: number;
   slenderBestBooks?: number;
   slenderBestTimeSec?: number;
+  timeAparcerBestScore?: number;
+  crishdoomBestScore?: number;
 }
 
 export type AchievementId =

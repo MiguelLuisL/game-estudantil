@@ -3,7 +3,7 @@ name: Criar APK de teste
 on:
   push:
     branches:
-      - arena/6c714877-teste-game
+      - arena/42f36f93-teste-game
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,13 @@ jobs:
       - name: Validar e criar build do jogo
         run: |
           npm run lint
+          npm run validate:deferred-components
+          npm run validate:screens
+          npm run validate:world-data
+          npm run validate:story-start
+          npm run validate:crishdoom
+          npm run validate:digital-book
+          npm run validate:game-controls
           npm run build
           npm run android:sync
 
@@ -99,7 +106,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: APK de teste (${{ steps.apk.outputs.short_sha }})
           body: |
-            APK gerado automaticamente a partir da branch `arena/6c714877-teste-game`.
+            APK gerado automaticamente a partir da branch `${{ github.ref_name }}` (commit `${{ github.sha }}`).
 
             Este é um build de teste, assinado com a chave de debug do Android. Para instalar, transfira o APK para o dispositivo Android e permita a instalação a partir do navegador ou gestor de ficheiros quando solicitado.
           files: artifacts/Maldicao-Estudantil-Teste.apk

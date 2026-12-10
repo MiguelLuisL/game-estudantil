@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw, Shield, Sparkles, Swords } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { Difficulty, Gender, Language } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import { getActiveGamepad } from '../utils/gamepad';
 
 interface FighterCopy {
@@ -36,7 +36,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VITÓRIA! O ZELADOR FOI PRESO!',
     youLoseMatch: 'FOSTE DERROTADO PELO ZELADOR',
     retryFight: 'Tentar Luta Novamente',
-    controlsHint: 'A/D Mover · W Saltar · S Defender · J Soco · K Chute · L Especial (50%+)',
+    controlsHint: 'A/D Mover · duplo toque para arrancar · W Saltar · S Defender · J Soco · K Chute · L Especial (50%+)',
     punchBtn: 'SOCO',
     kickBtn: 'CHUTE',
     specialBtn: 'ESPECIAL',
@@ -54,7 +54,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VITÓRIA! O ZELADOR FOI PRESO!',
     youLoseMatch: 'VOCÊ FOI DERROTADO PELO ZELADOR',
     retryFight: 'Tentar Luta Novamente',
-    controlsHint: 'A/D Mover · W Pular · S Defender · J Soco · K Chute · L Especial (50%+)',
+    controlsHint: 'A/D Mover · toque duplo para arrancar · W Pular · S Defender · J Soco · K Chute · L Especial (50%+)',
     punchBtn: 'SOCO',
     kickBtn: 'CHUTE',
     specialBtn: 'ESPECIAL',
@@ -72,7 +72,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: '¡VICTORIA! ¡EL CONSERJE FUE ARRESTADO!',
     youLoseMatch: 'FUISTE DERROTADO POR EL CONSERJE',
     retryFight: 'Reintentar Combate',
-    controlsHint: 'A/D Mover · W Saltar · S Bloquear · J Puño · K Patada · L Especial (50%+)',
+    controlsHint: 'A/D Mover · doble toque para avanzar rápido · W Saltar · S Bloquear · J Puño · K Patada · L Especial (50%+)',
     punchBtn: 'PUÑO',
     kickBtn: 'PATADA',
     specialBtn: 'ESPECIAL',
@@ -90,7 +90,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VICTOIRE ! LE CONCIERGE EST ARRÊTÉ !',
     youLoseMatch: 'VOUS AVEZ ÉTÉ VAINCU PAR LE CONCIERGE',
     retryFight: 'Rejouer le Combat',
-    controlsHint: 'A/D Bouger · W Sauter · S Parer · J Poing · K Pied · L Spécial (50%+)',
+    controlsHint: 'A/D Bouger · double impulsion pour foncer · W Sauter · S Parer · J Poing · K Pied · L Spécial (50%+)',
     punchBtn: 'POING',
     kickBtn: 'PIED',
     specialBtn: 'SPÉCIAL',
@@ -108,7 +108,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VICTORY! THE JANITOR IS ARRESTED!',
     youLoseMatch: 'DEFEATED BY THE JANITOR',
     retryFight: 'Retry Fight',
-    controlsHint: 'A/D Move · W Jump · S Block · J Punch · K Kick · L Special (50%+)',
+    controlsHint: 'A/D Move · double-tap to dash · W Jump · S Block · J Punch · K Kick · L Special (50%+)',
     punchBtn: 'PUNCH',
     kickBtn: 'KICK',
     specialBtn: 'SPECIAL',
@@ -126,7 +126,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: 'VITTORIA! IL BIDELLO È STATO ARRESTATO!',
     youLoseMatch: 'SCONFITTO DAL BIDELLO',
     retryFight: 'Riprova Scontro',
-    controlsHint: 'A/D Muovi · W Salta · S Para · J Pugno · K Calcio · L Speciale (50%+)',
+    controlsHint: 'A/D Muovi · doppio tocco per scattare · W Salta · S Para · J Pugno · K Calcio · L Speciale (50%+)',
     punchBtn: 'PUGNO',
     kickBtn: 'CALCIO',
     specialBtn: 'SPECIALE',
@@ -144,7 +144,7 @@ const FIGHTER_COPY: Record<Language, FighterCopy> = {
     youWinMatch: '胜利！校工已被警方逮捕！',
     youLoseMatch: '你被校工击败了',
     retryFight: '重新挑战',
-    controlsHint: 'A/D 移动 · W 跳跃 · S 防御 · J 轻拳 · K 重踢 · L 必杀技（50%+）',
+    controlsHint: 'A/D 移动 · 双击方向冲刺 · W 跳跃 · S 防御 · J 轻拳 · K 重踢 · L 必杀技（50%+）',
     punchBtn: '拳击',
     kickBtn: '重踢',
     specialBtn: '必杀',
@@ -165,6 +165,7 @@ interface SawFighterModalProps {
 type FighterStateKind =
   | 'idle'
   | 'walk'
+  | 'dash'
   | 'jump'
   | 'block'
   | 'punch'
@@ -210,6 +211,9 @@ interface Spark {
 
 const ARENA_W = 860;
 const ARENA_H = 400;
+// Render at 2x the logical canvas resolution for sharper HD presentation on
+// high-density screens while keeping combat physics and layout coordinates unchanged.
+const ARENA_RENDER_SCALE = 2;
 const GROUND_Y = 330;
 
 export const SawFighterModal: React.FC<SawFighterModalProps> = ({
@@ -222,7 +226,7 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
 }) => {
   const copy = FIGHTER_COPY[language] ?? FIGHTER_COPY['pt-PT'];
   const { layout } = useViewportLayout();
-  const ds = useDualScreen();
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const touchRef = useRef({
@@ -287,6 +291,11 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    // Keep all fighter positions in logical arena units, but paint into a 2x
+    // backing store so sprites, particles, and HUD artwork stay crisp on HD displays.
+    canvas.width = ARENA_W * ARENA_RENDER_SCALE;
+    canvas.height = ARENA_H * ARENA_RENDER_SCALE;
+    ctx.scale(ARENA_RENDER_SCALE, ARENA_RENDER_SCALE);
 
     const bossMaxHp = difficulty === 'nightmare' ? 160 : difficulty === 'hard' ? 145 : 130;
     const bossDmgScale = difficulty === 'nightmare' ? 1.25 : difficulty === 'hard' ? 1.12 : 1.0;
@@ -338,6 +347,11 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
     let comboTimer = 0;
     let shakeTimer = 0;
     let aiCooldown = 0.7;
+    let dashCooldown = 0;
+    let lastDashTapLeft = Number.NEGATIVE_INFINITY;
+    let lastDashTapRight = Number.NEGATIVE_INFINITY;
+    let prevMoveLeft = false;
+    let prevMoveRight = false;
     let prevPunchPressed = false;
     let prevKickPressed = false;
     let prevSpecialPressed = false;
@@ -379,134 +393,147 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
       soundEngine.playFightSpecial();
     };
 
-    const drawFighter = (
-      u: FighterUnit,
-      isBoss: boolean,
-      timeSec: number
-    ) => {
+    const drawFighter = (u: FighterUnit, isBoss: boolean, timeSec: number) => {
       ctx.save();
       ctx.translate(u.x, u.y);
-
-      // Ground shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.48)';
+      ctx.fillStyle = 'rgba(0,0,0,0.52)';
       ctx.beginPath();
-      ctx.ellipse(0, 4, 28, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 3, isBoss ? 35 : 31, 8, 0, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.scale(u.facing, 1);
-      if (u.state === 'ko') {
-        ctx.translate(0, -14);
-        ctx.rotate(-Math.PI / 2);
-      }
-
-      const bob = u.state === 'idle' ? Math.sin(timeSec * 6) * 2 : 0;
-      const walkSwing = u.state === 'walk' ? Math.sin(timeSec * 16) * 10 : 0;
-      const isHitFlash = u.flashTimer > 0 && Math.floor(u.flashTimer * 25) % 2 === 0;
-
-      // Legs
-      ctx.lineCap = 'round';
-      ctx.lineWidth = isBoss ? 11 : 9;
-      ctx.strokeStyle = isHitFlash ? '#ffffff' : isBoss ? '#1f2937' : '#1e293b';
-
-      // Back leg
-      ctx.beginPath();
-      ctx.moveTo(-7, -34 + bob);
-      ctx.lineTo(-14 - walkSwing * 0.6, -2);
-      ctx.stroke();
-
-      // Front leg (or Kick extension!)
-      ctx.beginPath();
-      ctx.moveTo(7, -34 + bob);
-      if (u.state === 'kick') {
-        ctx.lineTo(48, -42);
-      } else {
-        ctx.lineTo(13 + walkSwing * 0.6, -2);
-      }
-      ctx.stroke();
-
-      // Torso
-      ctx.fillStyle = isHitFlash
-        ? '#ffffff'
-        : isBoss
-          ? '#7f1d1d'
-          : gender === 'female'
-            ? '#312e81'
-            : '#1d4ed8';
-      ctx.fillRect(-15, -74 + bob, 30, 42);
-
-      // Boss janitor overalls straps / Protagonist school tie
-      if (isBoss) {
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(-13, -72 + bob, 6, 38);
-        ctx.fillRect(7, -72 + bob, 6, 38);
-      } else {
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(2, -72 + bob, 5, 22);
-      }
-
-      // Head
-      ctx.fillStyle = isHitFlash ? '#ffffff' : isBoss ? '#d6c3b3' : '#f3d3b8';
-      ctx.beginPath();
-      ctx.arc(0, -88 + bob, 13, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Hair / Cap / Headband
-      if (isBoss) {
-        // Janitor peaked cap + grim eyes
-        ctx.fillStyle = '#18181b';
-        ctx.fillRect(-14, -101 + bob, 28, 7);
-        ctx.fillRect(-4, -96 + bob, 22, 4);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(4, -90 + bob, 5, 3);
-      } else {
-        ctx.fillStyle = gender === 'female' ? '#451a03' : '#18181b';
-        ctx.beginPath();
-        ctx.arc(-1, -92 + bob, 13, Math.PI, Math.PI * 2);
-        ctx.fill();
-        if (gender === 'female') {
-          ctx.fillRect(-15, -92 + bob, 8, 22);
-        }
-        // Fighting headband
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(-13, -95 + bob, 26, 4);
-      }
-
-      // Front Arm (Guard / Punch / Special / Wrench!)
-      ctx.strokeStyle = isHitFlash ? '#ffffff' : isBoss ? '#cbd5e1' : '#f3d3b8';
-      ctx.lineWidth = isBoss ? 9 : 8;
-      ctx.beginPath();
-      ctx.moveTo(6, -66 + bob);
-      if (u.state === 'block') {
-        ctx.lineTo(18, -78 + bob);
-      } else if (u.state === 'punch') {
-        ctx.lineTo(44, -68 + bob);
-      } else if (u.state === 'special') {
-        ctx.lineTo(36, -64 + bob);
-      } else {
-        ctx.lineTo(18, -56 + bob);
-      }
-      ctx.stroke();
-
-      // Boss weapon / Saw-Wrench on strike
-      if (isBoss && (u.state === 'punch' || u.state === 'special')) {
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(34, -74 + bob, 20, 6);
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(54, -71 + bob, 7, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Block shield aura
-      if (u.state === 'block') {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+      if (u.state === 'ko') { ctx.translate(0, -12); ctx.rotate(-Math.PI / 2); }
+      if (u.state === 'dash') {
+        const trailAlpha = Math.min(0.5, Math.max(0.12, u.stateTimer * 2.8));
+        ctx.strokeStyle = isBoss ? `rgba(248,113,113,${trailAlpha})` : `rgba(125,211,252,${trailAlpha})`;
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(16, -64 + bob, 28, -Math.PI * 0.45, Math.PI * 0.45);
-        ctx.stroke();
+        for (let streak = 0; streak < 3; streak++) {
+          const y = -20 - streak * 14;
+          ctx.beginPath();
+          ctx.moveTo(-28 - streak * 7, y);
+          ctx.lineTo(-48 - streak * 9, y - 2);
+          ctx.stroke();
+        }
       }
 
+      const bob = u.state === 'idle' ? Math.sin(timeSec * 5.8) * 1.8 : u.state === 'dash' ? Math.sin(timeSec * 42) * 1.2 : 0;
+      const stride = u.state === 'walk' || u.state === 'dash' ? Math.sin(timeSec * (u.state === 'dash' ? 34 : 15)) * (u.state === 'dash' ? 12 : 8) : 0;
+      const hitFlash = u.flashTimer > 0 && Math.floor(u.flashTimer * 28) % 2 === 0;
+      const skinTop = isBoss ? '#e2c9b8' : '#f4d2b8';
+      const skinShade = isBoss ? '#8c6a60' : '#a76f5f';
+      const suitTop = isBoss ? '#475569' : gender === 'female' ? '#6366a1' : '#3b82f6';
+      const suitShade = isBoss ? '#111827' : gender === 'female' ? '#1e1b4b' : '#172554';
+      const limb = (x1: number, y1: number, x2: number, y2: number, width: number, color: string | CanvasGradient, highlight: string | CanvasGradient) => {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.strokeStyle = highlight;
+        ctx.lineWidth = Math.max(1.4, width * 0.22);
+        ctx.beginPath(); ctx.moveTo(x1 - width * 0.19, y1); ctx.lineTo(x2 - width * 0.19, y2); ctx.stroke();
+      };
+      const roundedBox = (x: number, y: number, w: number, h: number, r: number) => {
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+      };
+
+      // Rear leg and back arm are painted first for a layered, readable fighting stance.
+      const trouserGrad = ctx.createLinearGradient(-20, -35, 20, 0);
+      trouserGrad.addColorStop(0, isBoss ? '#334155' : '#1e293b');
+      trouserGrad.addColorStop(0.55, isBoss ? '#111827' : '#172554');
+      trouserGrad.addColorStop(1, '#080b12');
+      limb(-7, -35 + bob, -15 - stride * 0.55, -2, 15, trouserGrad, 'rgba(203,213,225,.22)');
+      limb(-9, -68 + bob, -25, -49 + bob, 10, isBoss ? '#334155' : '#263b66', 'rgba(255,255,255,.18)');
+      roundedBox(-27, -54 + bob, 10, 12, 4);
+
+      // Shoes, shin highlights and fabric seams.
+      const shoeGrad = ctx.createLinearGradient(-10, 0, 16, 0);
+      shoeGrad.addColorStop(0, '#111827'); shoeGrad.addColorStop(.6, '#374151'); shoeGrad.addColorStop(1, '#090b10');
+      ctx.fillStyle = shoeGrad;
+      ctx.beginPath(); ctx.moveTo(-23 - stride * .25, -5); ctx.lineTo(-7 - stride * .25, -5); ctx.lineTo(-1 - stride * .25, 1); ctx.quadraticCurveTo(-10 - stride * .25, 6, -27 - stride * .25, 2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(226,232,240,.34)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-19, -3); ctx.lineTo(-7, -3); ctx.stroke();
+
+      // Forward leg (extends into a proper kick pose).
+      if (u.state === 'kick') {
+        limb(7, -35 + bob, 39, -40, 15, trouserGrad, 'rgba(203,213,225,.25)');
+        limb(35, -40, 51, -41, 10, skinTop, 'rgba(255,255,255,.25)');
+        ctx.fillStyle = shoeGrad; roundedBox(46, -47, 19, 12, 5);
+      } else {
+        limb(7, -35 + bob, 13 + stride * .55, -2, 15, trouserGrad, 'rgba(203,213,225,.25)');
+        ctx.fillStyle = shoeGrad; roundedBox(7 + stride * .55, -5, 24, 8, 4);
+        ctx.strokeStyle = 'rgba(226,232,240,.32)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(12 + stride * .55, -3); ctx.lineTo(26 + stride * .55, -3); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(226,232,240,.22)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-13, -29 + bob); ctx.lineTo(-17 - stride * .4, -8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(7, -29 + bob); ctx.lineTo(11 + stride * .4, -8); ctx.stroke();
+
+      // Sculpted uniform silhouette with cloth shading and directional highlights.
+      const coat = ctx.createLinearGradient(-18, -77, 17, -36);
+      coat.addColorStop(0, hitFlash ? '#fff' : suitTop);
+      coat.addColorStop(.48, hitFlash ? '#ddd' : isBoss ? '#7f1d1d' : suitTop);
+      coat.addColorStop(1, hitFlash ? '#aaa' : suitShade);
+      ctx.fillStyle = coat;
+      ctx.beginPath();
+      ctx.moveTo(-11, -75 + bob); ctx.quadraticCurveTo(-19, -73 + bob, -20, -63 + bob);
+      ctx.lineTo(-16, -40 + bob); ctx.quadraticCurveTo(0, -33 + bob, 16, -40 + bob);
+      ctx.lineTo(20, -64 + bob); ctx.quadraticCurveTo(18, -73 + bob, 10, -75 + bob);
+      ctx.lineTo(5, -78 + bob); ctx.lineTo(-6, -78 + bob); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = hitFlash ? '#fff' : 'rgba(226,232,240,.42)'; ctx.lineWidth = 1.5; ctx.stroke();
+      // Collar, lapels, seam lines and the character's signature uniform details.
+      ctx.fillStyle = isBoss ? '#cbd5e1' : '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(-8, -74 + bob); ctx.lineTo(0, -63 + bob); ctx.lineTo(7, -75 + bob); ctx.lineTo(2, -78 + bob); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(-13, -65 + bob); ctx.lineTo(-9, -42 + bob); ctx.moveTo(12, -65 + bob); ctx.lineTo(9, -43 + bob); ctx.stroke();
+      if (isBoss) {
+        ctx.fillStyle = '#1f2937'; roundedBox(-11, -72 + bob, 6, 31, 2); roundedBox(5, -72 + bob, 6, 31, 2);
+        ctx.fillStyle = '#d6a951'; roundedBox(-2, -56 + bob, 9, 5, 1);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(-14, -46 + bob, 4, .2, Math.PI * 1.8); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.moveTo(-2, -67 + bob); ctx.lineTo(5, -67 + bob); ctx.lineTo(7, -49 + bob); ctx.lineTo(2, -44 + bob); ctx.lineTo(-2, -50 + bob); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, -55 + bob, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Front arm changes pose naturally with punch, guard, special and idle states.
+      limb(12, -68 + bob, 24, -53 + bob, 10, hitFlash ? '#fff' : isBoss ? '#cbd5e1' : skinTop, 'rgba(255,255,255,.3)');
+      let handX = 25, handY = -51 + bob;
+      if (u.state === 'block') { handX = 11; handY = -85 + bob; }
+      else if (u.state === 'punch') { handX = 45; handY = -67 + bob; }
+      else if (u.state === 'special') { handX = 38; handY = -77 + bob; }
+      limb(12, -67 + bob, handX, handY, 10, hitFlash ? '#fff' : isBoss ? '#94a3b8' : skinTop, 'rgba(255,255,255,.34)');
+      ctx.fillStyle = isBoss ? '#303a48' : '#7f1d1d';
+      ctx.beginPath(); ctx.arc(handX, handY, 6.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.48)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(handX - 1, handY - 1, 4.3, Math.PI * 1.1, Math.PI * 1.8); ctx.stroke();
+      if (u.state === 'block') {
+        ctx.strokeStyle = 'rgba(56,189,248,.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(7, -65 + bob, 30, -Math.PI * .5, Math.PI * .5); ctx.stroke();
+      }
+
+      // Head, facial planes, eyes, hair and a worn janitor cap/headband.
+      ctx.fillStyle = hitFlash ? '#fff' : skinTop;
+      ctx.beginPath(); ctx.ellipse(0, -88 + bob, 11.2, 13.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = skinShade; ctx.globalAlpha = .45; ctx.beginPath(); ctx.ellipse(5, -86 + bob, 4, 8, -.15, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(58,35,35,.72)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-6, -89 + bob); ctx.lineTo(-2, -90 + bob); ctx.moveTo(3, -90 + bob); ctx.lineTo(7, -89 + bob); ctx.stroke();
+      ctx.fillStyle = isBoss ? '#b91c1c' : '#111827'; ctx.beginPath(); ctx.arc(-3, -87 + bob, 1.25, 0, Math.PI * 2); ctx.arc(4, -87 + bob, 1.25, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(51,31,31,.85)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(0, -86 + bob); ctx.lineTo(-1, -81 + bob); ctx.lineTo(2, -81 + bob); ctx.stroke();
+      ctx.strokeStyle = 'rgba(79,39,39,.8)'; ctx.beginPath(); ctx.moveTo(-3, -77 + bob); ctx.quadraticCurveTo(1, -75 + bob, 4, -78 + bob); ctx.stroke();
+      if (isBoss) {
+        ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.ellipse(0, -98 + bob, 12, 5, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillRect(-12, -99 + bob, 24, 4); ctx.fillRect(-2, -96 + bob, 19, 3);
+        ctx.fillStyle = '#d6a951'; ctx.fillRect(1, -98 + bob, 4, 2);
+        ctx.strokeStyle = '#374151'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-5, -81 + bob); ctx.quadraticCurveTo(0, -84 + bob, 6, -81 + bob); ctx.stroke();
+      } else {
+        ctx.fillStyle = gender === 'female' ? '#3f241c' : '#17191f';
+        ctx.beginPath(); ctx.arc(-1, -91 + bob, 12, Math.PI, Math.PI * 2); ctx.fill();
+        if (gender === 'female') { ctx.beginPath(); ctx.moveTo(-10, -90 + bob); ctx.quadraticCurveTo(-18, -75 + bob, -12, -67 + bob); ctx.lineTo(-7, -72 + bob); ctx.lineTo(-7, -89 + bob); ctx.fill(); }
+        ctx.fillStyle = '#991b1b'; roundedBox(-11, -96 + bob, 22, 3, 1);
+      }
+
+      // Metal wrench/saw guard catches the light on the boss's attack frames.
+      if (isBoss && (u.state === 'punch' || u.state === 'special')) {
+        const metal = ctx.createLinearGradient(30, -78, 58, -67); metal.addColorStop(0, '#e2e8f0'); metal.addColorStop(.45, '#64748b'); metal.addColorStop(1, '#f8fafc');
+        ctx.fillStyle = metal; ctx.fillRect(handX + 1, handY - 3, 22, 6);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(handX + 23, handY, 7, -.9, .9); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(handX + 23, handY - 7); ctx.lineTo(handX + 29, handY - 10); ctx.moveTo(handX + 23, handY + 7); ctx.lineTo(handX + 29, handY + 10); ctx.stroke();
+      }
       ctx.restore();
     };
 
@@ -571,6 +598,15 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
           const punchEdge = wantPunch && !prevPunchPressed;
           const kickEdge = wantKick && !prevKickPressed;
           const specialEdge = wantSpecial && !prevSpecialPressed;
+          const moveLeftEdge = moveLeft && !prevMoveLeft;
+          const moveRightEdge = moveRight && !prevMoveRight;
+          prevMoveLeft = moveLeft;
+          prevMoveRight = moveRight;
+          dashCooldown = Math.max(0, dashCooldown - dt);
+          const dashLeft = moveLeftEdge && timeSec - lastDashTapLeft <= 0.24 && dashCooldown <= 0;
+          const dashRight = moveRightEdge && timeSec - lastDashTapRight <= 0.24 && dashCooldown <= 0;
+          if (moveLeftEdge) lastDashTapLeft = timeSec;
+          if (moveRightEdge) lastDashTapRight = timeSec;
           prevPunchPressed = wantPunch;
           prevKickPressed = wantKick;
           prevSpecialPressed = wantSpecial;
@@ -594,6 +630,7 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
             player.state === 'punch' ||
             player.state === 'kick' ||
             player.state === 'special' ||
+            player.state === 'dash' ||
             player.state === 'hit' ||
             player.state === 'ko';
 
@@ -623,6 +660,14 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
               player.stateTimer = 0.22;
               player.hitRegistered = false;
               player.vx = player.facing * 45;
+            } else if ((dashLeft || dashRight) && player.y >= GROUND_Y) {
+              const dashDirection = dashLeft ? -1 : 1;
+              player.state = 'dash';
+              player.stateTimer = 0.16;
+              player.vx = dashDirection * 450;
+              player.hitRegistered = false;
+              dashCooldown = 0.42;
+              addSparks(player.x - dashDirection * 22, player.y - 5, '#7dd3fc', 5);
             } else if (wantBlock && player.y >= GROUND_Y) {
               player.state = 'block';
               player.vx = 0;
@@ -860,6 +905,31 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
+      // Layered industrial gym depth: steel uprights, dusty high windows and focused stage lights.
+      const coolBeam = ctx.createRadialGradient(ARENA_W * 0.22, 90, 8, ARENA_W * 0.22, 90, 250);
+      coolBeam.addColorStop(0, 'rgba(125,211,252,.19)');
+      coolBeam.addColorStop(1, 'rgba(125,211,252,0)');
+      ctx.fillStyle = coolBeam; ctx.fillRect(0, 0, ARENA_W, 290);
+      const redBeam = ctx.createRadialGradient(ARENA_W * 0.78, 75, 6, ARENA_W * 0.78, 75, 240);
+      redBeam.addColorStop(0, 'rgba(239,68,68,.2)'); redBeam.addColorStop(1, 'rgba(239,68,68,0)');
+      ctx.fillStyle = redBeam; ctx.fillRect(0, 0, ARENA_W, 290);
+      [34, 286, 574, 826].forEach((x, i) => {
+        const panel = ctx.createLinearGradient(x, 0, x + 11, 0);
+        panel.addColorStop(0, '#10151c'); panel.addColorStop(.5, i % 2 ? '#34313a' : '#263340'); panel.addColorStop(1, '#080a0f');
+        ctx.fillStyle = panel; ctx.fillRect(x, 0, 11, GROUND_Y - 18);
+        ctx.fillStyle = 'rgba(148,163,184,.12)'; ctx.fillRect(x + 2, 40, 7, 96);
+      });
+      ctx.strokeStyle = 'rgba(148,163,184,.16)'; ctx.lineWidth = 1;
+      for (let y = 54; y < GROUND_Y - 26; y += 44) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA_W, y); ctx.stroke();
+      }
+      [126, ARENA_W - 126].forEach((x, i) => {
+        ctx.fillStyle = i ? 'rgba(248,113,113,.5)' : 'rgba(186,230,253,.46)';
+        ctx.shadowColor = i ? '#ef4444' : '#7dd3fc'; ctx.shadowBlur = 20;
+        ctx.fillRect(x - 32, 26, 64, 5); ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x - 25, 27, 50, 1);
+      });
+
       // Siren glow
       const pulse = 0.14 + Math.sin(timeSec * 5) * 0.08;
       ctx.fillStyle = `rgba(220, 38, 38, ${pulse})`;
@@ -877,12 +947,19 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
         ctx.stroke();
       });
 
-      // Saw Puppet watching on center monitor
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(ARENA_W / 2 - 42, 120, 84, 58);
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(ARENA_W / 2 - 42, 120, 84, 58);
+      // Convincing old CRT monitor with glass reflection and a tiny puppet feed.
+      const mx = ARENA_W / 2 - 56;
+      const monitorShell = ctx.createLinearGradient(mx, 116, mx + 112, 180);
+      monitorShell.addColorStop(0, '#39404a'); monitorShell.addColorStop(.18, '#171a20'); monitorShell.addColorStop(.82, '#0b0d12'); monitorShell.addColorStop(1, '#42404a');
+      ctx.fillStyle = monitorShell; ctx.fillRect(mx, 116, 112, 70);
+      ctx.strokeStyle = 'rgba(226,232,240,.46)'; ctx.lineWidth = 2; ctx.strokeRect(mx + 1, 117, 110, 68);
+      const screen = ctx.createLinearGradient(0, 126, 0, 170);
+      screen.addColorStop(0, '#12312c'); screen.addColorStop(.5, '#071916'); screen.addColorStop(1, '#020806');
+      ctx.fillStyle = screen; ctx.fillRect(mx + 10, 124, 92, 48);
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.4; ctx.strokeRect(mx + 10, 124, 92, 48);
+      ctx.fillStyle = 'rgba(52,211,153,.16)';
+      for (let y = 128; y < 169; y += 5) ctx.fillRect(mx + 12, y, 88, 1);
+      ctx.fillStyle = 'rgba(226,232,240,.12)'; ctx.beginPath(); ctx.moveTo(mx + 13, 126); ctx.lineTo(mx + 49, 126); ctx.lineTo(mx + 24, 170); ctx.lineTo(mx + 13, 170); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#f4f4f5';
       ctx.beginPath();
       ctx.arc(ARENA_W / 2, 146, 14, 0, Math.PI * 2);
@@ -894,14 +971,23 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
       ctx.fill();
 
       // Concrete workshop floor
-      ctx.fillStyle = '#141118';
+      const floorGrad = ctx.createLinearGradient(0, GROUND_Y, 0, ARENA_H);
+      floorGrad.addColorStop(0, '#30282a'); floorGrad.addColorStop(.22, '#1c1a20'); floorGrad.addColorStop(1, '#08090d');
+      ctx.fillStyle = floorGrad;
       ctx.fillRect(0, GROUND_Y, ARENA_W, ARENA_H - GROUND_Y);
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, GROUND_Y);
-      ctx.lineTo(ARENA_W, GROUND_Y);
-      ctx.stroke();
+      ctx.strokeStyle = 'rgba(148,163,184,.16)'; ctx.lineWidth = 1;
+      for (let i = -4; i <= 12; i++) {
+        ctx.beginPath(); ctx.moveTo(ARENA_W / 2 + i * 60, GROUND_Y); ctx.lineTo(ARENA_W / 2 + i * 125, ARENA_H); ctx.stroke();
+      }
+      for (let y = GROUND_Y + 15; y < ARENA_H; y += 18) {
+        ctx.strokeStyle = `rgba(148,163,184,${0.1 - (y - GROUND_Y) * 0.00022})`;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA_W, y); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(248,113,113,.82)'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 12; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(ARENA_W, GROUND_Y); ctx.stroke(); ctx.shadowBlur = 0;
+      const floorGlow = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 45);
+      floorGlow.addColorStop(0, 'rgba(239,68,68,.18)'); floorGlow.addColorStop(1, 'rgba(239,68,68,0)');
+      ctx.fillStyle = floorGlow; ctx.fillRect(0, GROUND_Y, ARENA_W, 45);
 
       // Draw fighters
       drawFighter(boss, true, timeSec);
@@ -995,7 +1081,7 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
 
   const pPct = Math.max(0, Math.min(100, (hudState.pHp / hudState.pMaxHp) * 100));
   const bPct = Math.max(0, Math.min(100, (hudState.bHp / hudState.bMaxHp) * 100));
-  const maxW = layout === 'pc' && !ds.active ? 'max-w-4xl' : 'max-w-2xl';
+  const maxW = 'max-w-2xl';
 
   return (
     <div className="fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
@@ -1070,9 +1156,10 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
         <div className="relative w-full aspect-[860/400] bg-black border border-[#302029] overflow-hidden">
           <canvas
             ref={canvasRef}
-            width={ARENA_W}
-            height={ARENA_H}
+            width={ARENA_W * ARENA_RENDER_SCALE}
+            height={ARENA_H * ARENA_RENDER_SCALE}
             className="w-full h-full block"
+            aria-label="High-definition 2D fighting arena"
           />
 
           {matchStatus === 'lost' && (

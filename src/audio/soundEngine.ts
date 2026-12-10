@@ -15,6 +15,7 @@ class SoundEngine {
   private musicIsIllusion = false;
   private musicStepIdx = 0;
   private lastHeartbeatAt = 0;
+  private lastLilyBreathAt = 0;
   private lastFootstepAt = 0;
   private lastStalkerStepAt = 0;
 
@@ -715,6 +716,47 @@ class SoundEngine {
     });
   }
 
+  /** Plays one slow, close-mic inhale/exhale while the janitor's ghost is nearby. */
+  public updateLilyBreathing(proximity: number) {
+    const level = Math.max(0, Math.min(1, proximity));
+    if (level < 0.12) return;
+    const nowMs = performance.now();
+    const interval = 2700 - level * 330;
+    if (nowMs - this.lastLilyBreathAt < interval) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.lastLilyBreathAt = nowMs;
+
+    const now = ctx.currentTime;
+    const duration = 2.05;
+    const sampleCount = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < sampleCount; index++) {
+      samples[index] = (Math.random() * 2 - 1) * (0.72 + Math.random() * 0.28);
+    }
+    const breath = ctx.createBufferSource();
+    breath.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(460 - level * 110, now);
+    filter.Q.setValueAtTime(0.62, now);
+    const gain = ctx.createGain();
+    const peak = (0.035 + level * 0.12) * this.volume;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.42);
+    gain.gain.linearRampToValueAtTime(peak * 0.12, now + 0.88);
+    gain.gain.linearRampToValueAtTime(0.0001, now + 1.08);
+    gain.gain.linearRampToValueAtTime(peak * 0.66, now + 1.43);
+    gain.gain.linearRampToValueAtTime(peak * 0.44, now + 1.7);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    breath.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    breath.start(now);
+    breath.stop(now + duration + 0.02);
+  }
+
   public playChaseSting() {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -924,6 +966,106 @@ class SoundEngine {
     });
   }
 
+  // --- CRISHDOOM: procedural retro shooter sound effects ---
+  private playCrishTone(startHz: number, endHz: number, duration: number, wave: OscillatorType, level: number) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(Math.max(1, startHz), now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(1, endHz), now + duration);
+    gain.gain.setValueAtTime(Math.max(0.001, level * this.volume), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
+  }
+
+  private playCrishNoise(duration: number, level: number, cutoff: number, resonance = 0.7) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    source.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = cutoff;
+    filter.Q.value = resonance;
+    gain.gain.setValueAtTime(Math.max(0.001, level * this.volume), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(now);
+    source.stop(now + duration + 0.01);
+  }
+
+  public playCrishShot(weaponLevel: number) {
+    const multiplier = weaponLevel === 0 ? 1 : weaponLevel === 1 ? 1.7 : 2.2;
+    this.playCrishTone(weaponLevel === 0 ? 220 : 125, 48, weaponLevel === 2 ? 0.24 : 0.16, 'sawtooth', 0.12 * multiplier);
+    this.playCrishNoise(weaponLevel === 0 ? 0.045 : 0.11, 0.075 * multiplier, weaponLevel === 0 ? 1500 : 760);
+  }
+
+  public playCrishDryFire() {
+    this.playCrishTone(620, 180, 0.055, 'square', 0.045);
+  }
+
+  public playCrishEnemyAttack(kind: string) {
+    const base = kind === 'keeper' ? 78 : kind === 'witch' ? 410 : kind === 'demon' ? 105 : 190;
+    this.playCrishTone(base, base * 0.52, kind === 'keeper' ? 0.32 : 0.2, kind === 'witch' ? 'sawtooth' : 'triangle', 0.08);
+    if (kind === 'witch' || kind === 'keeper') this.playCrishNoise(0.12, 0.035, 980);
+  }
+
+  public playCrishEnemyHit(kind: string) {
+    this.playCrishTone(kind === 'keeper' ? 155 : 280, kind === 'keeper' ? 54 : 90, 0.11, 'square', 0.075);
+    this.playCrishNoise(0.055, 0.05, 1250);
+  }
+
+  public playCrishDoor(open: boolean) {
+    this.playCrishTone(open ? 190 : 125, open ? 48 : 63, open ? 0.52 : 0.18, 'triangle', open ? 0.11 : 0.07);
+    this.playCrishNoise(open ? 0.38 : 0.08, open ? 0.055 : 0.035, open ? 520 : 340);
+  }
+
+  public playCrishSecret() {
+    this.playCrishTone(720, 185, 0.42, 'sine', 0.075);
+    this.playCrishNoise(0.3, 0.035, 1450);
+  }
+
+  public playCrishPickup(kind: string) {
+    if (kind === 'goldKey') {
+      [523.25, 659.25, 987.77].forEach((frequency, index) =>
+        this.playCrishTone(frequency, frequency * 1.02, 0.2, 'triangle', 0.085 / (index + 1))
+      );
+    } else {
+      const base = kind === 'health' ? 430 : kind === 'armor' ? 290 : kind === 'shotgun' ? 520 : kind === 'superShotgun' ? 660 : 760;
+      this.playCrishTone(base, base * 1.45, 0.16, 'square', 0.065);
+    }
+  }
+
+  public playCrishKeyDrop() {
+    this.playCrishTone(980, 245, 0.28, 'sine', 0.09);
+    this.playCrishNoise(0.14, 0.035, 2200);
+  }
+
+  public playCrishVictory() {
+    [392, 523.25, 659.25, 783.99].forEach((frequency, index) =>
+      this.playCrishTone(frequency, frequency, 0.42, 'triangle', 0.075 / (index * 0.3 + 1))
+    );
+  }
+
+  public playCrishDeath() {
+    this.playCrishTone(210, 38, 0.85, 'sawtooth', 0.11);
+    this.playCrishNoise(0.48, 0.045, 520);
+  }
+
   // --- MINIGAME 1: KART 3D REALISTIC ENGINE & RACING AUDIO ---
   private kartAudioActive = false;
   private kartMasterGain: GainNode | null = null;
@@ -935,6 +1077,9 @@ class SoundEngine {
   private kartScreechSrc: AudioBufferSourceNode | null = null;
   private kartScreechGain: GainNode | null = null;
   private kartScreechFilter: BiquadFilterNode | null = null;
+  private kartRoadNoiseSrc: AudioBufferSourceNode | null = null;
+  private kartRoadNoiseGain: GainNode | null = null;
+  private kartRoadNoiseFilter: BiquadFilterNode | null = null;
   private lastCurbAt = 0;
 
   public startKartAudio() {
@@ -1004,10 +1149,25 @@ class SoundEngine {
     screechFilter.connect(screechGain);
     screechGain.connect(master);
 
+    // A softer filtered tyre/road bed gives speed a sense of contact and motion,
+    // while the sharper screech remains reserved for sustained drifts.
+    const roadNoiseSrc = ctx.createBufferSource();
+    roadNoiseSrc.buffer = noiseBuf;
+    roadNoiseSrc.loop = true;
+    const roadNoiseFilter = ctx.createBiquadFilter();
+    roadNoiseFilter.type = 'lowpass';
+    roadNoiseFilter.frequency.value = 280;
+    const roadNoiseGain = ctx.createGain();
+    roadNoiseGain.gain.value = 0.0001;
+    roadNoiseSrc.connect(roadNoiseFilter);
+    roadNoiseFilter.connect(roadNoiseGain);
+    roadNoiseGain.connect(master);
+
     oscMain.start();
     oscSub.start();
     oscHarm.start();
     screechSrc.start();
+    roadNoiseSrc.start();
 
     master.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.9 * this.volume), ctx.currentTime + 0.25);
 
@@ -1020,6 +1180,9 @@ class SoundEngine {
     this.kartScreechSrc = screechSrc;
     this.kartScreechGain = screechGain;
     this.kartScreechFilter = screechFilter;
+    this.kartRoadNoiseSrc = roadNoiseSrc;
+    this.kartRoadNoiseGain = roadNoiseGain;
+    this.kartRoadNoiseFilter = roadNoiseFilter;
     this.kartAudioActive = true;
   }
 
@@ -1057,6 +1220,12 @@ class SoundEngine {
     const screechVol = drift > 0.15 ? drift * 0.07 * this.volume : 0.0001;
     this.kartScreechGain?.gain.setTargetAtTime(screechVol, now, 0.04);
     this.kartScreechFilter?.frequency.setTargetAtTime(1050 + drift * 520, now, 0.05);
+
+    const roadNoiseVol = clampedSpeed > 0.06
+      ? (0.004 + Math.min(1, clampedSpeed) * 0.025) * (1 - drift * 0.28) * this.volume
+      : 0.0001;
+    this.kartRoadNoiseGain?.gain.setTargetAtTime(roadNoiseVol, now, 0.12);
+    this.kartRoadNoiseFilter?.frequency.setTargetAtTime(260 + clampedSpeed * 820, now, 0.12);
   }
 
   public stopKartAudio() {
@@ -1065,6 +1234,7 @@ class SoundEngine {
       this.kartEngineOscSub,
       this.kartEngineOscHarm,
       this.kartScreechSrc,
+      this.kartRoadNoiseSrc,
     ].forEach((node) => {
       if (node) {
         try {
@@ -1078,6 +1248,8 @@ class SoundEngine {
       this.kartEngineGain,
       this.kartScreechFilter,
       this.kartScreechGain,
+      this.kartRoadNoiseFilter,
+      this.kartRoadNoiseGain,
       this.kartMasterGain,
     ].forEach((node) => {
       if (node) {
@@ -1094,6 +1266,9 @@ class SoundEngine {
     this.kartScreechSrc = null;
     this.kartScreechFilter = null;
     this.kartScreechGain = null;
+    this.kartRoadNoiseSrc = null;
+    this.kartRoadNoiseFilter = null;
+    this.kartRoadNoiseGain = null;
     this.kartMasterGain = null;
     this.kartAudioActive = false;
   }
