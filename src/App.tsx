@@ -28,9 +28,11 @@ import {
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import { AchievementsModal } from './components/AchievementsModal';
+import { CreditsScreen, getCreditsCopy } from './components/CreditsScreen';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
 import { DigitalLoreBookScreen } from './components/DigitalLoreBookScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
+import { TimeAparcer1984StoryScreen } from './components/TimeAparcer1984StoryScreen';
 import {
   OfflineIndicator,
   OfflineStatusCard,
@@ -688,6 +690,10 @@ function MainGameApp() {
       setScreen(returnFromOptions);
     } else if (screen === 'MINIGAME_PLAY') {
       setScreen('MINIGAMES_MENU');
+    } else if (screen === 'TIME_APARCER_STORY') {
+      setScreen('MINIGAMES_MENU');
+    } else if (screen === 'CREDITS') {
+      setScreen('MAIN_MENU');
     } else if (screen === 'ENDING' && activeDlcEnding) {
       setActiveDlcEnding(null);
       setRcEndingDiaryRead(false);
@@ -747,6 +753,8 @@ function MainGameApp() {
       screen === 'DLC_MENU' ||
       screen === 'EXTRA_MENU' ||
       screen === 'MINIGAMES_MENU' ||
+      screen === 'TIME_APARCER_STORY' ||
+      screen === 'CREDITS' ||
       screen === 'ENDING' ||
       screen === 'GAME_OVER'
         ? handleBackFromMenu
@@ -1741,6 +1749,18 @@ function MainGameApp() {
           data-gp-item="true"
           onClick={() => {
             soundEngine.playUiClick();
+            setScreen('CREDITS');
+          }}
+          className="min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#171116] hover:bg-[#211820] border border-red-900/50 text-left text-sm font-medium text-zinc-200 transition-colors cursor-pointer flex items-center gap-2"
+        >
+          <Sparkles className="h-4 w-4 text-red-300" />
+          {getCreditsCopy(settings.language).menuLabel}
+        </button>
+
+        <button
+          data-gp-item="true"
+          onClick={() => {
+            soundEngine.playUiClick();
             setReturnFromOptions('MAIN_MENU');
             setScreen('OPTIONS');
           }}
@@ -1861,6 +1881,14 @@ function MainGameApp() {
         )}
       </div>
     );
+  }
+
+  if (screen === 'CREDITS') {
+    return <CreditsScreen language={settings.language} containerRef={menuContainerRef} onBack={() => setScreen('MAIN_MENU')} />;
+  }
+
+  if (screen === 'TIME_APARCER_STORY') {
+    return <TimeAparcer1984StoryScreen language={settings.language} containerRef={menuContainerRef} onBack={() => setScreen('MINIGAMES_MENU')} />;
   }
 
   // The lore book is not mounted or exposed until every campaign is complete.
@@ -2322,12 +2350,14 @@ function MainGameApp() {
     const hub = (
       <MinigamesHub
         t={mt}
+        language={settings.language}
         records={progress.minigameRecords}
         containerRef={menuContainerRef}
         onSelectMinigame={(id: MinigameId) => {
           setActiveMinigame(id);
           setScreen('MINIGAME_PLAY');
         }}
+        onOpenTimeAparcerLore={() => setScreen('TIME_APARCER_STORY')}
         onBack={() => setScreen('MAIN_MENU')}
       />
     );

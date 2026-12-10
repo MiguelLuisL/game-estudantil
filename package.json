@@ -24,7 +24,8 @@
     "validate:world-data": "tsx scripts/validate-world-data.ts",
     "validate:story-start": "node scripts/validate-story-start.mjs",
     "validate:crishdoom": "tsx scripts/validate-crishdoom.ts",
-    "validate:digital-book": "tsx scripts/validate-digital-book.ts"
+    "validate:digital-book": "tsx scripts/validate-digital-book.ts",
+    "validate:game-controls": "tsx scripts/validate-game-controls.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

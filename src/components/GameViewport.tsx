@@ -58,7 +58,6 @@ import {
   isGamepadButtonActive,
   markGamepadActionConsumed,
   readGamepadMoveVector,
-  useAspectFitBox,
 } from '../utils/gamepad';
 import { keyMatchesCode, normalizeInputBindings } from '../utils/controlsConfig';
 import { DialogueBox } from './DialogueBox';
@@ -578,8 +577,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const stageOuterRef = useRef<HTMLDivElement | null>(null);
-  const stageBox16x9 = useAspectFitBox(stageOuterRef, 16 / 9, 0);
   const ct = CHEAT_TRANSLATIONS[settings.language];
   const dlcSetup = useRef(getDlcInitialSetup(dlcChapter, extraChapter, settings.difficulty)).current;
   const savedInit = useRef(
@@ -6472,7 +6469,8 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       }
 
       if (
-        k === 'p' &&
+        k === 't' &&
+        !e.repeat &&
         hasItem('cheat_smartphone') &&
         !simRef.current.ended &&
         !dialogueOpenRef.current &&
@@ -6488,6 +6486,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         !whiteDayPuzzleTrial &&
         !sawFighterOpen
       ) {
+        e.preventDefault();
         soundEngine.playUiClick();
         onSetInventoryOpen(false);
         setSmartphoneOpen((o) => !o);
@@ -6684,26 +6683,29 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               }
             });
 
-            // X (button 2) = Escape Trap QTE or Toggle Smartphone (if unlocked & not overriding sprint)
+            // Select (button 8) = Toggle the Secret Smartphone after it has been found.
+            checkBtn([8], () => {
+              if (
+                hasItem('cheat_smartphone') &&
+                !sim.ended &&
+                !dialogueOpenRef.current &&
+                !pausedRef.current &&
+                !redDiaryOpenRef.current &&
+                !otherSubModalOpenRef.current
+              ) {
+                markGamepadActionConsumed(180);
+                soundEngine.playUiClick();
+                onSetInventoryOpen(false);
+                setSmartphoneOpen((o) => !o);
+              }
+            });
+
+            // X (button 2) = Escape the Nightmare snare when it is not bound to sprint.
             if (gpBinds.sprint !== 2) {
               checkBtn([2], () => {
                 if (sim.trappedBySnare && !dialogueOpenRef.current && !modalOpenRef.current && !pausedRef.current) {
                   markGamepadActionConsumed(120);
                   handleTrapTap();
-                  return;
-                }
-                if (
-                  hasItem('cheat_smartphone') &&
-                  !sim.ended &&
-                  !dialogueOpenRef.current &&
-                  !pausedRef.current &&
-                  !redDiaryOpenRef.current &&
-                  !otherSubModalOpenRef.current
-                ) {
-                  markGamepadActionConsumed(180);
-                  soundEngine.playUiClick();
-                  onSetInventoryOpen(false);
-                  setSmartphoneOpen((o) => !o);
                 }
               });
             }
@@ -8877,19 +8879,14 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
   return (
     <div
-      ref={stageOuterRef}
       className={
         'relative w-full h-[100dvh] bg-[#030305] overflow-hidden flex items-center justify-center'
       }
     >
-      {/* Top Screen (or Centered 16:9 Responsive Stage when Single-Screen) */}
+      {/* Full-viewport game stage adapts to portrait, landscape, tablet, and desktop sizes. */}
       <div
         ref={containerRef}
-        style={
-          stageBox16x9.width && stageBox16x9.height
-              ? { width: stageBox16x9.width, height: stageBox16x9.height }
-              : { width: '100%', height: '100%' }
-        }
+        style={{ width: '100%', height: '100%' }}
         className={
           'relative shrink-0 overflow-hidden flex items-center justify-center bg-[#050507] border border-[#1d1822]'
         }
@@ -9121,10 +9118,11 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                     onSetInventoryOpen(false);
                     setSmartphoneOpen((o) => !o);
                   }}
+                  aria-label={`${ct.openSmartphone} (${settings.controlMode === 'gamepad' ? 'Select' : 'T'})`}
                   className="min-h-[44px] px-2.5 sm:px-3 bg-purple-950/90 hover:bg-purple-900 border border-purple-500/70 text-xs font-semibold text-purple-100 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Smartphone className="w-4 h-4 text-purple-300" />
-                  <span className="hidden lg:inline">{ct.openSmartphone}</span>
+                  <span className="hidden lg:inline">{ct.openSmartphone} ({settings.controlMode === 'gamepad' ? 'Select' : 'T'})</span>
                   {hud.activeCheatCount > 0 && (
                     <span className="font-mono-tabular text-[11px] text-emerald-300">
                       ({hud.activeCheatCount})

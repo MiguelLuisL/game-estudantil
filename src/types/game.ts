@@ -57,6 +57,8 @@ export type ScreenState =
   | 'CHARACTER_SELECT'
   | 'MINIGAMES_MENU'
   | 'MINIGAME_PLAY'
+  | 'TIME_APARCER_STORY'
+  | 'CREDITS'
   | 'DIGITAL_BOOK'
   | 'PLAYING'
   | 'PAUSED'

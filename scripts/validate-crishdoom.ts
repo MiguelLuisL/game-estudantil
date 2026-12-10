@@ -47,5 +47,9 @@ assert(keeper && Math.floor(keeper.x / 64) === 26 && Math.floor(keeper.y / 64) =
 const initial = makeInitialState();
 assert(initial.pickups.some((pickup) => pickup.kind === 'chaingun' && Math.floor(pickup.x / 64) === 26 && Math.floor(pickup.y / 64) === 12), 'A metralhadora tem de estar escondida na terceira área secreta.');
 assert(initial.pickups.some((pickup) => pickup.kind === 'superShotgun'), 'A super caçadeira tem de estar espalhada pelo castelo.');
+assert(initial.pickups.filter((pickup) => pickup.kind === 'health').length >= 5, 'Os kits de vida devem estar distribuídos pelo castelo e pelos segredos.');
+assert(initial.pickups.some((pickup) => pickup.kind === 'health' && Math.floor(pickup.x / 64) === 2 && Math.floor(pickup.y / 64) === 8), 'O primeiro esconderijo deve recompensar a exploração com vida.');
+assert(initial.explored[3][2], 'O automapa deve começar por revelar a sala de entrada.');
+assert(!initial.explored[8][2], 'O automapa não deve revelar o interior da área secreta antes de a descobrir.');
 
 console.log('Crishdoom validado: rota, porta dourada, Zelador, três segredos, armas e itens.');

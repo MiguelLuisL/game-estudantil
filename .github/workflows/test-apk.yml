@@ -3,7 +3,7 @@ name: Criar APK de teste
 on:
   push:
     branches:
-      - arena/6c714877-teste-game
+      - arena/42f36f93-teste-game
   workflow_dispatch:
 
 permissions:
@@ -35,6 +35,10 @@ jobs:
           npm run validate:deferred-components
           npm run validate:screens
           npm run validate:world-data
+          npm run validate:story-start
+          npm run validate:crishdoom
+          npm run validate:digital-book
+          npm run validate:game-controls
           npm run build
           npm run android:sync
 

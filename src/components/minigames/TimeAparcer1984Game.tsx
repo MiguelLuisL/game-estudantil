@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowLeft, BookOpen, Heart, Pause, Play, RotateCcw, Rocket, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Heart, Pause, Play, RotateCcw, Rocket, Volume2 } from 'lucide-react';
 import { Language } from '../../types/game';
 import { soundEngine } from '../../audio/soundEngine';
 import { GamepadButtonTracker, getActiveGamepad, readGamepadMoveVector } from '../../utils/gamepad';
@@ -18,30 +18,20 @@ const COPY = {
   pt: {
     controls: 'Mover: ← → / A-D · Disparar: Espaço · Gamepad: analógico/D-pad, A/RT', score: 'Pontos', best: 'Recorde', lives: 'Vidas',
     wave: 'Onda', pause: 'Pausa', resume: 'Continuar', restart: 'Recomeçar', back: 'Sair',
-    history: 'História', locked: 'Faz 100 pontos para desbloquear a história', unlocked: 'História desbloqueada!',
+    locked: 'Faz 100 pontos para desbloquear a história',
+    archiveAvailable: 'História desbloqueada — disponível no arquivo dos minijogos.',
     gameOver: 'A linha temporal foi invadida', tryAgain: 'Tenta outra vez', ready: 'Agarra no teu caça e protege 1984',
     graphicsError: 'Não foi possível iniciar os gráficos 3D neste dispositivo. Tenta novamente ou regressa ao menu.',
-    moveLeft: 'Esquerda', moveRight: 'Direita', fire: 'Disparar', creator: 'Criado por MestreTuga',
-    chapters: [
-      { title: 'O sinal de 1984', body: 'Numa noite sem estrelas, um sinal atravessou o ruído de um velho ecrã: 1984. Não era uma chamada de socorro comum. Cada número repetia-se como um eco vindo de outro tempo, e pequenas naves surgiram no horizonte.' },
-      { title: 'A batalha temporal', body: 'Os invasores, conhecidos como Ecos, tentavam apagar os fragmentos que mantinham a linha temporal estável. A bordo de um caça de luz azul, o piloto enfrenta vagas de naves e recolhe energia para impedir que o ano desapareça. Cada inimigo derrotado devolve um fragmento ao sinal.' },
-      { title: 'A missão', body: 'A batalha não termina com uma única vitória: a missão é resistir, aprender os movimentos da formação e alcançar pelo menos 100 pontos. Ao chegar ao centésimo ponto, o sinal estabiliza, os Ecos perdem a ligação com a nossa época e o ano deixa de estar em risco. A transmissão fica finalmente nítida: não era uma invasão sem motivo, mas um pedido para que alguém se lembrasse de 1984. O arquivo da História abre-se e guarda o relato completo da missão.' },
-      { title: 'MestreTuga e a criação', body: 'MestreTuga é o criador de Time Aparcer 1984. A criação começou com a vontade de juntar a ação arcade de esquivar e disparar, inspirada nos clássicos de invasores espaciais, a uma apresentação tridimensional e a um mistério preso ao ano de 1984. A ideia passou a um protótipo com uma formação inimiga, um caça controlado pelo jogador e vagas de adversários. Na versão do jogo, a arena, as naves e os projéteis são construídos com geometria 3D; depois foram acrescentados os controlos, o sistema de pontos, as vidas e a condição dos 100 pontos que revela a história. Assim nasceu esta pequena aventura de ficção científica, assinada por MestreTuga.' },
-    ],
+    moveLeft: 'Esquerda', moveRight: 'Direita', fire: 'Disparar',
   },
   en: {
     controls: 'Move: ← → / A-D · Fire: Space · Gamepad: stick/D-pad, A/RT', score: 'Score', best: 'Best', lives: 'Lives',
     wave: 'Wave', pause: 'Pause', resume: 'Resume', restart: 'Restart', back: 'Exit',
-    history: 'Story', locked: 'Reach 100 points to unlock the story', unlocked: 'Story unlocked!',
+    locked: 'Reach 100 points to unlock the story',
+    archiveAvailable: 'Story unlocked — open its archive from the minigames hub.',
     gameOver: 'The timeline was breached', tryAgain: 'Try again', ready: 'Take the fighter and defend 1984',
     graphicsError: '3D graphics could not start on this device. Try again or return to the menu.',
-    moveLeft: 'Left', moveRight: 'Right', fire: 'Fire', creator: 'Created by MestreTuga',
-    chapters: [
-      { title: 'The 1984 signal', body: 'On a starless night, a signal cut through the static of an old screen: 1984. It was no ordinary distress call. Each digit repeated like an echo from another time, and strange ships appeared on the horizon.' },
-      { title: 'The temporal battle', body: 'The invaders, known as Echoes, are trying to erase the fragments holding the timeline together. At the controls of a blue-lit fighter, the pilot faces waves of ships and gathers energy before the year vanishes. Every enemy defeated restores a piece of the signal.' },
-      { title: 'The mission', body: 'The battle is not over after a single victory: survive, learn the formation’s movements, and score at least 100 points. At the hundredth point, the signal stabilizes, the Echoes lose their link to our era, and the year is no longer in danger. The transmission becomes clear at last: it was not a pointless invasion, but a plea for someone to remember 1984. The Story archive opens and preserves the full mission.' },
-      { title: 'MestreTuga and its creation', body: 'MestreTuga is the creator of Time Aparcer 1984. The project began with the idea of combining the dodge-and-shoot action of classic space-invader arcades with a three-dimensional presentation and a mystery tied to 1984. That idea became a prototype with an advancing enemy formation, a player-controlled fighter, and waves of attackers. In the game, the arena, ships, and projectiles are built from 3D geometry; controls, scoring, lives, and the 100-point story unlock were added around that core. This is how the small science-fiction adventure signed by MestreTuga took shape.' },
-    ],
+    moveLeft: 'Left', moveRight: 'Right', fire: 'Fire',
   },
 } as const;
 
@@ -69,7 +59,6 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
   const [wave, setWave] = useState(1);
   const [paused, setPaused] = useState(false);
   const [gameOver, setGameOver] = useState(false);
-  const [showStory, setShowStory] = useState(false);
   const [runSeed, setRunSeed] = useState(0);
   const [storyAvailable, setStoryAvailable] = useState(historyUnlocked);
   const [touchDevice, setTouchDevice] = useState(false);
@@ -77,14 +66,12 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
   const t = language === 'pt-PT' || language === 'pt-BR' ? COPY.pt : COPY.en;
   const pausedRef = useRef(false);
   const overRef = useRef(false);
-  const showStoryRef = useRef(false);
   const bestScoreRef = useRef(0);
   const inputRef = useRef({ left: false, right: false, fire: false });
   const gamepadInputRef = useRef({ left: false, right: false, fire: false });
 
   pausedRef.current = paused;
   overRef.current = gameOver;
-  showStoryRef.current = showStory;
   bestScoreRef.current = bestScore;
 
   useEffect(() => {
@@ -110,7 +97,6 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
     overRef.current = false;
     setPaused(false);
     pausedRef.current = false;
-    setShowStory(false);
     inputRef.current = { left: false, right: false, fire: false };
     gamepadInputRef.current = { left: false, right: false, fire: false };
     setRunSeed((value) => value + 1);
@@ -291,10 +277,9 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
         const startPressed=gamepadTracker.justPressed(pad,9);
         const confirmPressed=gamepadTracker.justPressed(pad,0);
         const backPressed=gamepadTracker.justPressed(pad,1);
-        if(startPressed){if(overRef.current)restart();else if(!showStoryRef.current)setPaused(value=>!value);}
+        if(startPressed){if(overRef.current)restart();else setPaused(value=>!value);}
         if(overRef.current&&confirmPressed)restart();
-        if(backPressed){if(showStoryRef.current)setShowStory(false);else onBackRef.current();}
-        else if(showStoryRef.current&&confirmPressed)setShowStory(false);
+        if(backPressed)onBackRef.current();
         const moveVector=readGamepadMoveVector(pad,0.24);
         gamepadInputRef.current.left=moveVector.x<-.15;
         gamepadInputRef.current.right=moveVector.x>.15;
@@ -302,7 +287,7 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
       } else {
         gamepadInputRef.current = { left: false, right: false, fire: false };
       }
-      if (!pausedRef.current && !overRef.current && !showStoryRef.current) {
+      if (!pausedRef.current && !overRef.current) {
         const move = (inputRef.current.right || gamepadInputRef.current.right ? 1 : 0) - (inputRef.current.left || gamepadInputRef.current.left ? 1 : 0);
         playerX = clampX(playerX + move * dt * 12);
         ship.position.x += (playerX - ship.position.x) * Math.min(1, dt * 14);
@@ -409,18 +394,6 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
     inputRef.current[key] = value;
   };
 
-  const storyContent = (
-    <div className="space-y-4">
-      {t.chapters.map((chapter) => (
-        <section key={chapter.title} className="border-l-2 border-cyan-400/70 pl-4">
-          <h3 className="font-display text-lg text-cyan-100">{chapter.title}</h3>
-          <p className="mt-1 text-sm leading-relaxed text-zinc-300">{chapter.body}</p>
-        </section>
-      ))}
-      <p className="border-t border-white/10 pt-3 text-xs uppercase tracking-[0.22em] text-amber-200">{t.creator}</p>
-    </div>
-  );
-
   return (
     <main className="relative h-[100dvh] w-full overflow-hidden bg-[#050713] text-white select-none">
       <div ref={canvasHostRef} className="absolute inset-0" />
@@ -446,8 +419,13 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
         <div className="rounded border border-white/10 bg-black/45 px-2 py-1 text-xs text-zinc-300">{t.wave} {wave}</div>
       </div>
 
+      {storyAvailable && (
+        <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 max-w-[min(92vw,32rem)] -translate-x-1/2 rounded-full border border-amber-300/35 bg-amber-950/75 px-4 py-2 text-center text-[10px] font-semibold text-amber-100 shadow-lg sm:bottom-8 sm:text-xs">
+          {t.archiveAvailable}
+        </div>
+      )}
+
       <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex flex-col items-center gap-2 pb-[env(safe-area-inset-bottom)]">
-        {storyAvailable && <button onClick={() => setShowStory(true)} className="pointer-events-auto flex min-h-11 items-center gap-2 border border-amber-300/60 bg-amber-950/80 px-5 font-semibold text-amber-100 shadow-[0_0_24px_rgba(251,191,36,0.25)] hover:bg-amber-900"><BookOpen className="h-4 w-4" />{t.history}</button>}
         <div className={`pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 px-4 ${touchDevice ? '' : 'xl:hidden'}`}>
           <button aria-label={t.moveLeft} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setControl('left', true); }} onPointerUp={() => setControl('left', false)} onPointerLeave={() => setControl('left', false)} onPointerCancel={() => setControl('left', false)} className="h-14 w-16 touch-none rounded-lg border border-cyan-300/30 bg-slate-950/70 text-2xl">◀</button>
           <button aria-label={t.fire} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setControl('fire', true); }} onPointerUp={() => setControl('fire', false)} onPointerLeave={() => setControl('fire', false)} onPointerCancel={() => setControl('fire', false)} className="flex h-14 flex-1 touch-none rounded-lg items-center justify-center gap-2 border border-rose-300/40 bg-rose-950/65 font-bold text-rose-100"><Rocket className="h-5 w-5" />{t.fire}</button>
@@ -457,9 +435,7 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
 
       {!storyAvailable && <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/10 bg-black/45 px-4 py-2 text-center text-xs text-zinc-300 sm:bottom-8">{t.locked}</div>}
 
-      {(paused || gameOver) && !showStory && <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"><section className="w-full max-w-sm space-y-4 border border-cyan-300/35 bg-[#080b18]/95 p-6 text-center shadow-[0_0_55px_rgba(34,211,238,0.16)]"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-950/50"><Rocket className="h-6 w-6 text-cyan-200" /></div><h2 className="font-display text-2xl text-white">{gameOver ? t.gameOver : t.pause}</h2>{gameOver && <p className="text-sm text-zinc-300">{t.score}: {score} · {t.best}: {bestScore}</p>}<div className="flex flex-wrap justify-center gap-2"><button onClick={() => { if (gameOver) restart(); else setPaused(false); }} className="flex min-h-11 items-center gap-2 border border-cyan-300/40 bg-cyan-950/60 px-4 text-sm font-semibold text-cyan-100"><Play className="h-4 w-4" />{gameOver ? t.tryAgain : t.resume}</button><button onClick={restart} className="flex min-h-11 items-center gap-2 border border-white/15 bg-white/5 px-4 text-sm"><RotateCcw className="h-4 w-4" />{t.restart}</button>{storyAvailable && <button onClick={() => setShowStory(true)} className="flex min-h-11 items-center gap-2 border border-amber-300/40 bg-amber-950/40 px-4 text-sm text-amber-100"><BookOpen className="h-4 w-4" />{t.history}</button>}<button onClick={onBack} className="flex min-h-11 items-center gap-2 border border-white/15 bg-white/5 px-4 text-sm"><ArrowLeft className="h-4 w-4" />{t.back}</button></div></section></div>}
-
-      {showStory && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6"><article className="relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-amber-300/35 bg-[#090b16]/95 p-5 shadow-[0_0_65px_rgba(251,191,36,0.13)] sm:p-8"><button onClick={() => setShowStory(false)} aria-label="Close story" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center border border-white/15 bg-black/40"><X className="h-5 w-5" /></button><div className="mb-5 flex items-center gap-3"><BookOpen className="h-7 w-7 text-amber-200" /><div><p className="text-xs uppercase tracking-[0.28em] text-amber-300">{t.unlocked}</p><h2 className="font-display text-2xl text-white sm:text-3xl">TIME APARCER 1984</h2></div></div>{storyContent}</article></div>}
+      {(paused || gameOver) && <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"><section className="w-full max-w-sm space-y-4 border border-cyan-300/35 bg-[#080b18]/95 p-6 text-center shadow-[0_0_55px_rgba(34,211,238,0.16)]"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-950/50"><Rocket className="h-6 w-6 text-cyan-200" /></div><h2 className="font-display text-2xl text-white">{gameOver ? t.gameOver : t.pause}</h2>{gameOver && <p className="text-sm text-zinc-300">{t.score}: {score} · {t.best}: {bestScore}</p>}<div className="flex flex-wrap justify-center gap-2"><button onClick={() => { if (gameOver) restart(); else setPaused(false); }} className="flex min-h-11 items-center gap-2 border border-cyan-300/40 bg-cyan-950/60 px-4 text-sm font-semibold text-cyan-100"><Play className="h-4 w-4" />{gameOver ? t.tryAgain : t.resume}</button><button onClick={restart} className="flex min-h-11 items-center gap-2 border border-white/15 bg-white/5 px-4 text-sm"><RotateCcw className="h-4 w-4" />{t.restart}</button><button onClick={onBack} className="flex min-h-11 items-center gap-2 border border-white/15 bg-white/5 px-4 text-sm"><ArrowLeft className="h-4 w-4" />{t.back}</button></div></section></div>}
 
       {graphicsUnavailable && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#03040b]/95 p-4 backdrop-blur-sm">
