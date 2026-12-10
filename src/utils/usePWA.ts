@@ -32,6 +32,26 @@ const offlineListeners = new Set<(ready: boolean) => void>();
 const installPromptListeners = new Set<(prompt: BeforeInstallPromptEvent | null) => void>();
 const appInstalledListeners = new Set<(installed: boolean) => void>();
 
+// Pending service-worker update. The app decides when to apply it (from the
+// menus) so a new deployment never reloads the page during a run.
+type ServiceWorkerUpdate = (reloadPage?: boolean) => Promise<void> | void;
+let updateReadyState = false;
+let registeredUpdateSW: ServiceWorkerUpdate | null = null;
+const updateListeners = new Set<(ready: boolean) => void>();
+
+function notifyUpdateReady(ready: boolean) {
+  updateReadyState = ready;
+  updateListeners.forEach((cb) => cb(ready));
+}
+
+export function applyPendingUpdate(): void {
+  const update = registeredUpdateSW;
+  if (!update) return;
+  registeredUpdateSW = null;
+  notifyUpdateReady(false);
+  void update(true);
+}
+
 function notifyOfflineReady(ready: boolean) {
   offlineReadyState = ready;
   offlineListeners.forEach((cb) => cb(ready));
@@ -182,8 +202,12 @@ export function initPWA() {
   try {
     if (!('serviceWorker' in navigator) || !navigator.serviceWorker) return;
 
-    registerSW({
+    const updateSW = registerSW({
       immediate: true,
+      onNeedRefresh() {
+        registeredUpdateSW = updateSW as ServiceWorkerUpdate;
+        notifyUpdateReady(true);
+      },
       onOfflineReady() {
         notifyOfflineReady(true);
         void warmOfflineAssets();
@@ -243,6 +267,19 @@ export function useOfflineReady() {
   }, []);
 
   return isOfflineReady;
+}
+
+export function usePWAUpdate(): { updateReady: boolean; applyUpdate: () => void } {
+  const [updateReady, setUpdateReady] = useState<boolean>(updateReadyState);
+  useEffect(() => {
+    const listener = (ready: boolean) => setUpdateReady(ready);
+    updateListeners.add(listener);
+    setUpdateReady(updateReadyState);
+    return () => {
+      updateListeners.delete(listener);
+    };
+  }, []);
+  return { updateReady, applyUpdate: applyPendingUpdate };
 }
 
 export function useIsInstalledApp(): boolean {

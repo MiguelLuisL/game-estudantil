@@ -21,7 +21,6 @@ interface DialogueBoxProps {
   playerSanity?: number;
   isDanger?: boolean;
   protagonistNameOverride?: string;
-  voiceEnabled?: boolean;
   t: TranslationDict;
   onAdvance: () => void;
   onChoice: (actionId: string) => void;
@@ -327,7 +326,6 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
   playerSanity = 100,
   isDanger = false,
   protagonistNameOverride,
-  voiceEnabled = false,
   t,
   onAdvance,
   onChoice,
@@ -359,12 +357,12 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
           : line.speaker;
     const timer = window.setTimeout(() => {
       setVisibleChars((c) => c + 2);
-      if (visibleChars % 4 === 0 && !voiceEnabled) {
+      if (visibleChars % 4 === 0) {
         soundEngine.playDialogueBlip(blipSpeaker);
       }
     }, 18);
     return () => window.clearTimeout(timer);
-  }, [visibleChars, fullText, line.speaker, protagonistNameOverride, t.firstVictimName, t.sebastianName, voiceEnabled]);
+  }, [visibleChars, fullText, line.speaker, protagonistNameOverride, t.firstVictimName, t.sebastianName]);
 
   const handleInteract = useCallback(() => {
     if (!isFinished) {

@@ -32,6 +32,8 @@ export interface TranslationDict {
   pressStart: string;
   titleHint: string;
   menuContinue: string;
+  menuContinueMain: string;
+  autoSaveLabel: string;
   noSavedGame: string;
   menuNewGame: string;
   menuOptions: string;
@@ -252,6 +254,8 @@ const ptPT: TranslationDict = {
   pressStart: 'START',
   titleHint: 'WASD Mover · E / Espaço Interagir · Shift Correr · I Inventário · Esc Pausa',
   menuContinue: 'Continuar',
+  menuContinueMain: 'Continuar história principal',
+  autoSaveLabel: 'Automático',
   noSavedGame: 'Sem progresso guardado — guarda no menu de Pausa',
   menuNewGame: 'Novo Jogo',
   menuOptions: 'Opções',
@@ -1474,6 +1478,8 @@ const es: TranslationDict = {
   pressStart: 'START',
   titleHint: 'WASD Mover · E / Espacio Interactuar · Shift Correr · I Mochila · Esc Pausa',
   menuContinue: 'Continuar',
+  menuContinueMain: 'Continuar historia principal',
+  autoSaveLabel: 'Automático',
   noSavedGame: 'Sin partida guardada — guarda desde el menú Pausa',
   menuNewGame: 'Nuevo Juego',
   menuOptions: 'Opciones',
@@ -2477,6 +2483,8 @@ const fr: TranslationDict = {
   pressStart: 'START',
   titleHint: 'WASD Bouger · E / Espace Interagir · Shift Courir · I Sac · Esc Pause',
   menuContinue: 'Continuer',
+  menuContinueMain: 'Continuer l’histoire principale',
+  autoSaveLabel: 'Automatique',
   noSavedGame: 'Aucune partie sauvegardée — sauvegardez depuis Pause',
   menuNewGame: 'Nouveau Jeu',
   menuOptions: 'Options',
@@ -3480,6 +3488,8 @@ const en: TranslationDict = {
   pressStart: 'START',
   titleHint: 'WASD Move · E / Space Interact · Shift Sprint · I Bag · Esc Pause',
   menuContinue: 'Continue',
+  menuContinueMain: 'Continue main story',
+  autoSaveLabel: 'Automatic',
   noSavedGame: 'No saved progress — save from the Pause menu',
   menuNewGame: 'New Game',
   menuOptions: 'Options',
@@ -4483,6 +4493,8 @@ const it: TranslationDict = {
   pressStart: 'START',
   titleHint: 'WASD Muovi · E / Spazio Interagisci · Shift Corri · I Zaino · Esc Pausa',
   menuContinue: 'Continua',
+  menuContinueMain: 'Continua la storia principale',
+  autoSaveLabel: 'Automatico',
   noSavedGame: 'Nessun salvataggio — salva dal menu Pausa',
   menuNewGame: 'Nuova Partita',
   menuOptions: 'Opzioni',
@@ -5486,6 +5498,8 @@ const zhCN: TranslationDict = {
   pressStart: 'START',
   titleHint: 'WASD 移动 · E / 空格 互动 · Shift 冲刺 · I 背包 · Esc 暂停',
   menuContinue: '继续游戏',
+  menuContinueMain: '继续主线剧情',
+  autoSaveLabel: '自动保存',
   noSavedGame: '暂无存档 — 可在暂停菜单中保存进度',
   menuNewGame: '新游戏',
   menuOptions: '选项',
