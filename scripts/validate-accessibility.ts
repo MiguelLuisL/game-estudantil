@@ -10,7 +10,7 @@ for (const { code } of LANGUAGES) {
   assert(TRANSLATIONS[code].hudSprint.trim().length > 0, `${code} needs a translated sprint label.`);
 }
 
-const [app, controls, viewport, styles, mainHtml, offlineBuilder] = await Promise.all([
+const sourceFiles = await Promise.all([
   readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/TouchControls.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/GameViewport.tsx', import.meta.url), 'utf8'),
@@ -18,6 +18,9 @@ const [app, controls, viewport, styles, mainHtml, offlineBuilder] = await Promis
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../vite-download-plugin.ts', import.meta.url), 'utf8'),
 ]);
+const [app, controls, viewport, styles, mainHtml, offlineBuilder] = sourceFiles.map((source) =>
+  source.replace(/\r\n/g, '\n'),
+);
 
 assert(mainHtml.includes('<html lang="pt-PT">'), 'The primary document needs the correct default Portuguese locale.');
 assert(offlineBuilder.includes('<html lang="pt-PT">'), 'The offline test build needs the correct default Portuguese locale.');
