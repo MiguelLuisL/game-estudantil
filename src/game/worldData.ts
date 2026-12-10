@@ -540,7 +540,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'f2_blood_1', type: 'bloodstain', x: 8, y: 6, w: 2, h: 1, solid: false, hasJumpscare: true },
       { id: 'f2_blood_2', type: 'bloodstain', x: 25, y: 4, w: 2, h: 1, solid: false },
       { id: 'f2_locker_hide', type: 'locker_hide', x: 15, y: 8, w: 1, h: 1, solid: true, isHideSpot: true, interactId: 'hide_locker' },
-      { id: 'f2_candle', type: 'candle_table', x: 5, y: 8, w: 1, h: 1, solid: true, interactId: 'f2_corridor_pill' },
+      { id: 'f2_candle', type: 'candle_table', x: 9, y: 8, w: 1, h: 1, solid: true, interactId: 'f2_corridor_pill' },
       { id: 'f2_end_door', type: 'stairs_up', x: 28, y: 4, w: 1, h: 2, solid: true, interactId: 'f2_end_door_interact' },
       { id: 'f2_photo_gallery_left', type: 'school_photo_wall', x: 2, y: 0, w: 4, h: 1, solid: false, interactId: 'inspect_school_photos' },
       { id: 'f2_photo_gallery_right', type: 'school_photo_wall', x: 19, y: 0, w: 4, h: 1, solid: false, interactId: 'inspect_school_photos' },

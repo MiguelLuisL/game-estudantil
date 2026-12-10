@@ -82,7 +82,12 @@ import {
   safeRemoveStorageItem,
   safeSetStorageItem,
 } from './utils/safeStorage';
-import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from './utils/usePWA';
+import {
+  isEmbeddedInIframe,
+  isStandaloneOfflineApp,
+  useIsInstalledApp,
+  usePWAUpdate,
+} from './utils/usePWA';
 import { useGamepadNav } from './utils/useGamepadNav';
 
 const TimeAparcer1984Game = deferComponent(() => import('./components/minigames/TimeAparcer1984Game'), 'TimeAparcer1984Game');
@@ -102,6 +107,9 @@ const STORAGE_PROGRESS_KEY = 'maldicao_estudantil_progress_v1';
 const STORAGE_SETTINGS_KEY = 'maldicao_estudantil_settings_v1';
 const STORAGE_SAVES_KEY = 'maldicao_estudantil_saves_v1';
 const MANUAL_SAVE_SLOTS: ManualSaveSlotId[] = ['slot_1', 'slot_2', 'slot_3'];
+// Dedicated autosave key so automatic checkpoints never overwrite the 3 manual slots.
+const AUTOSAVE_SLOT: SaveSlotKey = 'auto';
+const AUTOSAVE_INTERVAL_MS = 60_000;
 
 const TITLE_BG = '/src/assets/images/title_haunted_school_1795122374449.jpg';
 const HTML_DOWNLOAD_URL = '/downloads/Maldicao-Estudantil-Offline.html';
@@ -126,7 +134,6 @@ const DEFAULT_SETTINGS: GameSettings = {
   inputBindings: DEFAULT_INPUT_BINDINGS,
   muted: false,
   volume: 0.75,
-  voiceEnabled: false,
 };
 
 const DEFAULT_PROGRESS: SavedProgress = {
@@ -195,7 +202,6 @@ function loadSettings(): GameSettings {
           difficulty: safeDiff,
           muted: Boolean(parsed.muted),
           volume: safeVolume,
-          voiceEnabled: false,
           inputBindings: normalizeInputBindings(parsed.inputBindings),
           controlModeAuto: auto,
           controlMode: auto ? detected.recommendedControlMode : safeControlMode,
@@ -411,6 +417,7 @@ function loadSaves(): SavedRunsMap {
           'slot_2',
           'slot_3',
           'main',
+          'auto',
           'dlc_lake_street',
           'dlc_red_curse',
           'dlc_final_game',
@@ -505,8 +512,13 @@ function MainGameApp() {
   } | null>(null);
   const saveToastTimerRef = useRef<number | null>(null);
   const saveGetterRef = useRef<(() => GameSaveSlot | null) | null>(null);
+  const saveSlotsRef = useRef<SavedRunsMap>(saveSlots);
+  saveSlotsRef.current = saveSlots;
+  const screenRef = useRef<ScreenState>(screen);
+  screenRef.current = screen;
 
   const isInstalledApp = useIsInstalledApp();
+  const { updateReady, applyUpdate } = usePWAUpdate();
   const isStandaloneHtml = isStandaloneOfflineApp();
   const dt = DLC_TRANSLATIONS[settings.language];
   const et = EXTRA_TRANSLATIONS[settings.language];
@@ -887,6 +899,7 @@ function MainGameApp() {
       'slot_2',
       'slot_3',
       'main',
+      'auto',
       'dlc_lake_street',
       'dlc_red_curse',
       'dlc_final_game',
@@ -933,6 +946,80 @@ function MainGameApp() {
     [getAllCandidateSaves]
   );
 
+  // Autosave (checkpoint). Writes to the dedicated 'auto' slot so automatic
+  // checkpoints never overwrite the 3 manual slots. Triggered periodically
+  // during play, on pause, when the app is hidden/closed and before applying a
+  // pending PWA update, so closing the tab/APK no longer discards the run.
+  const writeAutoSave = useCallback((): GameSaveSlot | null => {
+    const snap = saveGetterRef.current?.();
+    if (!snap) return null;
+    const entry: GameSaveSlot = {
+      ...snap,
+      slotKey: AUTOSAVE_SLOT,
+      savedAt: new Date().toISOString(),
+    };
+    const next: SavedRunsMap = { ...saveSlotsRef.current, [AUTOSAVE_SLOT]: entry };
+    saveSlotsRef.current = next;
+    safeSetStorageItem(STORAGE_SAVES_KEY, JSON.stringify(next));
+    setSaveSlots(next);
+    return entry;
+  }, []);
+
+  const clearAutoSave = useCallback(() => {
+    if (!saveSlotsRef.current[AUTOSAVE_SLOT]) return;
+    const next: SavedRunsMap = { ...saveSlotsRef.current };
+    delete next[AUTOSAVE_SLOT];
+    saveSlotsRef.current = next;
+    safeSetStorageItem(STORAGE_SAVES_KEY, JSON.stringify(next));
+    setSaveSlots(next);
+  }, []);
+
+  // Apply a pending PWA update only from a safe screen: never in the middle of
+  // a run (PLAYING/PAUSED/ENDING/GAME_OVER). The autosave is flushed first.
+  useEffect(() => {
+    if (!updateReady) return;
+    const current = screenRef.current;
+    if (
+      current === 'PLAYING' ||
+      current === 'PAUSED' ||
+      current === 'ENDING' ||
+      current === 'GAME_OVER'
+    ) {
+      return;
+    }
+    writeAutoSave();
+    applyUpdate();
+  }, [applyUpdate, screen, updateReady, writeAutoSave]);
+
+  // Autosave while playing: periodic checkpoint (the manual slots stay untouched).
+  useEffect(() => {
+    if (screen !== 'PLAYING') return;
+    const interval = window.setInterval(() => {
+      writeAutoSave();
+    }, AUTOSAVE_INTERVAL_MS);
+    return () => window.clearInterval(interval);
+  }, [screen, writeAutoSave]);
+
+  // Flush the autosave when the app is backgrounded or closed: mobile browsers
+  // and Android WebViews can kill the page without firing beforeunload.
+  useEffect(() => {
+    const flushAutoSave = () => {
+      const current = screenRef.current;
+      if (current === 'PLAYING' || current === 'PAUSED') {
+        writeAutoSave();
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushAutoSave();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', flushAutoSave);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', flushAutoSave);
+    };
+  }, [writeAutoSave]);
+
   const handleLoadSaveSlot = useCallback((saved: GameSaveSlot) => {
     soundEngine.playStartBell();
     const safeProfile: PlayerProfile = saved.profile ?? { name: 'Renato', gender: 'male' };
@@ -963,6 +1050,7 @@ function MainGameApp() {
 
   const handleStartNewRun = () => {
     soundEngine.playStartBell();
+    clearAutoSave();
     setActiveLoadSave(null);
     setSaveToastSlot(null);
     setPauseSaveView(false);
@@ -1010,6 +1098,7 @@ function MainGameApp() {
     const targetDiff = chosenDifficulty ?? chapterMeta?.recommendedDifficulty ?? 'medium';
     setActiveDlcDifficulty(targetDiff);
     setSettings((s) => ({ ...s, difficulty: targetDiff }));
+    clearAutoSave();
     setActiveLoadSave(null);
     setSaveToastSlot(null);
     setPauseSaveView(false);
@@ -1029,6 +1118,7 @@ function MainGameApp() {
   const handleStartLilyEscape = () => {
     if (!progress.unlockedEndings.includes('secret')) return;
     soundEngine.playStartBell();
+    clearAutoSave();
     setActiveLoadSave(null);
     setSaveToastSlot(null);
     setPauseSaveView(false);
@@ -1053,6 +1143,7 @@ function MainGameApp() {
     soundEngine.playStartBell();
     setActiveExtraDifficulty(chosenDifficulty);
     setSettings((s) => ({ ...s, difficulty: chosenDifficulty }));
+    clearAutoSave();
     setActiveLoadSave(null);
     setSaveToastSlot(null);
     setPauseSaveView(false);
@@ -1078,6 +1169,7 @@ function MainGameApp() {
   const handleExtraComplete = useCallback(
     (extraId: ExtraChapterId, elapsedSeconds: number, secretsFound: number) => {
       setInventoryOpen(false);
+      clearAutoSave();
       setActiveExtra(null);
       setActiveDlc(null);
       setActiveEnding(null);
@@ -1110,7 +1202,7 @@ function MainGameApp() {
       setRecentExtraVictory({ id: extraId, time: elapsedSeconds });
       setScreen('ENDING');
     },
-    []
+    [clearAutoSave]
   );
 
   const handleSaveToSlot = (targetSlot: ManualSaveSlotId) => {
@@ -1169,6 +1261,7 @@ function MainGameApp() {
     ) => {
       const clearedDiff = activeDlcDifficulty;
       setInventoryOpen(false);
+      clearAutoSave();
       setActiveDlc(null);
       setActiveEnding(null);
       setActiveLoadSave(null);
@@ -1289,7 +1382,7 @@ function MainGameApp() {
       setRecentDlcVictory({ id: dlcId, time: elapsedSeconds });
       setScreen('ENDING');
     },
-    [activeDlcDifficulty, profile.name, showAchievementNotification]
+    [activeDlcDifficulty, clearAutoSave, profile.name, showAchievementNotification]
   );
 
   const handleResetProgress = () => {
@@ -1376,6 +1469,7 @@ function MainGameApp() {
 
   const handleEnding = (ending: EndingId, elapsedSeconds: number) => {
     setInventoryOpen(false);
+    clearAutoSave();
     setActiveLoadSave(null);
     setSaveSlots((prev) => {
       if (!prev.main) return prev;
@@ -1624,6 +1718,8 @@ function MainGameApp() {
   // 3. MAIN MENU (Novo Jogo, DLC, Minijogos, Conquistas, Opções, Resetar, Sair)
   if (screen === 'MAIN_MENU') {
     const primarySave = getLatestSave(saveSlots);
+    const mainStorySave = getChapterLatestSave(saveSlots, 'main');
+    const primaryIsChapter = Boolean(primarySave?.dlcChapter || primarySave?.extraChapter);
     const occupiedCount = MANUAL_SAVE_SLOTS.filter((k) => Boolean(saveSlots[k])).length;
 
     const mainNav = (
@@ -1640,9 +1736,11 @@ function MainGameApp() {
                 <span>{t.menuContinue}</span>
               </div>
               <div className="text-[11px] text-sky-200/90 truncate mt-0.5">
-                {primarySave.slotKey.startsWith('slot_')
-                  ? `${t.saveSlotLabel} ${primarySave.slotKey.replace('slot_', '')} · `
-                  : ''}
+                {primarySave.slotKey === 'auto'
+                  ? `${t.autoSaveLabel} · `
+                  : primarySave.slotKey.startsWith('slot_')
+                    ? `${t.saveSlotLabel} ${primarySave.slotKey.replace('slot_', '')} · `
+                    : ''}
                 {primarySave.extraChapter
                   ? et.chapters[primarySave.extraChapter].title
                   : primarySave.dlcChapter
@@ -1686,6 +1784,22 @@ function MainGameApp() {
           </span>
           <span className="text-xs font-mono-tabular text-sky-300/90">{occupiedCount} / 3</span>
         </button>
+
+        {primaryIsChapter && mainStorySave && (
+          <button
+            data-gp-item="true"
+            onClick={() => handleLoadSaveSlot(mainStorySave)}
+            className="min-h-[44px] w-full px-5 sm:px-6 py-2 bg-[#121a20] hover:bg-[#18242c] border border-sky-800/70 text-left transition-colors cursor-pointer flex items-center justify-between gap-3"
+          >
+            <span className="text-xs sm:text-sm text-sky-200 flex items-center gap-2 min-w-0">
+              <Play className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="truncate">{t.menuContinueMain}</span>
+            </span>
+            <span className="text-[10px] text-sky-300/70 truncate max-w-[45%]">
+              {t.rooms[mainStorySave.roomId] ?? mainStorySave.roomId}
+            </span>
+          </button>
+        )}
 
         {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
           <a
@@ -3419,6 +3533,7 @@ function MainGameApp() {
         saveGetterRef={saveGetterRef}
         onSetInventoryOpen={setInventoryOpen}
         onPause={() => {
+          if (screen === 'PLAYING') writeAutoSave();
           setSaveToastSlot(null);
           setPauseSaveView(false);
           setScreen((s) => (s === 'PAUSED' ? 'PLAYING' : 'PAUSED'));

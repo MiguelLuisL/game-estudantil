@@ -728,7 +728,6 @@ export interface GameSettings {
   inputBindings?: InputBindings;
   muted: boolean;
   volume: number;
-  voiceEnabled?: boolean;
 }
 
 export interface MinigameRecords {
@@ -865,7 +864,7 @@ export interface RedCurseEndingSummary {
 
 export type ManualSaveSlotId = 'slot_1' | 'slot_2' | 'slot_3';
 
-export type SaveSlotKey = ManualSaveSlotId | 'main' | DlcChapterId | ExtraChapterId;
+export type SaveSlotKey = ManualSaveSlotId | 'main' | 'auto' | DlcChapterId | ExtraChapterId;
 
 export interface GameSaveSlot {
   version: 1;
