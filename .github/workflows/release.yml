@@ -1,4 +1,4 @@
-name: Release APK & Windows EXE
+name: Release Final Edition APK & Windows EXE
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
       tag_name:
         description: 'Release tag name (only used for manual dispatch)'
         required: false
-        default: 'v1.0.1'
+        default: 'v1.0.5'
 
 permissions:
   contents: write
@@ -22,11 +22,20 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: Install & build web
+      - name: Install, typecheck and validate all game flows
         run: |
           npm install --legacy-peer-deps
           npm run lint
+          npm run validate:deferred-components
+          npm run validate:screens
           npm run validate:world-data
+          npm run validate:story-start
+          npm run validate:crishdoom
+          npm run validate:digital-book
+          npm run validate:game-controls
+          npm run validate:accessibility
+          npm run validate:red-curse
+          npm run validate:rpg-duel
           npm run build
           npm run android:sync
       - uses: actions/setup-java@v5
@@ -69,18 +78,22 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release.keystore"
             echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
           fi
-      - name: Build Debug APK
-        run: gradle -p android assembleDebug --no-daemon --stacktrace
-      - name: Build Release APK
+      - name: Build Final Edition Release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle -p android assembleRelease --no-daemon --stacktrace
+      - name: Prepare named Final Edition APK
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p release-apk
+          cp android/app/build/outputs/apk/release/app-release.apk "release-apk/Maldicao-Estudantil-Final-Edition-${VERSION}.apk"
       - uses: actions/upload-artifact@v7
         with:
-          name: release-apk
-          path: android/app/build/outputs/apk/**/*.apk
+          name: release-apk-final-edition
+          path: release-apk/*.apk
           if-no-files-found: error
 
   build-exe:
@@ -90,13 +103,45 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: Install & build web
+      - name: Install npm dependencies
         shell: bash
-        run: |
-          npm install --legacy-peer-deps
-          npm run lint
-          npm run validate:world-data
-          npm run build
+        run: npm install --legacy-peer-deps
+      - name: Typecheck web app
+        shell: bash
+        run: npm run lint
+      - name: Validate deferred components
+        shell: bash
+        run: npm run validate:deferred-components
+      - name: Validate responsive screens
+        shell: bash
+        run: npm run validate:screens
+      - name: Validate game world data
+        shell: bash
+        run: npm run validate:world-data
+      - name: Validate story start
+        shell: bash
+        run: npm run validate:story-start
+      - name: Validate Crishdoom
+        shell: bash
+        run: npm run validate:crishdoom
+      - name: Validate digital book
+        shell: bash
+        run: npm run validate:digital-book
+      - name: Validate game controls
+        shell: bash
+        run: npm run validate:game-controls
+      - name: Validate accessibility
+        shell: bash
+        run: npm run validate:accessibility
+      - name: Validate Red Curse
+        shell: bash
+        run: npm run validate:red-curse
+      - name: Validate RPG duel
+        shell: bash
+        run: npm run validate:rpg-duel
+      - name: Build web bundle
+        shell: bash
+        run: npm run build
       - name: Build Windows EXE
         shell: bash
         env:
@@ -121,16 +166,18 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
-      - name: Publish GitHub Release
+      - name: Publish Final Edition GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name }}
           target_commitish: ${{ github.sha }}
-          name: Maldição Estudantil ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name }}
+          name: Maldição Estudantil Final Edition ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name }}
+          body: |
+            Lançamento da **Maldição Estudantil Final Edition**.
+
+            Inclui o APK Android de release e as versões Windows instalável e portátil para x64.
           files: |
-            artifacts/release-apk/**/*.apk
+            artifacts/release-apk-final-edition/**/*.apk
             artifacts/release-exe/**/*.exe
-            artifacts/release-exe/**/*.zip
-            artifacts/release-exe/**/*.html
           draft: false
           prerelease: false
