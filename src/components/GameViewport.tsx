@@ -3552,10 +3552,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           }
           pushDialogue([{ speaker: 'player', text: tr.story.inspect_blood_handprints, emotion: 'panicked' }]);
           break;
-        case 'inspect_exit_sign':
-          soundEngine.playLightTubeBuzz();
-          pushDialogue([{ speaker: 'narrator', text: tr.story.inspect_exit_sign, emotion: 'neutral' }]);
-          break;
         case 'inspect_talisman_ward':
           soundEngine.playGhostWhisper();
           pushDialogue([{ speaker: 'player', text: tr.story.inspect_talisman_ward, emotion: 'scared' }]);

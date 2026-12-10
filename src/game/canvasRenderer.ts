@@ -584,7 +584,6 @@ export function renderGameCanvas(
       else if (prop.type === 'server_rack' || prop.type === 'server_rack_secret') rad = 82;
       else if (prop.type === 'gym_scoreboard') rad = 135;
       else if (prop.type === 'copier_machine' || prop.type === 'coded_locker') rad = 64;
-      else if (prop.type === 'flickering_exit_sign') rad = 82;
       else if (prop.type === 'talisman_ward_door') rad = 64;
 
       if (rad > 0) {
@@ -782,10 +781,6 @@ export function renderGameCanvas(
         prop.interactId && state.unlockedFlags.has(`${prop.interactId}_done`)
           ? 'rgba(52, 211, 153, 0.18)'
           : 'rgba(245, 158, 11, 0.18)';
-    } else if (prop.type === 'flickering_exit_sign') {
-      const flic = Math.sin(timeSec * 21 + prop.x * 5) > 0.84 ? 0.28 : 1;
-      gRad = 74 * flic;
-      glowColor = `rgba(34, 197, 94, ${0.26 * flic})`;
     } else if (prop.type === 'talisman_ward_door') {
       const tPulse = 0.85 + 0.15 * Math.sin(timeSec * 3.8 + prop.x);
       gRad = 64 * tPulse;

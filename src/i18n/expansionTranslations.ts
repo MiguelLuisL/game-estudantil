@@ -644,7 +644,6 @@ export const EXPANSION_STORY_TEXT: Record<Language, Record<string, string>> = {
     inspect_scratched_blackboard: 'Quadro negro com sulcos profundos de unhas e riscos de giz com palavras de desespero interrompidas.',
     inspect_scattered_papers: 'Pautas de notas e testes escolares rasgados, manchados por pegadas escuras e humidade antiga.',
     inspect_blood_handprints: 'Marcas de mãos ensanguentadas escorrendo pela parede como se alguém tivesse sido arrastado.',
-    inspect_exit_sign: 'Sinal de saída de emergência verde fosco. A luz oscila e emite um zumbido elétrico arrepiante.',
     inspect_talisman_ward: 'Talismã espiritual amarelado colado à madeira. O papel vibra levemente com o ar gélido.',
   },
   'pt-BR': {
@@ -706,7 +705,6 @@ export const EXPANSION_STORY_TEXT: Record<Language, Record<string, string>> = {
     inspect_scratched_blackboard: 'Lousa com marcas fundas de unhas e riscos desesperados de giz interrompidos.',
     inspect_scattered_papers: 'Folhas de provas e relatórios rasgados, manchados com pegadas escuras e mofo.',
     inspect_blood_handprints: 'Marcas de mãos ensanguentadas descendo pela parede, como se alguém tivesse sido arrastado.',
-    inspect_exit_sign: 'Luz de emergência esverdeada. A lâmpada pisca emitindo um zumbido elétrico tenso.',
     inspect_talisman_ward: 'Talismã espiritual amarelado colado na porta. O papel estala com o vento frio.',
   },
   es: {
@@ -768,7 +766,6 @@ export const EXPANSION_STORY_TEXT: Record<Language, Record<string, string>> = {
     inspect_scratched_blackboard: 'Pizarra con profundas marcas de uñas y frases de auxilio a medio escribir.',
     inspect_scattered_papers: 'Exámenes y listas de asistencia destrozados, manchados de pisadas oscuras y humedad.',
     inspect_blood_handprints: 'Huellas de manos ensangrentadas resbalando por la pared como si arrastraran a alguien.',
-    inspect_exit_sign: 'Señal luminosa verde de salida de emergencia. Parpadea con un zumbido eléctrico inquietante.',
     inspect_talisman_ward: 'Talismán de protección amarillento pegado al marco. Cruje con el aire gélido.',
   },
   fr: {
@@ -830,7 +827,6 @@ export const EXPANSION_STORY_TEXT: Record<Language, Record<string, string>> = {
     inspect_scratched_blackboard: 'Tableau noir profondément lacéré de griffures d’ongles et de craie brisée.',
     inspect_scattered_papers: 'Feuilles d’examens déchirées et souillées d’empreintes de pas sombres et d’humidité.',
     inspect_blood_handprints: 'Traces de mains sanglantes glissant sur le mur comme après une lutte désespérée.',
-    inspect_exit_sign: 'Panneau vert de sortie de secours. La lumière vacille avec un grésillement électrique sinistre.',
     inspect_talisman_ward: 'Talisman spirituel jauni scellé sur la porte. Le papier tremble dans le courant d’air glacial.',
   },
   en: {
@@ -892,7 +888,6 @@ export const EXPANSION_STORY_TEXT: Record<Language, Record<string, string>> = {
     inspect_scratched_blackboard: 'Blackboard deeply grooved with fingernail gouges and fractured chalk distress words.',
     inspect_scattered_papers: 'Torn exam sheets and attendance rosters stained with dark shoe treads and cold damp.',
     inspect_blood_handprints: 'Smudged bloody handprints trailing down the plaster as if someone were dragged away.',
-    inspect_exit_sign: 'Flickering green emergency exit sign buzzing with an unsettling electrical hum.',
     inspect_talisman_ward: 'A faded paper ward talisman sealed to the door frame. It shivers in the unnatural chill.',
   },
   it: {
@@ -954,7 +949,6 @@ export const EXPANSION_STORY_TEXT: Record<Language, Record<string, string>> = {
     inspect_scratched_blackboard: 'Lavagna segnata da profondi graffi d’unghie e gesso spezzato a metà parola.',
     inspect_scattered_papers: 'Fogli di compiti e registri scolastici stracciati, macchiati da orme scure e muffa.',
     inspect_blood_handprints: 'Impronte di mani insanguinate che scivolano lungo la parete come dopo una colluttazione.',
-    inspect_exit_sign: 'Segnale verde di uscita d’emergenza. Sfarfalla emettendo un ronzio elettrico inquietante.',
     inspect_talisman_ward: 'Talismano spirituale ingiallito incollato allo stipite. Vibra al vento gelido.',
   },
   'zh-CN': {
@@ -1016,7 +1010,6 @@ export const EXPANSION_STORY_TEXT: Record<Language, Record<string, string>> = {
     inspect_scratched_blackboard: '黑板上留有触目惊心的指甲抓痕和用粉笔拼死写下的断续字迹。',
     inspect_scattered_papers: '被踩烂撕碎的考试卷与点名册，上面印着乌黑的脚印与霉斑。',
     inspect_blood_handprints: '墙上顺着墙皮下滑的血手印，仿佛曾有人被硬生生拖向深处。',
-    inspect_exit_sign: '散发微弱绿光的紧急出口指示灯，伴随着渗人的电流蜂鸣闪烁不定。',
     inspect_talisman_ward: '贴在门框上的泛黄驱邪符纸，在无端吹来的阴冷穿堂风中微微颤抖。',
   },
 };

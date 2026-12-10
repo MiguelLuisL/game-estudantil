@@ -43,7 +43,6 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'atr_plant_4', type: 'plant_dead', x: 13, y: 13, w: 1, h: 1, solid: true },
       { id: 'atr_chair_1', type: 'chair', x: 6, y: 11, w: 1, h: 1, solid: true },
       { id: 'atr_candle', type: 'candle_table', x: 18, y: 12, w: 1, h: 1, solid: true, interactId: 'atrium_pill' },
-      { id: 'atr_exit_sign', type: 'flickering_exit_sign', x: 10, y: 13, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
       { id: 'atr_papers', type: 'scattered_papers', x: 5, y: 12, w: 2, h: 1.5, solid: false, interactId: 'inspect_scattered_papers' },
       { id: 'atr_handprints', type: 'blood_handprints_wall', x: 20, y: 5, w: 1, h: 1.8, solid: false, interactId: 'inspect_blood_handprints' },
       { id: 'atr_water_fountain', type: 'water_fountain', x: 1, y: 10, w: 1, h: 1, solid: true },
@@ -101,7 +100,6 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'cls_papers', type: 'scattered_papers', x: 10, y: 9, w: 2, h: 1.5, solid: false, interactId: 'inspect_scattered_papers' },
       { id: 'cls_backpack', type: 'fallen_backpack', x: 6, y: 12, w: 1.5, h: 1.2, solid: false, interactId: 'inspect_fallen_backpack' },
       { id: 'cls_handprints', type: 'blood_handprints_wall', x: 1, y: 7, w: 1, h: 2, solid: false, interactId: 'inspect_blood_handprints' },
-      { id: 'cls_exit_sign', type: 'flickering_exit_sign', x: 3, y: 14, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
       { id: 'cls_locker_1', type: 'locker', x: 17, y: 3, w: 1, h: 2, solid: true },
       { id: 'cls_locker_hide', type: 'locker_hide', x: 17, y: 6, w: 1, h: 2, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'cls_locker_2', type: 'locker', x: 17, y: 9, w: 1, h: 2, solid: true },
@@ -149,7 +147,6 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { id: 'lib_blood', type: 'bloodstain', x: 15, y: 11, w: 1, h: 1, solid: false },
       { id: 'lib_toppled', type: 'toppled_desk', x: 7, y: 11, w: 2.2, h: 1.4, solid: true, interactId: 'inspect_toppled_desk' },
       { id: 'lib_papers', type: 'scattered_papers', x: 10, y: 6, w: 2, h: 1.5, solid: false, interactId: 'inspect_scattered_papers' },
-      { id: 'lib_exit_sign', type: 'flickering_exit_sign', x: 10, y: 13, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
     ],
   },
 

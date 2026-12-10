@@ -3573,41 +3573,6 @@ export function drawRealisticProp(
       }
       break;
     }
-    case 'flickering_exit_sign': {
-      // Green emergency exit sign with subtle electrical flicker
-      const fPulse = 0.72 + 0.28 * Math.sin(state.timeSec * 16.5);
-      softDropShadow(ctx, x + 3, y + 3, w - 6, h - 6, 0.4);
-      // Metallic casing
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.roundRect(x + 3, y + 3, w - 6, h - 6, 3);
-      ctx.fill();
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      // Luminous green face
-      const gFace = ctx.createLinearGradient(0, y + 5, 0, y + h - 5);
-      gFace.addColorStop(0, `rgba(34, 197, 94, ${fPulse})`);
-      gFace.addColorStop(1, `rgba(21, 128, 61, ${fPulse})`);
-      ctx.fillStyle = gFace;
-      ctx.beginPath();
-      ctx.roundRect(x + 6, y + 5, w - 12, h - 10, 2);
-      ctx.fill();
-      // Running figure & arrow icon
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.arc(x + w / 2 - 4, y + h / 2 - 4, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(x + w / 2 - 5, y + h / 2 - 2, 3, 6);
-      ctx.fillRect(x + w / 2 - 2, y + h / 2 + 1, 4, 2);
-      // Arrow
-      ctx.beginPath();
-      ctx.moveTo(x + w / 2 + 4, y + h / 2 - 4);
-      ctx.lineTo(x + w / 2 + 8, y + h / 2);
-      ctx.lineTo(x + w / 2 + 4, y + h / 2 + 4);
-      ctx.fill();
-      break;
-    }
     case 'talisman_ward_door': {
       // Taoist paper talisman fluttering on door frame or wall
       const flutter = Math.sin(state.timeSec * 4.5 + x) * 1.5;

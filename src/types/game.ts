@@ -626,7 +626,6 @@ export type PropType =
   | 'scratched_blackboard'
   | 'scattered_papers'
   | 'blood_handprints_wall'
-  | 'flickering_exit_sign'
   | 'talisman_ward_door';
 
 export interface WorldProp {

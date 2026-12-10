@@ -889,7 +889,6 @@ export const EXPANSION_ROOMS: Record<
       { id: 'comp_hide_locker', type: 'locker_hide', x: 22, y: 10, w: 1, h: 2, solid: true, isHideSpot: true, interactId: 'hide_locker' },
       { id: 'comp_printer', type: 'copier_machine', x: 21, y: 5, w: 2, h: 1, solid: true, interactId: 'inspect_copier' },
       { id: 'comp_plant', type: 'potted_plant', x: 2, y: 13, w: 1, h: 1, solid: true },
-      { id: 'comp_exit_sign', type: 'flickering_exit_sign', x: 10, y: 13, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
       { id: 'comp_papers', type: 'scattered_papers', x: 7, y: 9, w: 2, h: 1.2, solid: false, interactId: 'inspect_scattered_papers' },
       { id: 'comp_talisman', type: 'talisman_ward_door', x: 22, y: 3, w: 1, h: 2, solid: false, interactId: 'inspect_talisman_ward' },
     ],
@@ -962,7 +961,6 @@ export const EXPANSION_ROOMS: Record<
       { id: 'gym_wet', type: 'wet_floor_sign', x: 24, y: 14, w: 1, h: 1, solid: false, interactId: 'exp_wet_gym' },
       { id: 'gym_toppled', type: 'toppled_desk', x: 6, y: 11, w: 2.2, h: 1.4, solid: true, interactId: 'inspect_toppled_desk' },
       { id: 'gym_backpack', type: 'fallen_backpack', x: 21, y: 10, w: 1.5, h: 1.2, solid: false, interactId: 'inspect_fallen_backpack' },
-      { id: 'gym_exit_sign', type: 'flickering_exit_sign', x: 2, y: 13, w: 2, h: 0.9, solid: false, interactId: 'inspect_exit_sign' },
     ],
   },
 
