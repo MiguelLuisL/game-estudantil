@@ -8525,7 +8525,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/1</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/1</strong>
         </span>
       </>
     ) : extraChapter === 'extra_year_1984' ? (
@@ -8536,7 +8536,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : extraChapter === 'extra_missing_1985' ? (
@@ -8561,7 +8561,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : extraChapter === 'extra_yumo_request' ? (
@@ -8572,7 +8572,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/5</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/5</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_final_game' ? (
@@ -8582,7 +8582,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_white_labyrinth' ? (
@@ -8609,7 +8609,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_red_curse' ? (
@@ -8623,7 +8623,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/4</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/4</strong>
         </span>
       </>
     ) : dlcChapter === 'dlc_lake_street' ? (
@@ -8633,7 +8633,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/6</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/6</strong>
         </span>
       </>
     ) : (
@@ -8643,7 +8643,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300">{hud.secretsFound}/12</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/12</strong>
         </span>
       </>
     );
@@ -8984,7 +8984,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 </span>
               </div>
 
-              <div className="mt-0.5 text-[10px] sm:text-[11px] text-amber-200/85 flex items-center gap-1.5 leading-tight truncate">
+              <div className="mt-0.5 min-w-0 text-[10px] sm:text-[11px] text-amber-200/85 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-tight">
                 {renderObjectiveSummary()}
               </div>
 
@@ -9223,17 +9223,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               </button>
               <p className="text-[11px] text-zinc-300">{t.trapQteSub}</p>
             </div>
-          </div>
-        )}
-
-        {/* 1984 Past Acts Indicator */}
-        {hud.roomId === 'past_1984' && (
-          <div
-            className={`absolute ${
-              'bottom-20'
-            } left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-amber-950/90 border border-amber-500/70 px-3.5 py-1 text-xs font-semibold text-amber-200 tracking-wide`}
-          >
-            {t.pastHudBadge.replace('{act}', String(pastActProgress))}
           </div>
         )}
 

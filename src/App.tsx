@@ -32,7 +32,6 @@ import { DlcMenuScreen } from './components/DlcMenuScreen';
 import { DigitalLoreBookScreen } from './components/DigitalLoreBookScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
 import {
-  AutoScreenBadge,
   OfflineIndicator,
   OfflineStatusCard,
   PWAInstallButton,
@@ -1363,7 +1362,6 @@ function MainGameApp() {
         className="relative w-full h-[100dvh] bg-[#070709] flex flex-col items-center overflow-y-auto pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6"
       >
         <div className="w-full max-w-5xl mx-auto z-10 flex flex-wrap items-center justify-between gap-2 shrink-0 mb-3">
-          <AutoScreenBadge language={settings.language} />
           {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
             <div className="flex items-center gap-2 ml-auto">
               <PWAInstallButton language={settings.language} variant="compact" />
@@ -1447,7 +1445,6 @@ function MainGameApp() {
             >
               {LANGUAGES.find((l) => l.code === settings.language)?.nativeName}
             </button>
-            <AutoScreenBadge language={settings.language} />
           </div>
 
           <div className="flex items-center gap-2 ml-auto">
@@ -1820,9 +1817,6 @@ function MainGameApp() {
                     <span className="font-mono-tabular">{formatTime(progress.bestTimeSeconds)}</span>
                   </>
                 )}
-              </div>
-              <div className="mt-2">
-                <AutoScreenBadge language={settings.language} />
               </div>
             </div>
 

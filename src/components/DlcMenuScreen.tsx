@@ -1,7 +1,6 @@
 import React, { RefObject, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
   CheckCircle2,
   Clock,
   Crown,
@@ -412,8 +411,14 @@ export const DlcMenuScreen: React.FC<DlcMenuScreenProps> = ({
             })}
             <article className="bg-[#0e0c11] border border-fuchsia-700/70 p-4 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
               <div className="space-y-3">
-                <div className="aspect-video border border-fuchsia-900/60 bg-gradient-to-br from-[#24152b] via-[#110d17] to-[#070709] flex items-center justify-center">
-                  <BookOpen className="w-14 h-14 text-fuchsia-300/80" />
+                <div className="relative w-full aspect-video overflow-hidden border border-fuchsia-900/60 bg-[#100b14]">
+                  <img
+                    src="/src/assets/images/dlc_lily_escape_library_cinematic.jpg"
+                    alt={dt.lilyEscape.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover object-center transition-transform duration-700 hover:scale-[1.03]"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0e0c11]/85 via-transparent to-black/20" />
                 </div>
                 <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-fuchsia-300">{dt.lilyEscape.subtitle}</div>
                 <h3 className="font-display text-lg sm:text-xl text-[#f5f0ea]">{dt.lilyEscape.title}</h3>
