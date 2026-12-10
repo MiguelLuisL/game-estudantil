@@ -5,6 +5,7 @@ import { TranslationDict } from '../i18n/translations';
 import { Difficulty, Gender, Language } from '../types/game';
 import { useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
+import { RpgDuelHero } from './RpgDuelHero';
 
 type SpellId = 'light_yumo' | 'sacred_flame' | 'ancient_seal' | 'dawn_prayer';
 type BattleItemId = 'medkit' | 'coffee' | 'charm';
@@ -546,7 +547,7 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
     if (pHp <= 0) {
       finishDefeat();
     }
-  }, [dmgScale, enemyMaxHp, finishDefeat, finishVictory, flashVfx, gender, rb.logs, spawnPopup]);
+  }, [dmgScale, enemyMaxHp, finishDefeat, finishVictory, flashVfx, rb.logs, spawnPopup]);
 
   useEffect(() => {
     return () => {
@@ -1018,54 +1019,13 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
                   {p.label}
                 </div>
               ))}
-            <svg
-              viewBox="0 0 120 140"
-              role="img"
-              aria-label={playerName || rb.playerLabel}
-              className={`h-full w-auto overflow-visible transition-transform duration-150 drop-shadow-[0_10px_12px_rgba(0,0,0,.72)] ${
-                vfxType === 'enemy_hit' ? '-translate-x-2' : ''
-              }`}
-            >
-              <defs>
-                <linearGradient id="heroArmor" x1="0" x2="1" y1="0" y2="1"><stop stopColor={gender === 'female' ? '#6366f1' : '#3b82f6'} /><stop offset=".6" stopColor="#172554" /><stop offset="1" stopColor="#080d1a" /></linearGradient>
-                <linearGradient id="heroFace" x1="0" x2="1"><stop stopColor="#f5d6bb" /><stop offset=".58" stopColor="#d5a587" /><stop offset="1" stopColor="#97685b" /></linearGradient>
-                <linearGradient id="heroSteel" x1="0" x2="1"><stop stopColor="#64748b" /><stop offset=".44" stopColor="#f8fafc" /><stop offset=".7" stopColor="#bae6fd" /><stop offset="1" stopColor="#475569" /></linearGradient>
-              </defs>
-              <ellipse cx="60" cy="131" rx="31" ry="7" fill="rgba(0,0,0,0.68)" />
-              <path d="M48 88 L45 119 L52 123 L61 118 L62 92Z M65 91 L69 118 L78 123 L85 118 L77 88Z" fill="#111827" stroke="#64748b" strokeWidth="2" />
-              <path d="M45 118 L62 118 L64 124 L43 126Z M69 118 L85 118 L91 125 L70 126Z" fill="#2b2d32" stroke="#a78b5a" strokeWidth="1.5" />
-              <path d="M37 62 Q39 53 48 51 L74 51 Q83 54 84 62 L88 96 L73 103 L61 96 L47 103 L33 96Z" fill="url(#heroArmor)" stroke="#93c5fd" strokeOpacity=".58" strokeWidth="1.7" />
-              <path d="M49 53 L60 68 L73 53 L78 94 L61 89 L44 95Z" fill="#26344e" stroke="#64748b" strokeOpacity=".54" />
-              <path d="M56 55 L61 68 L67 55 L63 88 L58 87Z" fill="#e2e8f0" />
-              <path d="M52 60 L60 73 L55 85 L47 71Z" fill="#991b1b" />
-              <path d="M44 59 L35 75 L40 87 M78 59 L88 72 L84 84" fill="none" stroke="url(#heroFace)" strokeWidth="7" strokeLinecap="round" />
-              <path d="M46 54 Q60 49 74 54 L78 91 Q60 101 42 91Z" fill="url(#heroArmor)" stroke="#93c5fd" strokeOpacity=".65" strokeWidth="1.6" />
-              <path d="M47 59 L53 91 M73 59 L67 91" stroke="rgba(226,232,240,.2)" strokeWidth="1.3" />
-              <path d="M53 55 L60 72 L68 55 L64 93 L57 93Z" fill="#dbeafe" />
-              <polygon points="52,54 68,54 60,72" fill="#e2e8f0" />
-              <circle cx="60" cy="36" r="15" fill="url(#heroFace)" stroke="#7c5147" strokeWidth="1" />
-              <path
-                d={
-                  gender === 'female'
-                    ? 'M43 38 C43 16 77 16 77 38 L79 58 L41 58 Z'
-                    : 'M44 36 C44 17 76 17 76 36 C68 27 52 27 44 36 Z'
-                }
-                fill="#1c1917"
-              />
-              <path d="M51 34 Q55 31 58 34 M63 34 Q67 31 70 34" stroke="#44313a" strokeWidth="1.5" fill="none" />
-              <circle cx="55" cy="37" r="1.7" fill="#111827" />
-              <circle cx="66" cy="37" r="1.7" fill="#111827" />
-              <path d="M60 37 L58 43 L62 44 M56 48 Q61 51 66 47" stroke="#825b50" strokeWidth="1.2" fill="none" strokeLinecap="round" />
-              <path d="M78 74 L105 22 L110 24 L83 77Z" fill="url(#heroSteel)" stroke="#e0f2fe" strokeWidth="1" />
-              <line x1="78" y1="74" x2="105" y2="22" stroke="#f8fafc" strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="72" y1="68" x2="86" y2="78" stroke="#f59e0b" strokeWidth="4" strokeLinecap="round" />
-              {guarding && (
-                <circle cx="64" cy="64" r="42" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" strokeWidth="2.5" />
-              )}
-              {vfxType === 'heal' && (
-                <circle cx="60" cy="60" r="40" fill="rgba(52,211,153,0.22)" stroke="#34d399" strokeWidth="2.5" />
-              )}
-            </svg>
+            <RpgDuelHero
+              playerName={playerName || rb.playerLabel}
+              gender={gender}
+              guarding={guarding}
+              healing={vfxType === 'heal'}
+              enemyHit={vfxType === 'enemy_hit'}
+            />
           </div>
 
           <div className="min-h-[16px] flex flex-wrap items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-medium">
