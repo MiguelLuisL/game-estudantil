@@ -13,7 +13,6 @@ import {
   GamepadButtonTracker,
   getActiveGamepad,
   useAspectFitBox,
-  useGamepadConnected,
 } from '../../utils/gamepad';
 import { useGamepadNav } from '../../utils/useGamepadNav';
 import { MinigamePauseModal } from './MinigamePauseModal';
@@ -92,14 +91,9 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
 
   const touchTargetRef = useRef<{ x: number; y: number } | null>(null);
   const dashTriggerRef = useRef(false);
-  const { layout, isTouchDevice } = useViewportLayout();
+  const { layout } = useViewportLayout();
   const ds = useDualScreen();
-  const gamepadConnected = useGamepadConnected();
-  const showTouchControls =
-    controlMode !== 'keyboard' &&
-    controlMode !== 'gamepad' &&
-    !gamepadConnected &&
-    (isTouchDevice || layout !== 'pc');
+  const showTouchControls = controlMode === 'touch';
   const fittedSize = useAspectFitBox(arenaBoxRef, ARENA_W / ARENA_H, layout === 'smartphone' ? 6 : 14);
 
   const handleRestart = useCallback(() => {
@@ -842,7 +836,7 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                     {t.restart}
                   </button>
                 </div>
-              ) : (
+              ) : showTouchControls ? (
                 <div className="flex-1 min-h-0 flex gap-2.5">
                   <div
                     onPointerDown={(e) => {
@@ -886,6 +880,10 @@ export const CandyHuntGame: React.FC<CandyHuntGameProps> = ({
                     <Zap className="w-6 h-6 text-amber-300" />
                     <span>{t.candy.dash}</span>
                   </button>
+                </div>
+              ) : (
+                <div className="flex-1 min-h-0 flex items-center justify-center border border-[#2b2334] bg-[#100d16] p-4 text-center text-xs leading-relaxed text-zinc-400">
+                  {t.candy.controlsHint}
                 </div>
               )}
             </div>

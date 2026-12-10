@@ -6,7 +6,7 @@ import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode, Gender } from '../../types/game';
 import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
-import { GamepadButtonTracker, getActiveGamepad, useGamepadConnected } from '../../utils/gamepad';
+import { GamepadButtonTracker, getActiveGamepad } from '../../utils/gamepad';
 import {
   publishDualScreenState,
   readLastDualScreenState,
@@ -1505,14 +1505,9 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
   const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
 
   const touchStateRef = useRef({ left: false, right: false, gas: false, brake: false, boost: false });
-  const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
+  const { layout, isLandscapePhone } = useViewportLayout();
   const ds = useDualScreen();
-  const gamepadConnected = useGamepadConnected();
-  const showTouchControls =
-    controlMode !== 'keyboard' &&
-    controlMode !== 'gamepad' &&
-    !gamepadConnected &&
-    (isTouchDevice || layout !== 'pc');
+  const showTouchControls = controlMode === 'touch';
 
   const handleBack = useCallback(() => {
     soundEngine.stopKartAudio();
@@ -3531,7 +3526,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
                   </button>
                 )}
               </div>
-            ) : (
+            ) : showTouchControls ? (
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <div className="flex gap-2">
                   <button
@@ -3585,6 +3580,10 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
                     {t.kart.gas}
                   </button>
                 </div>
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 flex items-center justify-center border border-[#2e2632] bg-[#111019] px-3 py-2 text-center text-xs leading-relaxed text-zinc-400">
+                {t.kart.controlsHint}
               </div>
             )}
           </div>

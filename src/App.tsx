@@ -1455,7 +1455,7 @@ function MainGameApp() {
       return (
         <div
           ref={menuContainerRef}
-          className={`relative w-full h-[100dvh] bg-[#060608] overflow-hidden flex ${splitContainerClass}`}
+          className={`title-screen-split relative w-full h-[100dvh] bg-[#060608] overflow-hidden flex ${splitContainerClass}`}
         >
           <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col items-center justify-center text-center px-5">
             <img
@@ -1465,8 +1465,8 @@ function MainGameApp() {
               className="absolute inset-0 w-full h-full object-cover opacity-55"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-[#060608]/55 to-[#060608]/75" />
-            <div className="relative z-10 flex flex-col items-center">
-              <h1 className="font-display tracking-wider text-[#f5f0ea] text-3xl sm:text-5xl mb-2">
+            <div className="title-screen-hero relative z-10 flex flex-col items-center">
+              <h1 className="title-screen-heading font-display tracking-wider text-[#f5f0ea] text-3xl sm:text-5xl mb-2">
                 {t.gameTitle}
               </h1>
               <p className="text-zinc-300/90 max-w-md text-xs sm:text-sm leading-relaxed">
@@ -1517,7 +1517,7 @@ function MainGameApp() {
                   soundEngine.playStartBell();
                   setScreen('MAIN_MENU');
                 }}
-                className="w-full max-w-xs py-4 bg-red-900/90 hover:bg-red-800 text-white font-display text-lg tracking-[0.25em] border border-red-500/60 shadow-2xl transition-transform active:scale-95 cursor-pointer"
+                className="title-screen-start w-full max-w-xs py-4 bg-red-900/90 hover:bg-red-800 text-white font-display text-lg tracking-[0.25em] border border-red-500/60 shadow-2xl transition-transform active:scale-95 cursor-pointer"
               >
                 {t.pressStart}
               </button>
@@ -1545,7 +1545,7 @@ function MainGameApp() {
     return (
       <div
         ref={menuContainerRef}
-        className="relative w-full h-[100dvh] bg-[#060608] overflow-hidden flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+        className="title-screen relative w-full h-[100dvh] bg-[#060608] overflow-hidden flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         {/* Atmospheric Key Art Backdrop */}
         <div className="absolute inset-0 bg-gradient-to-br from-[#160b0f] via-[#09090d] to-[#050507]">
@@ -1592,7 +1592,7 @@ function MainGameApp() {
         </div>
 
         {/* Center Hero Lockup tailored per Smartphone / Tablet / PC */}
-        <div className="relative z-10 flex flex-col items-center text-center px-4 sm:px-6 my-auto">
+        <div className="title-screen-hero relative z-10 flex flex-col items-center text-center px-4 sm:px-6 my-auto">
           {!isLandscapePhone && (
             <svg
               width={layout === 'pc' ? 68 : layout === 'tablet' ? 56 : 48}
@@ -1615,7 +1615,7 @@ function MainGameApp() {
           )}
 
           <h1
-            className={`font-display tracking-wider text-[#f5f0ea] max-w-4xl ${
+            className={`title-screen-heading font-display tracking-wider text-[#f5f0ea] max-w-4xl ${
               layout === 'pc'
                 ? 'text-6xl lg:text-7xl mb-4'
                 : layout === 'tablet'
@@ -1641,7 +1641,7 @@ function MainGameApp() {
               soundEngine.playStartBell();
               setScreen('MAIN_MENU');
             }}
-            className={`${
+            className={`title-screen-start ${
               isLandscapePhone ? 'px-10 py-3 text-base' : 'px-12 sm:px-14 py-3.5 sm:py-4 text-base sm:text-lg'
             } bg-red-900/90 hover:bg-red-800 text-white font-display tracking-[0.25em] border border-red-500/60 shadow-2xl transition-transform active:scale-95 cursor-pointer whitespace-nowrap`}
           >
@@ -1670,7 +1670,7 @@ function MainGameApp() {
     const occupiedCount = MANUAL_SAVE_SLOTS.filter((k) => Boolean(saveSlots[k])).length;
 
     const mainNav = (
-      <nav className={`flex flex-col ${ds.active ? 'gap-2' : isLandscapePhone ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>
+      <nav className={`main-menu-nav ${layout === 'pc' && !ds.active ? 'main-menu-nav--wide' : ''} flex flex-col ${ds.active ? 'gap-2' : isLandscapePhone ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>
         {primarySave ? (
           <button
             data-gp-item="true"
@@ -1978,7 +1978,7 @@ function MainGameApp() {
     return (
       <div
         ref={menuContainerRef}
-        className="relative w-full h-[100dvh] bg-[#060608] overflow-y-auto overflow-x-hidden"
+        className="main-menu-screen relative w-full h-[100dvh] bg-[#060608] overflow-y-auto overflow-x-hidden"
       >
         <div className="fixed inset-0 bg-gradient-to-b from-[#060608]/80 via-[#060608]/70 to-[#060608]/90 z-0 pointer-events-none">
           <img
@@ -1993,40 +1993,83 @@ function MainGameApp() {
         <div className="relative z-10 min-h-full w-full flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:p-8">
           <div
             className={`w-full ${
-              layout === 'pc' ? 'max-w-lg' : layout === 'tablet' ? 'max-w-lg' : 'max-w-sm'
+              layout === 'pc' ? 'max-w-6xl' : layout === 'tablet' ? 'max-w-lg' : 'max-w-sm'
             } ${isLandscapePhone ? 'space-y-4' : 'space-y-6 sm:space-y-8'}`}
           >
-            <div>
-              <h1
-                className={`font-display text-[#f5f0ea] tracking-wide mb-1.5 ${
-                  isLandscapePhone ? 'text-2xl' : 'text-3xl sm:text-4xl'
-                }`}
-              >
-                {t.gameTitle}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                <span>{t.endingsUnlocked}</span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono-tabular text-red-400">
-                  {progress.unlockedEndings.length} / 5
-                </span>
-                {progress.bestTimeSeconds !== null && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono-tabular">{formatTime(progress.bestTimeSeconds)}</span>
-                  </>
+            <div className={`main-menu-layout ${layout === 'pc' && !ds.active ? 'main-menu-layout--wide' : ''}`}>
+              <section className="main-menu-overview">
+                <div className="main-menu-brand">
+                  <div className="main-menu-sigil" aria-hidden="true">
+                    <Skull className="w-7 h-7 text-red-300" strokeWidth={1.25} />
+                  </div>
+                  <div className="min-w-0">
+                    <h1
+                      className={`font-display text-[#f5f0ea] tracking-wide ${
+                        isLandscapePhone ? 'text-2xl' : 'text-3xl sm:text-4xl'
+                      }`}
+                    >
+                      {t.gameTitle}
+                    </h1>
+                  </div>
+                </div>
+
+                <p className="main-menu-subtitle">{t.gameSubtitle}</p>
+
+                <div className="main-menu-progress-list">
+                  <div className="main-menu-stat">
+                    <div className="main-menu-stat-heading">
+                      <span>{t.endingsUnlocked}</span>
+                      <strong className="font-mono-tabular">
+                        {progress.unlockedEndings.length} / 5
+                      </strong>
+                    </div>
+                    <div
+                      className="main-menu-progress-track"
+                      role="progressbar"
+                      aria-label={t.endingsUnlocked}
+                      aria-valuemin={0}
+                      aria-valuemax={5}
+                      aria-valuenow={Math.min(5, progress.unlockedEndings.length)}
+                    >
+                      <span style={{ width: `${Math.min(100, (progress.unlockedEndings.length / 5) * 100)}%` }} />
+                    </div>
+                  </div>
+
+                  <div className="main-menu-stat">
+                    <div className="main-menu-stat-heading">
+                      <span>{at.menuButton}</span>
+                      <strong className="font-mono-tabular">{achievementStats.percent}%</strong>
+                    </div>
+                    <div
+                      className="main-menu-progress-track main-menu-progress-track--gold"
+                      role="progressbar"
+                      aria-label={at.menuButton}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={achievementStats.percent}
+                    >
+                      <span style={{ width: `${achievementStats.percent}%` }} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="main-menu-overview-footer">
+                  <AutoScreenBadge language={settings.language} />
+                  {progress.bestTimeSeconds !== null && (
+                    <span className="main-menu-best-time font-mono-tabular">
+                      {formatTime(progress.bestTimeSeconds)}
+                    </span>
+                  )}
+                </div>
+              </section>
+
+              <section className="main-menu-actions">
+                {mainNav}
+                {resetToast && (
+                  <div className="text-xs text-emerald-400 font-medium mt-3">{t.resetDone}</div>
                 )}
-              </div>
-              <div className="mt-2">
-                <AutoScreenBadge language={settings.language} />
-              </div>
+              </section>
             </div>
-
-            {mainNav}
-
-            {resetToast && (
-              <div className="text-xs text-emerald-400 font-medium">{t.resetDone}</div>
-            )}
           </div>
         </div>
 
@@ -2736,6 +2779,7 @@ function MainGameApp() {
     return (
       <AngryHauntGame
         t={mt}
+        controlMode={settings.controlMode}
         pauseLabel={t.pauseTitle}
         resumeLabel={t.resume}
         onBack={goBackToHub}

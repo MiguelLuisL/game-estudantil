@@ -11,7 +11,7 @@ import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode } from '../../types/game';
 import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
-import { GamepadButtonTracker, getActiveGamepad, useGamepadConnected } from '../../utils/gamepad';
+import { GamepadButtonTracker, getActiveGamepad } from '../../utils/gamepad';
 import {
   publishDualScreenState,
   readLastDualScreenState,
@@ -1014,7 +1014,7 @@ const HorrorPostShader = {
 
 export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
   t,
-  controlMode = 'touch',
+  controlMode,
   pauseLabel = 'Pause',
   resumeLabel = 'Resume',
   onBack,
@@ -1056,25 +1056,9 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
     flashlightToggleQueued: false,
   });
 
-  const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
+  const { layout, isLandscapePhone } = useViewportLayout();
   const ds = useDualScreen();
-  const gamepadConnected = useGamepadConnected();
-  const [keyboardActive, setKeyboardActive] = useState(controlMode === 'keyboard');
-
-  useEffect(() => {
-    if (controlMode === 'keyboard') {
-      setKeyboardActive(true);
-    } else if (controlMode === 'touch') {
-      setKeyboardActive(false);
-    }
-  }, [controlMode]);
-
-  const showTouchControls =
-    controlMode !== 'keyboard' &&
-    controlMode !== 'gamepad' &&
-    !gamepadConnected &&
-    !keyboardActive &&
-    (isTouchDevice || layout !== 'pc');
+  const showTouchControls = controlMode === 'touch';
   const isTouchInputRef = useRef(showTouchControls);
   isTouchInputRef.current = showTouchControls;
 
@@ -2347,24 +2331,6 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
         }
         return;
       }
-      if (
-        e.code === 'KeyW' ||
-        e.code === 'KeyA' ||
-        e.code === 'KeyS' ||
-        e.code === 'KeyD' ||
-        e.code === 'ArrowUp' ||
-        e.code === 'ArrowDown' ||
-        e.code === 'ArrowLeft' ||
-        e.code === 'ArrowRight' ||
-        e.code === 'KeyE' ||
-        e.code === 'KeyF' ||
-        e.code === 'KeyQ' ||
-        e.code === 'Space' ||
-        e.code === 'ShiftLeft' ||
-        e.code === 'ShiftRight'
-      ) {
-        setKeyboardActive(true);
-      }
       keys.add(e.code);
       if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat && !pausedRef.current && status === 'playing') {
         e.preventDefault();
@@ -2410,9 +2376,6 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0 || status !== 'playing' || pausedRef.current) return;
-      if (e.pointerType === 'mouse') {
-        setKeyboardActive(true);
-      }
       mouseDragging = e.pointerType === 'mouse';
 
       let collectedOnDown = false;
@@ -3001,9 +2964,6 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
           className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-none"
           onTouchStart={(e) => {
             if (paused || hud.status !== 'playing') return;
-            if (controlMode === 'touch') {
-              setKeyboardActive(false);
-            }
             for (let i = 0; i < e.changedTouches.length; i++) {
               const touch = e.changedTouches[i];
               if ((isDualWindowSplit || touch.clientX > window.innerWidth * 0.42) && !lookTouchRef.current) {
@@ -3311,7 +3271,7 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                   {t.restart}
                 </button>
               </div>
-            ) : (
+            ) : showTouchControls ? (
               /* Bottom Controls: Virtual Move Pad + Look Touchpad + Action Buttons */
               <div className="flex-1 min-h-0 flex items-center justify-between gap-2.5">
                 {/* Left Virtual Move Pad */}
@@ -3417,6 +3377,10 @@ export const SlenderLibraryGame: React.FC<SlenderLibraryGameProps> = ({
                     </button>
                   </div>
                 </div>
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 flex items-center justify-center border border-[#2c2236] bg-[#120e18] px-3 py-2 text-center text-xs leading-relaxed text-zinc-400">
+                {t.slender.controlsHint}
               </div>
             )}
           </div>

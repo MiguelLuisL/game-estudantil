@@ -13,7 +13,6 @@ import {
   GamepadButtonTracker,
   getActiveGamepad,
   useAspectFitBox,
-  useGamepadConnected,
 } from '../../utils/gamepad';
 import { useGamepadNav } from '../../utils/useGamepadNav';
 import { MinigamePauseModal } from './MinigamePauseModal';
@@ -153,15 +152,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     inputRef.current.jumpQueued = true;
   }, []);
 
-  const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
+  const { layout, isLandscapePhone } = useViewportLayout();
   const ds = useDualScreen();
-  const gamepadConnected = useGamepadConnected();
-  const showTouchControls =
-    !ds.active &&
-    controlMode !== 'keyboard' &&
-    controlMode !== 'gamepad' &&
-    !gamepadConnected &&
-    (isTouchDevice || layout !== 'pc');
+  const showTouchControls = controlMode === 'touch';
   const fittedSize = useAspectFitBox(
     arenaBoxRef,
     VIEW_W / VIEW_H,
@@ -2628,7 +2621,7 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
                     {t.restart}
                   </button>
                 </div>
-              ) : (
+              ) : showTouchControls ? (
                 <div className="flex-1 min-h-[110px] grid grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -2662,6 +2655,10 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
                     <span>{t.runner.jump}</span>
                     <span className="text-[11px] font-mono-tabular text-red-200/80">DOUBLE JUMP (↑)</span>
                   </button>
+                </div>
+              ) : (
+                <div className="flex-1 min-h-[110px] flex items-center justify-center border border-[#302438] bg-[#111019] p-4 text-center text-xs leading-relaxed text-zinc-400">
+                  {t.runner.controlsHint}
                 </div>
               )}
             </div>

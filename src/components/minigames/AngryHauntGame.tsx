@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Crosshair, Pause, RotateCcw, Trophy } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
+import { ControlMode } from '../../types/game';
 import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
 import {
   GamepadButtonTracker,
@@ -19,6 +20,7 @@ import { MinigamePauseModal } from './MinigamePauseModal';
 
 interface AngryHauntGameProps {
   t: MinigameBundle;
+  controlMode?: ControlMode;
   pauseLabel?: string;
   resumeLabel?: string;
   onBack: () => void;
@@ -175,6 +177,7 @@ const BIRD_COLORS: Record<BirdType, string> = {
 
 export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
   t,
+  controlMode,
   pauseLabel = 'Pause',
   resumeLabel = 'Resume',
   onBack,
@@ -205,6 +208,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
   const { layout } = useViewportLayout();
   const ds = useDualScreen();
   const gamepadConnected = useGamepadConnected();
+  const showTouchControls = controlMode === 'touch';
   const fittedSize = useAspectFitBox(arenaBoxRef, W / H, layout === 'smartphone' ? 6 : 14);
 
   const dragRef = useRef<{ dragging: boolean; x: number; y: number }>({
@@ -1218,7 +1222,7 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
                 </button>
               )}
             </div>
-          ) : (
+          ) : showTouchControls ? (
             <button
               disabled={!hud.inFlight || hud.status !== 'playing'}
               onClick={() => {
@@ -1229,6 +1233,10 @@ export const AngryHauntGame: React.FC<AngryHauntGameProps> = ({
               <Crosshair className="w-5 h-5 text-amber-200" />
               <span>{t.angry.tapAbilityHint}</span>
             </button>
+          ) : (
+            <div className="flex-1 min-h-[48px] flex items-center justify-center border border-[#30263a] bg-[#111019] px-3 py-2 text-center text-xs leading-relaxed text-zinc-400">
+              {t.angry.controlsHint}
+            </div>
           )}
         </div>
 
