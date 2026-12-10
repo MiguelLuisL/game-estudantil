@@ -123,7 +123,7 @@ if (!gotLock) {
       height: 760,
       minWidth: 640,
       minHeight: 400,
-      title: 'Maldição Estudantil',
+      title: 'Maldição Estudantil Final Edition',
       backgroundColor: '#070709',
       autoHideMenuBar: true,
       show: false,

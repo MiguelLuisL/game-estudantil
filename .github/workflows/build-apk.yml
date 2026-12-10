@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK - Final Edition
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Android APK (Debug & Release)
+    name: Build Final Edition Android APKs (Debug & Release)
     runs-on: ubuntu-latest
 
     steps:
@@ -27,11 +27,19 @@ jobs:
       - name: Install npm dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Typecheck web app
-        run: npm run lint
-
-      - name: Validate game world data
-        run: npm run validate:world-data
+      - name: Typecheck and validate all game flows
+        run: |
+          npm run lint
+          npm run validate:deferred-components
+          npm run validate:screens
+          npm run validate:world-data
+          npm run validate:story-start
+          npm run validate:crishdoom
+          npm run validate:digital-book
+          npm run validate:game-controls
+          npm run validate:accessibility
+          npm run validate:red-curse
+          npm run validate:rpg-duel
 
       - name: Build web bundle
         run: npm run build
@@ -98,11 +106,19 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle -p android assembleRelease --no-daemon --stacktrace
 
-      - name: Upload APK artifacts
+      - name: Prepare Final Edition APK artifacts
+        id: apk
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/Maldicao-Estudantil-Final-Edition-${VERSION}-debug.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "artifacts/Maldicao-Estudantil-Final-Edition-${VERSION}.apk"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Final Edition APK artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Maldicao-Estudantil-Android-APK
-          path: |
-            android/app/build/outputs/apk/debug/*.apk
-            android/app/build/outputs/apk/release/*.apk
+          name: Maldicao-Estudantil-Final-Edition-APK-v${{ steps.apk.outputs.version }}
+          path: artifacts/*.apk
           if-no-files-found: error

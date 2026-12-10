@@ -39,6 +39,9 @@ jobs:
           npm run validate:crishdoom
           npm run validate:digital-book
           npm run validate:game-controls
+          npm run validate:accessibility
+          npm run validate:red-curse
+          npm run validate:rpg-duel
           npm run build
           npm run android:sync
 

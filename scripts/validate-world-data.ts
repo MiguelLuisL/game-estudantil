@@ -1,3 +1,4 @@
+import { countMainStorySecrets, MAIN_STORY_SECRET_IDS, MAIN_STORY_SECRET_TOTAL } from '../src/game/achievements';
 import { ROOMS } from '../src/game/worldData';
 
 const errors: string[] = [];
@@ -42,6 +43,40 @@ for (const [roomId, room] of roomEntries) {
       errors.push(`${roomId}: "${door.id}" arrival point is outside "${door.targetRoom}"`);
     }
   }
+}
+
+// The main-story HUD counts every main-campaign secret, including the newer
+// school wings. Keep its denominator aligned with the playable triggers.
+if (MAIN_STORY_SECRET_TOTAL !== 16) {
+  errors.push(`main story: expected 16 HUD secrets, found ${MAIN_STORY_SECRET_TOTAL}`);
+}
+if (new Set(MAIN_STORY_SECRET_IDS).size !== MAIN_STORY_SECRET_TOTAL) {
+  errors.push('main story: HUD secret IDs must be unique');
+}
+if (countMainStorySecrets([...MAIN_STORY_SECRET_IDS, 'ls_secret_stall']) !== MAIN_STORY_SECRET_TOTAL) {
+  errors.push('main story: HUD secret count must ignore secrets from other campaigns');
+}
+
+const mainSecretInteraction = (flag: string): string | undefined => {
+  if (/^secret_(?:[1-9]|1[01])$/.test(flag)) return `trigger_${flag}`;
+  const interactionByFlag: Record<string, string> = {
+    secret_wing_cafeteria: 'wing_secret_trigger_main',
+    secret_teachers_vault: 'secret_trigger_teachers',
+    secret_server_room: 'secret_trigger_server',
+    secret_gym_storage: 'secret_trigger_gym',
+    secret_bathroom_duct: 'secret_trigger_wc',
+  };
+  return interactionByFlag[flag];
+};
+
+for (const flag of MAIN_STORY_SECRET_IDS) {
+  const interactionId = mainSecretInteraction(flag);
+  const trigger = interactionId && roomEntries.some(([, room]) =>
+    room.props.some((prop) => prop.interactId === interactionId)
+  );
+  const entrance = roomEntries.some(([, room]) => room.doors.some((door) => door.secretFlag === flag));
+  if (!trigger) errors.push(`main story: missing interaction trigger for ${flag}`);
+  if (!entrance) errors.push(`main story: missing secret-room entrance for ${flag}`);
 }
 
 // These school secrets are intentionally discoverable through a world prop and
@@ -168,6 +203,6 @@ if (errors.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `Validated ${roomEntries.length} rooms: bounds, spawns, door destinations, four school secrets, and courtyard route connectivity.`
+    `Validated ${roomEntries.length} rooms: bounds, spawns, door destinations, 16 main-story secret routes, and courtyard route connectivity.`
   );
 }

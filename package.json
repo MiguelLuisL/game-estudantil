@@ -1,8 +1,8 @@
 {
   "name": "maldicao-estudantil",
   "private": true,
-  "version": "1.0.4",
-  "description": "Jogo 2D de terror e visual novel estilo Ib ambientado numa escola assombrada.",
+  "version": "1.0.5",
+  "description": "Jogo 2D de terror e visual novel estilo Ib ambientado numa escola assombrada — Final Edition.",
   "author": "Maldicao Estudantil",
   "type": "module",
   "main": "electron/main.cjs",
@@ -25,7 +25,10 @@
     "validate:story-start": "node scripts/validate-story-start.mjs",
     "validate:crishdoom": "tsx scripts/validate-crishdoom.ts",
     "validate:digital-book": "tsx scripts/validate-digital-book.ts",
-    "validate:game-controls": "tsx scripts/validate-game-controls.ts"
+    "validate:game-controls": "tsx scripts/validate-game-controls.ts",
+    "validate:accessibility": "tsx scripts/validate-accessibility.ts",
+    "validate:red-curse": "tsx scripts/validate-red-curse.ts",
+    "validate:rpg-duel": "tsx scripts/validate-rpg-duel.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

@@ -236,7 +236,7 @@ async function compileStandaloneBundle(
     : '';
 
   const html = `<!doctype html>
-<html lang="pt">
+<html lang="pt-PT">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -245,7 +245,7 @@ async function compileStandaloneBundle(
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
-  <title>Maldição Estudantil</title>
+  <title>Maldição Estudantil Final Edition</title>
   ${iconHref ? `<link rel="icon" type="image/svg+xml" href="${iconHref}" />` : ''}
   <style>${cssCode}</style>
 </head>
@@ -263,7 +263,7 @@ async function compileStandaloneBundle(
     [
       '@echo off',
       'setlocal',
-      'title Maldicao Estudantil - App',
+      'title Maldicao Estudantil Final Edition - App',
       `set "GAMEFILE=%~dp0${HTML_FILENAME}"`,
       'set "URLFILE=%GAMEFILE:\\=/%"',
       'if exist "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" (',

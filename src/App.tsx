@@ -519,6 +519,7 @@ function MainGameApp() {
   const resetModalRef = useRef<HTMLDivElement | null>(null);
   const pauseModalRef = useRef<HTMLDivElement | null>(null);
   const loadModalRef = useRef<HTMLDivElement | null>(null);
+  const controlsModalRef = useRef<HTMLDivElement | null>(null);
 
   const t = TRANSLATIONS[settings.language];
   const mt = MINIGAME_TRANSLATIONS[settings.language];
@@ -529,6 +530,10 @@ function MainGameApp() {
   useEffect(() => {
     if (screen === 'DIGITAL_BOOK' && !digitalBookUnlocked) setScreen('MAIN_MENU');
   }, [screen, digitalBookUnlocked]);
+
+  useEffect(() => {
+    document.documentElement.lang = settings.language;
+  }, [settings.language]);
 
   // Sync audio & persist settings (works across browsers, PWAs, and file:// APK WebViews)
   useEffect(() => {
@@ -612,6 +617,10 @@ function MainGameApp() {
       const onKeyCapture = (e: KeyboardEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (e.key === 'Escape') {
+          setCapturingBind(null);
+          return;
+        }
         if (!e.code) return;
         const boundCode = e.code;
         setSettings((prev) => {
@@ -658,6 +667,11 @@ function MainGameApp() {
               continue;
             }
             if (!baseline.has(idx)) {
+              if (idx === 1) {
+                soundEngine.playUiClick();
+                setCapturingBind(null);
+                return;
+              }
               setSettings((prev) => {
                 const cur = normalizeInputBindings(prev.inputBindings);
                 return {
@@ -777,6 +791,23 @@ function MainGameApp() {
     onBack: () => setLoadModalOpen(false),
   });
 
+  // Keyboard and gamepad navigation for custom control bindings
+  useGamepadNav({
+    active: controlsModalOpen,
+    navKey: 'controls-bindings',
+    containerRef: controlsModalRef,
+    onBack: () => {
+      if (capturingBind) {
+        setCapturingBind(null);
+        return;
+      }
+      setControlsModalOpen(false);
+    },
+    onStart: () => {
+      if (!capturingBind) setControlsModalOpen(false);
+    },
+  });
+
   // Gamepad navigation for Pause modal
   useGamepadNav({
     active: screen === 'PAUSED' && !loadModalOpen && !achievementsModalOpen,
@@ -785,6 +816,50 @@ function MainGameApp() {
     onBack: pauseSaveView ? () => setPauseSaveView(false) : handleResumeFromPause,
     onStart: handleResumeFromPause,
   });
+
+  // Keep keyboard focus inside the control dialog and return it to the opener when closed.
+  useEffect(() => {
+    if (!controlsModalOpen) return;
+    const dialog = controlsModalRef.current;
+    if (!dialog) return;
+
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const getFocusableElements = () =>
+      Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+
+    (getFocusableElements()[0] ?? dialog).focus({ preventScroll: true });
+
+    const onDialogKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusableElements();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    window.addEventListener('keydown', onDialogKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onDialogKeyDown, true);
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [controlsModalOpen]);
 
   // Enter/Space on Title Screen triggers START
   useEffect(() => {
@@ -1385,7 +1460,7 @@ function MainGameApp() {
           >
             <div className={`text-center ${isLandscapePhone ? 'mb-4' : 'mb-6 sm:mb-8'}`}>
               <p className="text-xs tracking-widest uppercase text-red-400/90 mb-1.5">
-                Maldição Estudantil
+                Maldição Estudantil Final Edition
               </p>
               <h1 className="font-display text-xl sm:text-3xl text-[#f3eee8] mb-1.5">
                 {t.langGateTitle}
@@ -1420,7 +1495,7 @@ function MainGameApp() {
     );
   }
 
-  // 2. TITLE SCREEN ("Maldição Estudantil" + START button)
+  // 2. TITLE SCREEN ("Maldição Estudantil Final Edition" + START button)
   if (screen === 'TITLE') {
 
 
@@ -1433,7 +1508,7 @@ function MainGameApp() {
         <div className="absolute inset-0 bg-gradient-to-br from-[#160b0f] via-[#09090d] to-[#050507]">
           <img
             src={TITLE_BG}
-            alt="Maldição Estudantil"
+            alt="Maldição Estudantil Final Edition"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-55 animate-slow-drift"
           />
@@ -1466,6 +1541,7 @@ function MainGameApp() {
               onClick={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400 hover:text-white transition-colors cursor-pointer"
               aria-label={t.audioLabel}
+              aria-pressed={settings.muted}
             >
               {settings.muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
             </button>
@@ -1804,7 +1880,7 @@ function MainGameApp() {
         <div className="fixed inset-0 bg-gradient-to-b from-[#060608]/80 via-[#060608]/70 to-[#060608]/90 z-0 pointer-events-none">
           <img
             src={TITLE_BG}
-            alt="Maldição Estudantil"
+            alt="Maldição Estudantil Final Edition"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-35"
           />
@@ -2014,6 +2090,7 @@ function MainGameApp() {
                       key={d}
                       data-gp-item="true"
                       disabled={lockedInDlc}
+                      aria-pressed={active}
                       onClick={() => {
                         if (lockedInDlc) return;
                         soundEngine.playUiClick();
@@ -2061,6 +2138,7 @@ function MainGameApp() {
                         : s.controlMode,
                     }));
                   }}
+                  aria-pressed={settings.controlModeAuto !== false}
                   className={`min-h-[34px] px-2.5 py-1 text-xs border transition-colors cursor-pointer whitespace-nowrap ${
                     settings.controlModeAuto !== false
                       ? 'bg-emerald-950/75 border-emerald-500/70 text-emerald-200'
@@ -2083,6 +2161,7 @@ function MainGameApp() {
                     <button
                       key={c.id}
                       data-gp-item="true"
+                      aria-pressed={active}
                       onClick={() => {
                         soundEngine.playUiClick();
                         setSettings((s) => ({
@@ -2148,6 +2227,7 @@ function MainGameApp() {
                     <button
                       data-gp-item="true"
                       onClick={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
+                      aria-pressed={settings.muted}
                       className="min-h-[38px] px-3 py-1.5 bg-[#1b1720] border border-[#342c36] text-xs text-zinc-200 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {settings.muted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
@@ -3734,16 +3814,25 @@ function MainGameApp() {
         const bindings = normalizeInputBindings(settings.inputBindings);
         return (
           <div className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-3 sm:p-4">
-            <div className="w-full max-w-md bg-[#0e0c13] border border-purple-800/70 shadow-2xl p-4 sm:p-5 space-y-3.5 max-h-[88dvh] flex flex-col">
+            <div
+              ref={controlsModalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="control-bindings-title"
+              aria-describedby="control-bindings-description"
+              tabIndex={-1}
+              className="w-full max-w-md bg-[#0e0c13] border border-purple-800/70 shadow-2xl p-4 sm:p-5 space-y-3.5 max-h-[88dvh] flex flex-col"
+            >
               <div className="flex items-start justify-between gap-2 border-b border-[#282131] pb-2.5">
                 <div className="min-w-0">
-                  <h2 className="font-display text-base sm:text-lg text-[#f5f0ea] flex items-center gap-2">
+                  <h2 id="control-bindings-title" className="font-display text-base sm:text-lg text-[#f5f0ea] flex items-center gap-2">
                     <Gamepad2 className="w-4 h-4 text-purple-300 shrink-0" />
                     <span className="truncate">{copy.controlsModalTitle}</span>
                   </h2>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">{copy.controlsModalSub}</p>
+                  <p id="control-bindings-description" className="text-[11px] text-zinc-400 mt-0.5">{copy.controlsModalSub}</p>
                 </div>
                 <button
+                  data-gp-item="true"
                   onClick={() => {
                     soundEngine.playUiClick();
                     setCapturingBind(null);
@@ -3776,6 +3865,8 @@ function MainGameApp() {
                         {copy.actions[action]}
                       </span>
                       <button
+                        data-gp-item="true"
+                        aria-pressed={capKb}
                         onClick={() => {
                           soundEngine.playUiClick();
                           setCapturingBind(
@@ -3791,6 +3882,8 @@ function MainGameApp() {
                         {capKb ? copy.waitingKey : formatKeyCodeLabel(bindings.keyboard[action])}
                       </button>
                       <button
+                        data-gp-item="true"
+                        aria-pressed={capGp}
                         onClick={() => {
                           soundEngine.playUiClick();
                           setCapturingBind(
@@ -3812,6 +3905,7 @@ function MainGameApp() {
 
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#282131]">
                 <button
+                  data-gp-item="true"
                   onClick={() => {
                     soundEngine.playUiClick();
                     setCapturingBind(null);
@@ -3826,6 +3920,7 @@ function MainGameApp() {
                   <span>{copy.resetDefaults}</span>
                 </button>
                 <button
+                  data-gp-item="true"
                   onClick={() => {
                     soundEngine.playUiClick();
                     setCapturingBind(null);
@@ -3833,7 +3928,7 @@ function MainGameApp() {
                   }}
                   className="px-4 py-1.5 bg-purple-800 hover:bg-purple-700 border border-purple-500/70 text-xs font-semibold text-white cursor-pointer"
                 >
-                  OK
+                  {t.confirm}
                 </button>
               </div>
             </div>

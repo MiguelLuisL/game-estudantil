@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { renderGameCanvas } from '../game/canvasRenderer';
+import { countMainStorySecrets, MAIN_STORY_SECRET_TOTAL } from '../game/achievements';
 import { isTileInCutout } from '../game/pixelEnvironment';
 import {
   computeRoomSteerTarget,
@@ -51,6 +52,7 @@ import {
   WorldProp,
 } from '../types/game';
 import { getCameraZoom, useViewportLayout } from '../utils/deviceLayout';
+import { usePrefersReducedMotion } from '../utils/useReducedMotion';
 
 import {
   getActiveGamepad,
@@ -621,7 +623,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               (initItems.some((i) => i.id === 'silver_seal' && i.quantity > 0) ? 1 : 0) +
               (initItems.some((i) => i.id === 'gold_seal' && i.quantity > 0) ? 1 : 0);
   const { layout, isLandscapePhone } = useViewportLayout();
-
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const [dialogueQueue, setDialogueQueue] = useState<DialogueLine[]>(() => {
     if (savedInit) {
@@ -787,7 +789,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     maxSanity: 100,
     roomId: initRoomId,
     sealsCount: initSealsCount,
-    secretsFound: savedInit?.secretsFound.length ?? 0,
+    secretsFound:
+      dlcChapter || extraChapter
+        ? savedInit?.secretsFound.length ?? 0
+        : countMainStorySecrets(savedInit?.secretsFound ?? []),
     stalkerDistance: 999,
     stalkerRoom: initStalkerRoom,
     isChased: Boolean(savedInit?.stalkerChasing),
@@ -6422,6 +6427,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
       if (
         keyMatchesCode(e, binds.inventory) &&
+        !e.repeat &&
         !dialogueOpenRef.current &&
         !pausedRef.current &&
         !smartphoneOpen &&
@@ -6443,6 +6449,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
       if (
         k === 'b' &&
+        !e.repeat &&
         dlcChapter === 'dlc_red_curse' &&
         !simRef.current.ended &&
         !dialogueOpenRef.current &&
@@ -6514,7 +6521,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
       if (keyMatchesCode(e, binds.interact) || e.key === ' ') {
         e.preventDefault();
-        handleAction();
+        // Repeated keydown events can arrive after enterRoom changes the active room.
+        // Ignore repeats so a held interact key cannot immediately enter the door behind us.
+        if (!e.repeat) handleAction();
         return;
       }
 
@@ -8198,7 +8207,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         const ctx = canvas ? canvas.getContext('2d') : null;
         const nearby = findNearbyTarget();
         const shakeAmt =
-          !activeCheatsRef.current.has('panic_immunity') && sim.shakeTimer > 0
+          !prefersReducedMotion &&
+          !activeCheatsRef.current.has('panic_immunity') &&
+          sim.shakeTimer > 0
             ? sim.shakeIntensity * (sim.shakeTimer / 0.5)
             : 0;
         const shakeX = (Math.random() - 0.5) * shakeAmt;
@@ -8436,7 +8447,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             maxSanity: 100,
             roomId: sim.roomId,
             sealsCount: seals,
-            secretsFound: sim.secretsFound.size,
+            secretsFound:
+              dlcChapter || extraChapter
+                ? sim.secretsFound.size
+                : countMainStorySecrets(sim.secretsFound),
             stalkerDistance: Math.round(stalkerDist),
             stalkerRoom: sim.stalkerRoom,
             isChased: sim.stalkerChasing && sameRoom && sim.stalkerStunTimer <= 0,
@@ -8501,6 +8515,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     onPause,
     onSetInventoryOpen,
     profile.gender,
+    prefersReducedMotion,
     pushDialogue,
     settings.controlMode,
     settings.difficulty,
@@ -8641,7 +8656,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </span>
         <span className="text-zinc-600">·</span>
         <span className="font-mono-tabular">
-          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/12</strong>
+          {t.hudSecrets}: <strong className="text-emerald-300 whitespace-nowrap">{hud.secretsFound}/{MAIN_STORY_SECRET_TOTAL}</strong>
         </span>
       </>
     );

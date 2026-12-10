@@ -1,10 +1,20 @@
 import { LANGUAGES, TRANSLATIONS } from '../src/i18n/translations';
-import type { Language } from '../src/types/game';
+import { DEFAULT_INPUT_BINDINGS, normalizeInputBindings } from '../src/utils/controlsConfig';
+import type { InputBindings, Language } from '../src/types/game';
 import { readFile } from 'node:fs/promises';
 
 function assert(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
+
+const sanitizedBindings = normalizeInputBindings({
+  keyboard: { up: 12, down: '' },
+  gamepad: { up: -1, down: 1.5 },
+} as unknown as Partial<InputBindings>);
+assert(sanitizedBindings.keyboard.up === DEFAULT_INPUT_BINDINGS.keyboard.up, 'Malformed keyboard bindings must fall back to defaults.');
+assert(sanitizedBindings.keyboard.down === DEFAULT_INPUT_BINDINGS.keyboard.down, 'Empty keyboard bindings must fall back to defaults.');
+assert(sanitizedBindings.gamepad.up === DEFAULT_INPUT_BINDINGS.gamepad.up, 'Negative gamepad indices must fall back to defaults.');
+assert(sanitizedBindings.gamepad.down === DEFAULT_INPUT_BINDINGS.gamepad.down, 'Fractional gamepad indices must fall back to defaults.');
 
 const endingNames: Record<Language, Record<string, string>> = {
   'pt-PT': {
@@ -85,6 +95,24 @@ assert(keyboardShortcut.includes("hasItem('cheat_smartphone')"), 'T must only wo
 assert(keyboardShortcut.includes('setSmartphoneOpen((o) => !o)'), 'T must open and close the smartphone.');
 assert(!/k === 'p'\s*&&\s*hasItem\('cheat_smartphone'\)/.test(viewport), 'The old P smartphone shortcut should be removed.');
 
+const interactStart = viewport.indexOf("if (keyMatchesCode(e, binds.interact) || e.key === ' ')");
+const interactEnd = viewport.indexOf('simRef.current.keys.add(k)', interactStart);
+assert(interactStart >= 0 && interactEnd > interactStart, 'Keyboard interaction must have a dedicated keydown handler.');
+assert(
+  viewport.slice(interactStart, interactEnd).includes('if (!e.repeat) handleAction();'),
+  'Holding the interact key must not re-enter a nearby reverse door after a room transition.',
+);
+
+const inventoryStart = viewport.indexOf('keyMatchesCode(e, binds.inventory)');
+const inventoryEnd = viewport.indexOf("k === 'b'", inventoryStart);
+assert(inventoryStart >= 0 && inventoryEnd > inventoryStart, 'Inventory must have a dedicated keyboard handler.');
+assert(viewport.slice(inventoryStart, inventoryEnd).includes('!e.repeat'), 'Holding the inventory key must not repeatedly toggle the inventory.');
+
+const redDiaryStart = viewport.indexOf("k === 'b'");
+const redDiaryEnd = viewport.indexOf("k === 't'", redDiaryStart);
+assert(redDiaryStart >= 0 && redDiaryEnd > redDiaryStart, 'The Red Curse diary must have a dedicated B shortcut.');
+assert(viewport.slice(redDiaryStart, redDiaryEnd).includes('!e.repeat'), 'Holding B must not repeatedly toggle the Red Curse diary.');
+
 const selectStart = viewport.indexOf('// Select (button 8)');
 const xStart = viewport.indexOf('// X (button 2)', selectStart);
 assert(selectStart >= 0 && xStart > selectStart, 'Gamepad Select must have its own smartphone handler.');
@@ -101,4 +129,4 @@ assert(viewport.includes("'relative w-full h-[100dvh]"), 'The game stage must us
 assert(viewport.includes("style={{ width: '100%', height: '100%' }}"), 'The game stage must fill the available width and height.');
 assert(!viewport.includes('useAspectFitBox') && !viewport.includes('stageBox16x9'), 'The game stage must not be letterboxed to a fixed 16:9 ratio.');
 
-console.log('Validated localized ending names, spoiler-free choice labels, T/Select smartphone shortcuts, and full-viewport game sizing.');
+console.log('Validated sanitized bindings, non-repeating door interactions and Red Curse diary input, localized endings, T/Select shortcuts, and viewport sizing.');

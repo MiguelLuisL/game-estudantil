@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   "appId": "com.maldicao.estudantil",
-  "productName": "Maldicao Estudantil",
-  "copyright": "Copyright © Maldicao Estudantil",
+  "productName": "Maldição Estudantil Final Edition",
+  "copyright": "Copyright © Maldição Estudantil Final Edition",
   "asar": true,
   "directories": {
     "output": "release"
@@ -17,7 +17,7 @@
   ],
   "win": {
     "icon": "public/pwa-512x512.png",
-    "artifactName": "Maldicao-Estudantil-${version}-${arch}.${ext}",
+    "artifactName": "Maldicao-Estudantil-Final-Edition-${version}-${arch}.${ext}",
     "target": [
       {
         "target": "portable",
@@ -30,7 +30,7 @@
     ]
   },
   "portable": {
-    "artifactName": "Maldicao-Estudantil-Portable.exe"
+    "artifactName": "Maldicao-Estudantil-Final-Edition-${version}-Portable.exe"
   },
   "nsis": {
     "oneClick": false,

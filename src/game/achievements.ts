@@ -28,6 +28,24 @@ export const UPPER_SECRET_IDS = ['secret_9', 'secret_10', 'secret_11'];
 
 export const ALL_11_SECRET_IDS = [...LOWER_SECRET_IDS, ...UPPER_SECRET_IDS];
 
+// The main-school HUD includes the original 11 secrets, the cafeteria wing,
+// and four secrets added with the HD school areas.
+export const MAIN_STORY_SECRET_IDS = [
+  ...ALL_11_SECRET_IDS,
+  'secret_wing_cafeteria',
+  'secret_teachers_vault',
+  'secret_server_room',
+  'secret_gym_storage',
+  'secret_bathroom_duct',
+];
+
+export const MAIN_STORY_SECRET_TOTAL = MAIN_STORY_SECRET_IDS.length;
+
+export function countMainStorySecrets(foundSecretIds: Iterable<string>): number {
+  const found = new Set(foundSecretIds);
+  return MAIN_STORY_SECRET_IDS.filter((id) => found.has(id)).length;
+}
+
 export const ACHIEVEMENTS: AchievementDef[] = [
   // História Principal (6)
   { id: 'story_f2_rescue', category: 'story' },
