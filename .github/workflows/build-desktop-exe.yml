@@ -1,4 +1,4 @@
-name: Build Windows EXE
+name: Build Windows EXE - Final Edition
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-exe:
-    name: Build Windows Desktop EXE
+    name: Build Final Edition Windows Desktop EXE
     runs-on: windows-latest
 
     steps:
@@ -30,7 +30,16 @@ jobs:
         shell: bash
         run: |
           npm run lint
+          npm run validate:deferred-components
+          npm run validate:screens
           npm run validate:world-data
+          npm run validate:story-start
+          npm run validate:crishdoom
+          npm run validate:digital-book
+          npm run validate:game-controls
+          npm run validate:accessibility
+          npm run validate:red-curse
+          npm run validate:rpg-duel
           npm run build
 
       - name: Install Electron packager & build Windows EXE
@@ -42,10 +51,17 @@ jobs:
           ELECTRON_VER=$(node -p "require('./node_modules/electron/package.json').version")
           npx electron-builder --win --publish never -c.electronVersion="$ELECTRON_VER"
 
+      - name: Read Final Edition version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
       - name: Upload Windows EXE artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Maldicao-Estudantil-Windows-EXE
+          name: Maldicao-Estudantil-Final-Edition-Windows-EXE-v${{ steps.version.outputs.version }}
           path: |
             release/*.exe
             dist/downloads/Maldicao-Estudantil-PC.zip

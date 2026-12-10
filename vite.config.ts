@@ -36,9 +36,9 @@ export default defineConfig(() => ({
         ],
         manifest: {
           id: '/',
-          name: 'Maldição Estudantil',
-          short_name: 'Maldição',
-          description: 'Jogo 2D de terror e visual novel estilo Ib ambientado numa escola assombrada.',
+          name: 'Maldição Estudantil Final Edition',
+          short_name: 'Maldição FE',
+          description: 'Maldição Estudantil Final Edition — jogo 2D de terror e visual novel ambientado numa escola assombrada.',
           theme_color: '#070709',
           background_color: '#070709',
           display: 'standalone',

@@ -1460,7 +1460,7 @@ function MainGameApp() {
           >
             <div className={`text-center ${isLandscapePhone ? 'mb-4' : 'mb-6 sm:mb-8'}`}>
               <p className="text-xs tracking-widest uppercase text-red-400/90 mb-1.5">
-                Maldição Estudantil
+                Maldição Estudantil Final Edition
               </p>
               <h1 className="font-display text-xl sm:text-3xl text-[#f3eee8] mb-1.5">
                 {t.langGateTitle}
@@ -1495,7 +1495,7 @@ function MainGameApp() {
     );
   }
 
-  // 2. TITLE SCREEN ("Maldição Estudantil" + START button)
+  // 2. TITLE SCREEN ("Maldição Estudantil Final Edition" + START button)
   if (screen === 'TITLE') {
 
 
@@ -1508,7 +1508,7 @@ function MainGameApp() {
         <div className="absolute inset-0 bg-gradient-to-br from-[#160b0f] via-[#09090d] to-[#050507]">
           <img
             src={TITLE_BG}
-            alt="Maldição Estudantil"
+            alt="Maldição Estudantil Final Edition"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-55 animate-slow-drift"
           />
@@ -1880,7 +1880,7 @@ function MainGameApp() {
         <div className="fixed inset-0 bg-gradient-to-b from-[#060608]/80 via-[#060608]/70 to-[#060608]/90 z-0 pointer-events-none">
           <img
             src={TITLE_BG}
-            alt="Maldição Estudantil"
+            alt="Maldição Estudantil Final Edition"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-35"
           />
