@@ -26,7 +26,9 @@ export default defineConfig(() => ({
         },
       },
       VitePWA({
-        registerType: 'autoUpdate',
+        // 'prompt' keeps control of the reload: a new build must never reload
+        // the page in the middle of a run. The app applies it from the menus.
+        registerType: 'prompt',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
