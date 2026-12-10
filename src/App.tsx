@@ -6,6 +6,7 @@ import {
   BookOpen,
   Crown,
   Download,
+  ExternalLink,
   FolderOpen,
   Gamepad2,
   Joystick,
@@ -28,6 +29,7 @@ import {
 import { soundEngine } from './audio/soundEngine';
 import { AchievementsModal } from './components/AchievementsModal';
 import { DlcMenuScreen } from './components/DlcMenuScreen';
+import { DigitalLoreBookScreen } from './components/DigitalLoreBookScreen';
 import { ExtraStoryMenuScreen } from './components/ExtraStoryMenuScreen';
 import {
   AutoScreenBadge,
@@ -35,7 +37,7 @@ import {
   OfflineStatusCard,
   PWAInstallButton,
 } from './components/PWAOfflineUI';
-import { evaluateAchievements, getAchievementStats } from './game/achievements';
+import { evaluateAchievements, getAchievementStats, isDigitalBookUnlocked } from './game/achievements';
 import { ROOMS, TILE_SIZE } from './game/worldData';
 import { ACHIEVEMENT_TRANSLATIONS } from './i18n/achievementTranslations';
 import { DLC_CHAPTERS, DLC_TRANSLATIONS } from './i18n/dlcTranslations';
@@ -73,12 +75,7 @@ import {
   formatKeyCodeLabel,
   normalizeInputBindings,
 } from './utils/controlsConfig';
-import {
-  detectDeviceMetrics,
-  DualScreenProvider,
-  resolveDualScreenInfo,
-  useViewportLayout,
-} from './utils/deviceLayout';
+import { detectDeviceMetrics, useViewportLayout } from './utils/deviceLayout';
 import {
   safeGetStorageItem,
   safeRemoveStorageItem,
@@ -87,6 +84,7 @@ import {
 import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from './utils/usePWA';
 import { useGamepadNav } from './utils/useGamepadNav';
 
+const TimeAparcer1984Game = deferComponent(() => import('./components/minigames/TimeAparcer1984Game'), 'TimeAparcer1984Game');
 const GameViewport = deferComponent(() => import('./components/GameViewport'), 'GameViewport');
 const LakeStreetRestoredScene = deferComponent(() => import('./components/LakeStreetRestoredScene'), 'LakeStreetRestoredScene');
 const LakeStreetRoadTripScene = deferComponent(() => import('./components/LakeStreetRoadTripScene'), 'LakeStreetRoadTripScene');
@@ -97,6 +95,7 @@ const Kart3DGame = deferComponent(() => import('./components/minigames/Kart3DGam
 const MinigamesHub = deferComponent(() => import('./components/minigames/MinigamesHub'), 'MinigamesHub');
 const SlenderLibraryGame = deferComponent(() => import('./components/minigames/SlenderLibraryGame'), 'SlenderLibraryGame');
 const SpookyTetrisGame = deferComponent(() => import('./components/minigames/SpookyTetrisGame'), 'SpookyTetrisGame');
+const CrishdoomGame = deferComponent(() => import('./components/minigames/CrishdoomGame'), 'CrishdoomGame');
 
 const STORAGE_PROGRESS_KEY = 'maldicao_estudantil_progress_v1';
 const STORAGE_SETTINGS_KEY = 'maldicao_estudantil_settings_v1';
@@ -108,13 +107,22 @@ const HTML_DOWNLOAD_URL = '/downloads/Maldicao-Estudantil-Offline.html';
 const MALE_PORTRAIT = '/src/assets/images/portrait_male_student_1795122373764.jpg';
 const FEMALE_PORTRAIT = '/src/assets/images/portrait_female_student_1795122374057.jpg';
 
+function openArenaAI() {
+  if (window.androidNativeApp?.openArena) {
+    window.androidNativeApp.openArena();
+    return;
+  }
+  const opened = window.open('https://arena.ai/chat', '_blank');
+  if (opened) opened.opener = null;
+  else window.location.assign('https://arena.ai/chat');
+}
+
 const DEFAULT_SETTINGS: GameSettings = {
   language: 'pt-PT',
   difficulty: 'medium',
   controlMode: 'keyboard',
   controlModeAuto: true,
   inputBindings: DEFAULT_INPUT_BINDINGS,
-  dualScreenMode: 'single',
   muted: false,
   volume: 0.75,
   voiceEnabled: false,
@@ -188,7 +196,6 @@ function loadSettings(): GameSettings {
           volume: safeVolume,
           voiceEnabled: false,
           inputBindings: normalizeInputBindings(parsed.inputBindings),
-          dualScreenMode: 'single',
           controlModeAuto: auto,
           controlMode: auto ? detected.recommendedControlMode : safeControlMode,
         };
@@ -197,7 +204,6 @@ function loadSettings(): GameSettings {
   } catch {}
   return {
     ...DEFAULT_SETTINGS,
-    dualScreenMode: 'single',
     controlModeAuto: true,
     controlMode: detected.recommendedControlMode,
   };
@@ -508,14 +514,6 @@ function MainGameApp() {
   const viewportMetrics = useViewportLayout();
   const { layout, osLabel, isLandscapePhone, recommendedControlMode } = viewportMetrics;
 
-  const ds = resolveDualScreenInfo(viewportMetrics, 'single', false, 'auto', false);
-  const isDualWindowSplit = false;
-  const topPaneStyle: React.CSSProperties = { height: ds.topPanePx };
-  const hingeStyle: React.CSSProperties = { height: 0 };
-  const bottomPaneStyle: React.CSSProperties = { height: 0 };
-  const splitContainerClass = 'flex-col';
-  const hingeBorderClass = 'border-y';
-
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const resetModalRef = useRef<HTMLDivElement | null>(null);
   const pauseModalRef = useRef<HTMLDivElement | null>(null);
@@ -525,6 +523,11 @@ function MainGameApp() {
   const mt = MINIGAME_TRANSLATIONS[settings.language];
   const at = ACHIEVEMENT_TRANSLATIONS[settings.language];
   const achievementStats = getAchievementStats(progress);
+  const digitalBookUnlocked = isDigitalBookUnlocked(progress);
+
+  useEffect(() => {
+    if (screen === 'DIGITAL_BOOK' && !digitalBookUnlocked) setScreen('MAIN_MENU');
+  }, [screen, digitalBookUnlocked]);
 
   // Sync audio & persist settings (works across browsers, PWAs, and file:// APK WebViews)
   useEffect(() => {
@@ -690,6 +693,8 @@ function MainGameApp() {
       setActiveDlcEnding(null);
       setRcEndingDiaryRead(false);
       setScreen('DLC_MENU');
+    } else if (screen === 'LILY_DLC_GAME') {
+      setScreen('DLC_MENU');
     } else if (screen === 'ENDING' && activeExtraEnding) {
       setActiveExtraEnding(null);
       setScreen('EXTRA_MENU');
@@ -730,6 +735,7 @@ function MainGameApp() {
       screen !== 'PLAYING' &&
       screen !== 'PAUSED' &&
       screen !== 'MINIGAME_PLAY' &&
+      screen !== 'LILY_DLC_GAME' &&
       !resetModalOpen &&
       !loadModalOpen &&
       !controlsModalOpen &&
@@ -936,6 +942,21 @@ function MainGameApp() {
     setInventoryOpen(false);
     setRunId((id) => id + 1);
     setScreen('PLAYING');
+  };
+
+  const handleStartLilyEscape = () => {
+    if (!progress.unlockedEndings.includes('secret')) return;
+    soundEngine.playStartBell();
+    setActiveLoadSave(null);
+    setSaveToastSlot(null);
+    setPauseSaveView(false);
+    setActiveDlc(null);
+    setActiveExtra(null);
+    setActiveEnding(null);
+    setActiveDlcEnding(null);
+    setActiveExtraEnding(null);
+    setInventoryOpen(false);
+    setScreen('LILY_DLC_GAME');
   };
 
   const handleContinueDlc = (dlcId: DlcChapterId) => {
@@ -1333,63 +1354,7 @@ function MainGameApp() {
   const renderScreen = () => {
   // 1. LANGUAGE SELECT GATE (First screen before entering the game screen)
   if (screen === 'LANGUAGE_SELECT') {
-    if (isDualWindowSplit) {
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}
-        >
-          <div
-            style={topPaneStyle}
-            className="shrink-0 overflow-hidden flex flex-col justify-between p-4 bg-gradient-to-b from-[#130b11] to-[#070709]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <AutoScreenBadge language={settings.language} />
-              {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
-                <div className="flex items-center gap-2 ml-auto">
-                  <PWAInstallButton language={settings.language} variant="compact" />
-                </div>
-              )}
-            </div>
-            <div className="my-auto text-center space-y-2 px-3">
-              <p className="text-[11px] tracking-widest uppercase text-red-400/90">
-                Maldição Estudantil · {ds.handheldModel ?? 'Dual Screen'}
-              </p>
-              <h1 className="font-display text-2xl sm:text-3xl text-[#f3eee8]">
-                {t.langGateTitle}
-              </h1>
-              <p className="text-xs text-zinc-400 max-w-md mx-auto">{t.langGateSubtitle}</p>
-            </div>
-            <div className="text-[10px] font-mono-tabular text-center text-zinc-500">
-              {t.dualScreenSupported}
-            </div>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div
-            style={bottomPaneStyle}
-            className="shrink-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 bg-[#0b0a0e]"
-          >
-            <div className="max-w-xl mx-auto grid grid-cols-2 gap-2.5">
-              {LANGUAGES.map((lang) => (
-                <button
-                  key={lang.code}
-                  data-gp-item="true"
-                  onClick={() => handleSelectLanguage(lang.code)}
-                  className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 bg-[#151219] hover:bg-red-950/50 border border-[#322931] hover:border-red-700/70 text-left transition-colors cursor-pointer group"
-                >
-                  <span className="text-xs sm:text-sm font-medium text-[#f1ece6] truncate">
-                    {lang.nativeName}
-                  </span>
-                  <span className="text-xs font-mono-tabular text-zinc-500 group-hover:text-red-300 shrink-0">
-                    →
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      );
-    }
+
 
     const cardMaxW = layout === 'pc' ? 'max-w-2xl' : layout === 'tablet' ? 'max-w-xl' : 'max-w-md';
     return (
@@ -1451,101 +1416,12 @@ function MainGameApp() {
 
   // 2. TITLE SCREEN ("Maldição Estudantil" + START button)
   if (screen === 'TITLE') {
-    if (isDualWindowSplit) {
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`title-screen-split relative w-full h-[100dvh] bg-[#060608] overflow-hidden flex ${splitContainerClass}`}
-        >
-          <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col items-center justify-center text-center px-5">
-            <img
-              src={TITLE_BG}
-              alt="Maldição Estudantil"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover opacity-55"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-[#060608]/55 to-[#060608]/75" />
-            <div className="title-screen-hero relative z-10 flex flex-col items-center">
-              <h1 className="title-screen-heading font-display tracking-wider text-[#f5f0ea] text-3xl sm:text-5xl mb-2">
-                {t.gameTitle}
-              </h1>
-              <p className="text-zinc-300/90 max-w-md text-xs sm:text-sm leading-relaxed">
-                {t.gameSubtitle}
-              </p>
-            </div>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div
-            style={bottomPaneStyle}
-            className="shrink-0 overflow-y-auto bg-[#0a080d] flex flex-col justify-between p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setScreen('LANGUAGE_SELECT');
-                  }}
-                  className="min-h-[38px] px-2.5 text-xs bg-[#141118] border border-[#2f2834] text-zinc-300 hover:text-white cursor-pointer"
-                >
-                  {LANGUAGES.find((l) => l.code === settings.language)?.nativeName}
-                </button>
-                <AutoScreenBadge language={settings.language} />
-              </div>
-              <div className="flex items-center gap-1.5">
-                {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
-                  <>
-                    <PWAInstallButton language={settings.language} variant="compact" />
-                  </>
-                )}
-                <button
-                  data-gp-item="true"
-                  onClick={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-[#141118] border border-[#2f2834] text-zinc-300 hover:text-white cursor-pointer"
-                  aria-label={t.audioLabel}
-                >
-                  {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
 
-            <div className="my-auto flex flex-col items-center gap-3">
-              <button
-                data-gp-item="true"
-                onClick={() => {
-                  soundEngine.playStartBell();
-                  setScreen('MAIN_MENU');
-                }}
-                className="title-screen-start w-full max-w-xs py-4 bg-red-900/90 hover:bg-red-800 text-white font-display text-lg tracking-[0.25em] border border-red-500/60 shadow-2xl transition-transform active:scale-95 cursor-pointer"
-              >
-                {t.pressStart}
-              </button>
-              {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
-                <a
-                  data-gp-item="true"
-                  href={HTML_DOWNLOAD_URL}
-                  download="Maldicao-Estudantil-Offline.html"
-                  className="min-h-[42px] w-full max-w-xs px-4 py-2 bg-emerald-950/75 hover:bg-emerald-900/85 text-emerald-100 font-semibold text-sm border border-emerald-500/60 shadow-lg flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  Descarregar jogo em HTML
-                </a>
-              )}
-            </div>
-
-            <div className="text-[10px] font-mono-tabular text-center text-zinc-500">
-              {t.dualScreenSupported}
-            </div>
-          </div>
-        </div>
-      );
-    }
 
     return (
       <div
         ref={menuContainerRef}
-        className="title-screen relative w-full h-[100dvh] bg-[#060608] overflow-hidden flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+        className="relative w-full h-[100dvh] bg-[#060608] overflow-hidden flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         {/* Atmospheric Key Art Backdrop */}
         <div className="absolute inset-0 bg-gradient-to-br from-[#160b0f] via-[#09090d] to-[#050507]">
@@ -1592,7 +1468,7 @@ function MainGameApp() {
         </div>
 
         {/* Center Hero Lockup tailored per Smartphone / Tablet / PC */}
-        <div className="title-screen-hero relative z-10 flex flex-col items-center text-center px-4 sm:px-6 my-auto">
+        <div className="relative z-10 flex flex-col items-center text-center px-4 sm:px-6 my-auto">
           {!isLandscapePhone && (
             <svg
               width={layout === 'pc' ? 68 : layout === 'tablet' ? 56 : 48}
@@ -1615,7 +1491,7 @@ function MainGameApp() {
           )}
 
           <h1
-            className={`title-screen-heading font-display tracking-wider text-[#f5f0ea] max-w-4xl ${
+            className={`font-display tracking-wider text-[#f5f0ea] max-w-4xl ${
               layout === 'pc'
                 ? 'text-6xl lg:text-7xl mb-4'
                 : layout === 'tablet'
@@ -1641,7 +1517,7 @@ function MainGameApp() {
               soundEngine.playStartBell();
               setScreen('MAIN_MENU');
             }}
-            className={`title-screen-start ${
+            className={`${
               isLandscapePhone ? 'px-10 py-3 text-base' : 'px-12 sm:px-14 py-3.5 sm:py-4 text-base sm:text-lg'
             } bg-red-900/90 hover:bg-red-800 text-white font-display tracking-[0.25em] border border-red-500/60 shadow-2xl transition-transform active:scale-95 cursor-pointer whitespace-nowrap`}
           >
@@ -1670,7 +1546,7 @@ function MainGameApp() {
     const occupiedCount = MANUAL_SAVE_SLOTS.filter((k) => Boolean(saveSlots[k])).length;
 
     const mainNav = (
-      <nav className={`main-menu-nav ${layout === 'pc' && !ds.active ? 'main-menu-nav--wide' : ''} flex flex-col ${ds.active ? 'gap-2' : isLandscapePhone ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>
+      <nav className={`flex flex-col ${isLandscapePhone ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>
         {primarySave ? (
           <button
             data-gp-item="true"
@@ -1823,6 +1699,7 @@ function MainGameApp() {
           </span>
         </button>
 
+
         <button
           data-gp-item="true"
           onClick={() => {
@@ -1848,6 +1725,20 @@ function MainGameApp() {
             {achievementStats.percent}% · {achievementStats.totalUnlocked}/{achievementStats.totalCount}
           </span>
         </button>
+
+        {digitalBookUnlocked && (
+          <button
+            data-gp-item="true"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setScreen('DIGITAL_BOOK');
+            }}
+            className="min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#19140d] hover:bg-[#241b0f] border border-amber-600/60 text-left text-sm font-semibold text-amber-100 transition-colors cursor-pointer flex items-center justify-between"
+          >
+            <span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-amber-300" />{settings.language === 'en' ? 'Digital lore book' : settings.language === 'es' ? 'Libro digital de lore' : settings.language === 'fr' ? 'Livre numérique de lore' : settings.language === 'it' ? 'Libro digitale di lore' : settings.language === 'zh-CN' ? '数字设定集' : 'Livro digital de lore'}</span>
+            <span className="text-xs text-amber-400">100%</span>
+          </button>
+        )}
 
         <button
           data-gp-item="true"
@@ -1886,99 +1777,12 @@ function MainGameApp() {
       </nav>
     );
 
-    if (isDualWindowSplit) {
-      if (resetModalOpen) {
-        return (
-          <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
-            <div style={topPaneStyle} className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#1a0c10] to-[#060608]">
-              <RotateCcw className="w-8 h-8 text-red-400 mb-2 shrink-0" />
-              <h2 className="font-display text-xl sm:text-2xl text-[#f5f0ea]">{t.resetConfirmTitle}</h2>
-              <p className="text-xs sm:text-sm text-zinc-400 mt-2 max-w-md leading-relaxed">
-                {t.resetConfirmDesc}
-              </p>
-            </div>
-            <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-            <div
-              ref={resetModalRef}
-              style={bottomPaneStyle}
-              className="shrink-0 overflow-y-auto p-5 bg-[#09080c] flex items-center justify-center"
-            >
-              <div className="w-full max-w-xs flex flex-col gap-3">
-                <button
-                  data-gp-item="true"
-                  onClick={handleResetProgress}
-                  className="min-h-[46px] w-full py-2.5 text-sm font-semibold bg-red-900 hover:bg-red-800 text-white border border-red-600 cursor-pointer"
-                >
-                  {t.confirm}
-                </button>
-                <button
-                  data-gp-item="true"
-                  onClick={() => setResetModalOpen(false)}
-                  className="min-h-[46px] w-full py-2.5 text-sm text-zinc-300 hover:text-white border border-zinc-700 cursor-pointer"
-                >
-                  {t.cancel}
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      }
 
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`relative w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}
-        >
-          <div style={topPaneStyle} className="relative shrink-0 overflow-y-auto flex flex-col justify-center items-center text-center p-3 sm:p-5">
-            <img
-              src={TITLE_BG}
-              alt="Maldição Estudantil"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover opacity-40"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#070609]/80 via-[#070609]/70 to-[#060608]" />
-            <div className="relative z-10 space-y-2 max-w-md">
-              <h1 className="font-display text-3xl sm:text-4xl text-[#f5f0ea] tracking-wide">
-                {t.gameTitle}
-              </h1>
-              <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-300">
-                <span>{t.endingsUnlocked}</span>
-                <span>·</span>
-                <span className="font-mono-tabular text-red-400">{progress.unlockedEndings.length} / 5</span>
-                {progress.bestTimeSeconds !== null && (
-                  <>
-                    <span>·</span>
-                    <span className="font-mono-tabular">{formatTime(progress.bestTimeSeconds)}</span>
-                  </>
-                )}
-              </div>
-              <div className="pt-1 flex justify-center">
-                <AutoScreenBadge language={settings.language} />
-              </div>
-            </div>
-          </div>
-
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-
-          <div
-            style={bottomPaneStyle}
-            className="shrink-0 overflow-y-auto overflow-x-hidden p-4 bg-[#09080c]"
-          >
-            <div className="max-w-md mx-auto space-y-3">
-              {mainNav}
-              {resetToast && (
-                <div className="text-xs text-emerald-400 font-medium">{t.resetDone}</div>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    }
 
     return (
       <div
         ref={menuContainerRef}
-        className="main-menu-screen relative w-full h-[100dvh] bg-[#060608] overflow-y-auto overflow-x-hidden"
+        className="relative w-full h-[100dvh] bg-[#060608] overflow-y-auto overflow-x-hidden"
       >
         <div className="fixed inset-0 bg-gradient-to-b from-[#060608]/80 via-[#060608]/70 to-[#060608]/90 z-0 pointer-events-none">
           <img
@@ -1993,83 +1797,40 @@ function MainGameApp() {
         <div className="relative z-10 min-h-full w-full flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:p-8">
           <div
             className={`w-full ${
-              layout === 'pc' ? 'max-w-6xl' : layout === 'tablet' ? 'max-w-lg' : 'max-w-sm'
+              layout === 'pc' ? 'max-w-lg' : layout === 'tablet' ? 'max-w-lg' : 'max-w-sm'
             } ${isLandscapePhone ? 'space-y-4' : 'space-y-6 sm:space-y-8'}`}
           >
-            <div className={`main-menu-layout ${layout === 'pc' && !ds.active ? 'main-menu-layout--wide' : ''}`}>
-              <section className="main-menu-overview">
-                <div className="main-menu-brand">
-                  <div className="main-menu-sigil" aria-hidden="true">
-                    <Skull className="w-7 h-7 text-red-300" strokeWidth={1.25} />
-                  </div>
-                  <div className="min-w-0">
-                    <h1
-                      className={`font-display text-[#f5f0ea] tracking-wide ${
-                        isLandscapePhone ? 'text-2xl' : 'text-3xl sm:text-4xl'
-                      }`}
-                    >
-                      {t.gameTitle}
-                    </h1>
-                  </div>
-                </div>
-
-                <p className="main-menu-subtitle">{t.gameSubtitle}</p>
-
-                <div className="main-menu-progress-list">
-                  <div className="main-menu-stat">
-                    <div className="main-menu-stat-heading">
-                      <span>{t.endingsUnlocked}</span>
-                      <strong className="font-mono-tabular">
-                        {progress.unlockedEndings.length} / 5
-                      </strong>
-                    </div>
-                    <div
-                      className="main-menu-progress-track"
-                      role="progressbar"
-                      aria-label={t.endingsUnlocked}
-                      aria-valuemin={0}
-                      aria-valuemax={5}
-                      aria-valuenow={Math.min(5, progress.unlockedEndings.length)}
-                    >
-                      <span style={{ width: `${Math.min(100, (progress.unlockedEndings.length / 5) * 100)}%` }} />
-                    </div>
-                  </div>
-
-                  <div className="main-menu-stat">
-                    <div className="main-menu-stat-heading">
-                      <span>{at.menuButton}</span>
-                      <strong className="font-mono-tabular">{achievementStats.percent}%</strong>
-                    </div>
-                    <div
-                      className="main-menu-progress-track main-menu-progress-track--gold"
-                      role="progressbar"
-                      aria-label={at.menuButton}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={achievementStats.percent}
-                    >
-                      <span style={{ width: `${achievementStats.percent}%` }} />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="main-menu-overview-footer">
-                  <AutoScreenBadge language={settings.language} />
-                  {progress.bestTimeSeconds !== null && (
-                    <span className="main-menu-best-time font-mono-tabular">
-                      {formatTime(progress.bestTimeSeconds)}
-                    </span>
-                  )}
-                </div>
-              </section>
-
-              <section className="main-menu-actions">
-                {mainNav}
-                {resetToast && (
-                  <div className="text-xs text-emerald-400 font-medium mt-3">{t.resetDone}</div>
+            <div>
+              <h1
+                className={`font-display text-[#f5f0ea] tracking-wide mb-1.5 ${
+                  isLandscapePhone ? 'text-2xl' : 'text-3xl sm:text-4xl'
+                }`}
+              >
+                {t.gameTitle}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                <span>{t.endingsUnlocked}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono-tabular text-red-400">
+                  {progress.unlockedEndings.length} / 5
+                </span>
+                {progress.bestTimeSeconds !== null && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">{formatTime(progress.bestTimeSeconds)}</span>
+                  </>
                 )}
-              </section>
+              </div>
+              <div className="mt-2">
+                <AutoScreenBadge language={settings.language} />
+              </div>
             </div>
+
+            {mainNav}
+
+            {resetToast && (
+              <div className="text-xs text-emerald-400 font-medium">{t.resetDone}</div>
+            )}
           </div>
         </div>
 
@@ -2108,6 +1869,13 @@ function MainGameApp() {
     );
   }
 
+  // The lore book is not mounted or exposed until every campaign is complete.
+  if (screen === 'DIGITAL_BOOK') {
+    return digitalBookUnlocked ? (
+      <DigitalLoreBookScreen language={settings.language} onBack={() => setScreen('MAIN_MENU')} />
+    ) : null;
+  }
+
   // 3B. DLC MENU (Unlocked strictly by True Ending)
   if (screen === 'DLC_MENU') {
     const dlcSaves: Partial<Record<DlcChapterId, GameSaveSlot>> = {
@@ -2127,6 +1895,7 @@ function MainGameApp() {
         recentVictory={recentDlcVictory}
         onDismissVictory={() => setRecentDlcVictory(null)}
         onPlayDlc={handleStartDlc}
+        onPlayLilyEscape={handleStartLilyEscape}
         onContinueDlc={handleContinueDlc}
         onBack={() => {
           setRecentDlcVictory(null);
@@ -2134,21 +1903,7 @@ function MainGameApp() {
         }}
       />
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col justify-center items-center text-center p-5 bg-gradient-to-b from-[#1a1114] to-[#070709]">
-            <Crown className="w-9 h-9 text-amber-400 mb-2" />
-            <h1 className="font-display text-2xl sm:text-3xl text-amber-100">{dt.menuButton}</h1>
-            <p className="text-xs text-zinc-400 max-w-md mt-1">{t.dualScreenSupported}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {content}
-          </div>
-        </div>
-      );
-    }
+
     return content;
   }
 
@@ -2177,21 +1932,7 @@ function MainGameApp() {
         }}
       />
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col justify-center items-center text-center p-5 bg-gradient-to-b from-[#151020] to-[#070709]">
-            <BookOpen className="w-9 h-9 text-purple-300 mb-2" />
-            <h1 className="font-display text-2xl sm:text-3xl text-purple-100">{et.menuButton}</h1>
-            <p className="text-xs text-zinc-400 max-w-md mt-1">{t.dualScreenSupported}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {content}
-          </div>
-        </div>
-      );
-    }
+
     return content;
   }
 
@@ -2428,6 +2169,21 @@ function MainGameApp() {
               </div>
             </section>
 
+            <section className="flex flex-wrap items-center justify-between gap-3 bg-[#10131d] border border-sky-900/60 px-4 py-3">
+              <div>
+                <h2 className="text-sm font-semibold text-sky-100">Arena.ai</h2>
+                <p className="text-xs text-zinc-400 mt-1">{({ 'pt-PT': 'Abre o Arena.ai no navegador.', 'pt-BR': 'Abra o Arena.ai no navegador.', es: 'Abre Arena.ai en el navegador.', fr: 'Ouvrir Arena.ai dans le navigateur.', en: 'Open Arena.ai in your browser.', it: 'Apri Arena.ai nel browser.', 'zh-CN': '在浏览器中打开 Arena.ai。' } as Record<string, string>)[settings.language]}</p>
+              </div>
+              <button
+                data-gp-item="true"
+                onClick={() => { soundEngine.playUiClick(); openArenaAI(); }}
+                className="min-h-[42px] px-4 py-2 bg-[#111b2b] hover:bg-[#17263c] border border-sky-700/70 text-sm font-semibold text-sky-100 flex items-center gap-2 cursor-pointer"
+                aria-label={settings.language === 'zh-CN' ? '打开 Arena.ai' : settings.language === 'en' ? 'Open Arena.ai' : 'Abrir Arena.ai'}
+              >
+                <ExternalLink className="w-4 h-4 text-sky-300" />Arena.ai
+              </button>
+            </section>
+
             {import.meta.env.VITE_STANDALONE_HTML !== 'true' && !isStandaloneHtml && (
               <OfflineStatusCard
                 language={settings.language}
@@ -2437,23 +2193,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-3 sm:p-5 text-center bg-gradient-to-b from-[#13101c] to-[#070709]">
-            <Layers className="w-7 h-7 sm:w-9 sm:h-9 text-indigo-400 mb-1.5 shrink-0" />
-            <h1 className="font-display text-xl sm:text-3xl text-[#f5f0ea]">{t.optionsTitle}</h1>
-            <p className="text-[11px] sm:text-xs text-zinc-400 mt-1 font-mono-tabular">
-              {ds.handheldModel || 'Dual-Screen DS'} · {ds.topPanePx}+{ds.bottomPanePx}px · {t.difficulties[settings.difficulty].name}
-            </p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {optionsBody}
-          </div>
-        </div>
-      );
-    }
+
     return optionsBody;
   }
 
@@ -2579,28 +2319,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-hidden flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#170e14] to-[#070709]">
-            <h1 className="font-display text-2xl sm:text-3xl text-[#f5f0ea]">{t.charSelectTitle}</h1>
-            <p className="text-xs text-zinc-400 mt-1 max-w-md">{t.charSelectSubtitle}</p>
-            <div className="mt-3 w-20 h-20 border border-[#322931] overflow-hidden bg-[#070709]">
-              <img
-                src={profile.gender === 'male' ? MALE_PORTRAIT : FEMALE_PORTRAIT}
-                alt={profile.name}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {charSelectBody}
-          </div>
-        </div>
-      );
-    }
+
     return charSelectBody;
   }
 
@@ -2618,22 +2337,22 @@ function MainGameApp() {
         onBack={() => setScreen('MAIN_MENU')}
       />
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#070709] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="relative shrink-0 overflow-hidden flex flex-col justify-center items-center text-center p-5 bg-gradient-to-b from-[#171222] to-[#070709]">
-            <Joystick className="w-9 h-9 text-purple-300 mb-2" />
-            <h1 className="font-display text-2xl sm:text-3xl text-purple-100">{mt.menuMinigames}</h1>
-            <p className="text-xs text-zinc-400 max-w-md mt-1">{t.dualScreenSupported}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {hub}
-          </div>
-        </div>
-      );
-    }
+
     return hub;
+  }
+
+  if (screen === 'LILY_DLC_GAME') {
+    return (
+      <SlenderLibraryGame
+        t={mt}
+        controlMode={settings.controlMode}
+        pauseLabel={t.pauseTitle}
+        resumeLabel={t.resume}
+        lilyEscapeCopy={dt.lilyEscape}
+        onBack={() => setScreen('DLC_MENU')}
+        onRecordResult={() => {}}
+      />
+    );
   }
 
   if (screen === 'MINIGAME_PLAY') {
@@ -2699,6 +2418,28 @@ function MainGameApp() {
       );
     }
 
+    if (activeMinigame === 'time_aparcer_1984') {
+      return (
+        <TimeAparcer1984Game
+          language={settings.language}
+          historyUnlocked={(progress.minigameRecords?.timeAparcerBestScore ?? 0) >= 100}
+          onBack={goBackToHub}
+          onRecordScore={(score: number) => {
+            setProgress((prev) => {
+              const rec = prev.minigameRecords ?? {};
+              return {
+                ...prev,
+                minigameRecords: {
+                  ...rec,
+                  timeAparcerBestScore: Math.max(rec.timeAparcerBestScore ?? 0, score),
+                },
+              };
+            });
+          }}
+        />
+      );
+    }
+
     if (activeMinigame === 'spooky_tetris') {
       return (
         <SpookyTetrisGame
@@ -2748,28 +2489,18 @@ function MainGameApp() {
       );
     }
 
-    if (activeMinigame === 'slender_library') {
+    if (activeMinigame === 'crishdoom') {
       return (
-        <SlenderLibraryGame
-          t={mt}
+        <CrishdoomGame
+          language={settings.language}
           controlMode={settings.controlMode}
           pauseLabel={t.pauseTitle}
           resumeLabel={t.resume}
           onBack={goBackToHub}
-          onRecordResult={(booksCollected: number, timeSec: number, won: boolean) => {
+          onRecordScore={(score: number) => {
             setProgress((prev) => {
               const rec = prev.minigameRecords ?? {};
-              return {
-                ...prev,
-                minigameRecords: {
-                  ...rec,
-                  slenderBestBooks: Math.max(rec.slenderBestBooks ?? 0, booksCollected),
-                  slenderBestTimeSec:
-                    won && (rec.slenderBestTimeSec === undefined || timeSec < rec.slenderBestTimeSec)
-                      ? timeSec
-                      : rec.slenderBestTimeSec,
-                },
-              };
+              return { ...prev, minigameRecords: { ...rec, crishdoomBestScore: Math.max(rec.crishdoomBestScore ?? 0, score) } };
             });
           }}
         />
@@ -2779,7 +2510,6 @@ function MainGameApp() {
     return (
       <AngryHauntGame
         t={mt}
-        controlMode={settings.controlMode}
         pauseLabel={t.pauseTitle}
         resumeLabel={t.resume}
         onBack={goBackToHub}
@@ -2801,32 +2531,7 @@ function MainGameApp() {
 
   // 6. EXITED SCREEN (Sair option)
   if (screen === 'EXITED') {
-    if (isDualWindowSplit) {
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`w-full h-[100dvh] bg-[#050507] flex ${splitContainerClass} overflow-hidden`}
-        >
-          <div style={topPaneStyle} className="shrink-0 flex flex-col items-center justify-center text-center p-5 bg-gradient-to-b from-[#120e15] to-[#050507]">
-            <h1 className="font-display text-xl sm:text-2xl text-[#f3eee8]">{t.exitedTitle}</h1>
-            <p className="text-sm text-zinc-400 mt-2 max-w-md leading-relaxed">{t.exitedDesc}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 flex items-center justify-center p-5 bg-[#09080c]">
-            <button
-              data-gp-item="true"
-              onClick={() => {
-                soundEngine.playUiClick();
-                setScreen('TITLE');
-              }}
-              className="min-h-[46px] px-7 py-2.5 bg-[#19151d] hover:bg-[#241e29] border border-[#3a303b] text-sm text-zinc-200 cursor-pointer whitespace-nowrap"
-            >
-              {t.reopenGame}
-            </button>
-          </div>
-        </div>
-      );
-    }
+
     return (
       <div
         ref={menuContainerRef}
@@ -3333,47 +3038,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-3 sm:p-5 text-center bg-gradient-to-b from-[#1a1114] to-[#060608]">
-            <Sparkles className={`w-7 h-7 ${isRedCurse ? 'text-red-400' : isFinalGame && fgArrested ? 'text-emerald-400' : isWhiteLabyrinth ? 'text-sky-300' : 'text-amber-300'} mb-1.5 shrink-0`} />
-            <div className={`text-xs font-mono-tabular uppercase tracking-wider ${isRedCurse ? 'text-red-300' : isFinalGame && fgArrested ? 'text-emerald-300' : isWhiteLabyrinth ? 'text-sky-300' : 'text-amber-300'}`}>
-              {isRedCurse && !rcEndingDiaryRead
-                ? rcEnd.amnesiaBadge
-                : isFinalGame
-                  ? fgArrested
-                    ? fgEnd.arrestedBadge
-                    : fgEnd.escapedBadge
-                  : isWhiteLabyrinth
-                    ? wlDawn
-                      ? wlEnd.dawnBadge
-                      : wlEnd.sealedBadge
-                    : dt.victoryBadge}
-            </div>
-            <h1 className={`font-display text-xl sm:text-3xl mt-1 ${isRedCurse ? 'text-red-200' : isFinalGame && fgArrested ? 'text-emerald-200' : isWhiteLabyrinth ? 'text-sky-100' : 'text-amber-200'}`}>
-              {isRedCurse
-                ? rcEndingDiaryRead
-                  ? rcEnd.rememberedTitle
-                  : rcEnd.amnesiaTitle
-                : isFinalGame
-                  ? fgArrested
-                    ? fgEnd.arrestedTitle
-                    : fgEnd.escapedTitle
-                  : isWhiteLabyrinth
-                    ? wlDawn
-                      ? wlEnd.dawnTitle
-                      : wlEnd.sealedTitle
-                    : dlcCopy.victoryTitle}
-            </h1>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {dlcEndingBody}
-          </div>
-        </div>
-      );
-    }
+
     return dlcEndingBody;
   }
 
@@ -3468,21 +3133,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-hidden flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#171123] to-[#060608]">
-            <Sparkles className="w-8 h-8 text-purple-300 mb-2" />
-            <div className="text-xs font-mono-tabular text-purple-300 uppercase tracking-wider">{et.victoryBadge}</div>
-            <h1 className="font-display text-2xl sm:text-3xl text-[#f5f0ea] mt-1">{extraCopy.victoryTitle}</h1>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {extraEndingBody}
-          </div>
-        </div>
-      );
-    }
+
     return extraEndingBody;
   }
 
@@ -3574,23 +3225,7 @@ function MainGameApp() {
         </div>
       </div>
     );
-    if (isDualWindowSplit) {
-      return (
-        <div className={`w-full h-[100dvh] bg-[#060608] flex ${splitContainerClass} overflow-hidden`}>
-          <div style={topPaneStyle} className="shrink-0 overflow-hidden flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#1a1114] to-[#060608]">
-            <div className="text-xs font-mono-tabular text-amber-400 uppercase tracking-wider">{t.endingUnlockedBadge}</div>
-            <h1 className={`font-display text-2xl sm:text-3xl mt-1 ${isSecret ? 'text-amber-300' : 'text-[#f5f0ea]'}`}>
-              {endData.title}
-            </h1>
-            <p className="text-xs text-red-400 mt-1">{endData.subtitle}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto [&>*]:!h-auto [&>*]:!min-h-full">
-            {endingBody}
-          </div>
-        </div>
-      );
-    }
+
     return endingBody;
   }
 
@@ -3647,23 +3282,7 @@ function MainGameApp() {
       </div>
     );
 
-    if (isDualWindowSplit) {
-      return (
-        <div
-          ref={menuContainerRef}
-          className={`w-full h-[100dvh] bg-[#050406] flex ${splitContainerClass} overflow-hidden`}
-        >
-          <div style={topPaneStyle} className="shrink-0 flex flex-col items-center justify-center text-center p-5 bg-gradient-to-b from-[#1d0609] to-[#050406]">
-            <h1 className="font-display text-3xl sm:text-4xl text-red-500 mb-2">{t.gameOverTitle}</h1>
-            <p className="text-xs sm:text-sm text-zinc-300 max-w-md leading-relaxed">{t.gameOverDesc}</p>
-          </div>
-          <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-          <div style={bottomPaneStyle} className="shrink-0 overflow-y-auto p-5 flex items-center justify-center bg-[#09070a]">
-            <div className="max-w-md w-full">{actionButtons}</div>
-          </div>
-        </div>
-      );
-    }
+
 
     return (
       <div
@@ -3736,226 +3355,7 @@ function MainGameApp() {
       />
 
       {screen === 'PAUSED' &&
-        (isDualWindowSplit ? (
-          <div
-            ref={pauseModalRef}
-            className={`absolute inset-0 z-50 bg-black/95 flex ${splitContainerClass} overflow-hidden`}
-          >
-            {/* Top Screen: Pause Header / Save Overview / Feedback Toast */}
-            <div
-              style={topPaneStyle}
-              className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#140e18] to-[#070709]"
-            >
-              <PauseOrSaveIcon saveMode={pauseSaveView} />
-              <h2 className="font-display text-2xl sm:text-3xl text-[#f5f0ea] mt-2">
-                {pauseSaveView ? t.saveSlotsTitle : t.pauseTitle}
-              </h2>
-              <p className="text-xs text-zinc-400 mt-1 max-w-md">
-                {pauseSaveView
-                  ? t.saveSlotsSubtitle
-                  : activeExtra
-                    ? et.chapters[activeExtra].title
-                    : activeDlc
-                      ? dt.chapters[activeDlc].title
-                      : `${t.mainStoryLabel} · ${profile.name}`}
-              </p>
-              {saveToastSlot !== null && (
-                <div className="mt-3 py-1.5 px-3 bg-emerald-950/80 border border-emerald-500/70 text-xs font-semibold text-emerald-300">
-                  {t.progressSaved} ({t.saveSlotLabel} {saveToastSlot})
-                </div>
-              )}
-            </div>
-
-            <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-
-            {/* Bottom Screen: Interactive Pause Actions / 3 Save Slots */}
-            <div
-              style={bottomPaneStyle}
-              className="shrink-0 overflow-y-auto p-3.5 sm:p-5 bg-[#09080e]"
-            >
-              <div className="max-w-md mx-auto space-y-2.5">
-                {pauseSaveView ? (
-                  <>
-                    <div className="flex justify-end pb-1">
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setPauseSaveView(false);
-                        }}
-                        className="min-h-[38px] px-3.5 py-1.5 bg-[#17131c] hover:bg-[#231d2b] border border-[#352c38] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                        <span>{t.back}</span>
-                      </button>
-                    </div>
-                    {MANUAL_SAVE_SLOTS.map((slotId, idx) => {
-                      const slotNum = idx + 1;
-                      const existing = saveSlots[slotId];
-                      const chapterTitle = existing
-                        ? existing.extraChapter
-                          ? et.chapters[existing.extraChapter].title
-                          : existing.dlcChapter
-                            ? dt.chapters[existing.dlcChapter].title
-                            : t.mainStoryLabel
-                        : null;
-
-                      return (
-                        <button
-                          key={slotId}
-                          data-gp-item="true"
-                          onClick={() => handleSaveToSlot(slotId)}
-                          className={`w-full p-3 border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                            existing
-                              ? 'bg-[#151824] hover:bg-[#1b2133] border-sky-700/60'
-                              : 'bg-[#121017] hover:bg-[#1a1622] border-[#332a36]'
-                          }`}
-                        >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex items-center gap-2 text-xs font-semibold text-[#f5f0ea]">
-                              <Save className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                              <span>
-                                {t.saveSlotLabel} {slotNum}
-                              </span>
-                              {chapterTitle && (
-                                <span className="text-[11px] font-normal text-sky-300 truncate">
-                                  · {chapterTitle}
-                                </span>
-                              )}
-                            </div>
-                            {existing ? (
-                              <div className="text-[11px] text-zinc-400 truncate">
-                                {existing.profile.name} · {t.rooms[existing.roomId] ?? existing.roomId} ·{' '}
-                                {t.difficulties[existing.difficulty].name} ·{' '}
-                                {formatTime(Math.floor(existing.elapsedSeconds))}
-                              </div>
-                            ) : (
-                              <div className="text-[11px] text-zinc-500 truncate">{t.emptySaveSlot}</div>
-                            )}
-                          </div>
-                          <span
-                            className={`text-[11px] font-semibold px-2.5 py-1 border shrink-0 whitespace-nowrap ${
-                              existing
-                                ? 'bg-sky-900/70 border-sky-500/60 text-sky-100'
-                                : 'bg-emerald-900/60 border-emerald-500/60 text-emerald-100'
-                            }`}
-                          >
-                            {existing ? t.overwriteSave : t.saveHere}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        setSaveToastSlot(null);
-                        setScreen('PLAYING');
-                      }}
-                      className="min-h-[44px] w-full py-2.5 bg-red-900/90 hover:bg-red-800 text-white text-sm font-semibold border border-red-600/70 cursor-pointer"
-                    >
-                      {t.resume}
-                    </button>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setSaveToastSlot(null);
-                          setPauseSaveView(true);
-                        }}
-                        className="min-h-[44px] py-2.5 px-3 bg-sky-900/80 hover:bg-sky-800 border border-sky-400/65 text-xs sm:text-sm font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Save className="w-4 h-4 text-sky-200 shrink-0" />
-                        <span className="truncate">{t.saveProgress}</span>
-                      </button>
-
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setLoadModalOpen(true);
-                        }}
-                        className="min-h-[44px] py-2.5 px-3 bg-[#121622] hover:bg-[#192033] border border-sky-700/55 text-xs sm:text-sm font-medium text-sky-100 flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <FolderOpen className="w-4 h-4 text-sky-300 shrink-0" />
-                        <span className="truncate">{t.menuLoadGame}</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setSaveToastSlot(null);
-                          setScreen('PLAYING');
-                          setInventoryOpen(true);
-                        }}
-                        className="min-h-[44px] py-2.5 px-3 bg-[#17131d] hover:bg-[#231d2b] border border-amber-700/50 text-xs sm:text-sm font-medium text-amber-100 flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Backpack className="w-4 h-4 text-amber-300 shrink-0" />
-                        <span className="truncate">{t.inventoryTitle}</span>
-                      </button>
-
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          setAchievementsInitialTab(achievementStats.is100 ? 'certificate' : 'all');
-                          setAchievementsModalOpen(true);
-                        }}
-                        className="min-h-[44px] py-2.5 px-3 bg-[#17131d] hover:bg-[#231d2b] border border-amber-600/45 text-xs sm:text-sm font-medium text-amber-200 flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
-                        <span className="truncate">{achievementStats.percent}%</span>
-                      </button>
-                    </div>
-
-                    <button
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        setReturnFromOptions('PAUSED');
-                        setScreen('OPTIONS');
-                      }}
-                      className="min-h-[42px] w-full py-2.5 bg-[#151219] hover:bg-[#1f1a24] border border-[#302831] text-sm text-zinc-200 cursor-pointer"
-                    >
-                      {t.menuOptions}
-                    </button>
-
-                    <button
-                      data-gp-item="true"
-                      onClick={() => {
-                        soundEngine.playUiClick();
-                        soundEngine.stopAmbientDrone();
-                        setSaveToastSlot(null);
-                        setPauseSaveView(false);
-                        setInventoryOpen(false);
-                        if (activeExtra) {
-                          setActiveExtra(null);
-                          setScreen('EXTRA_MENU');
-                        } else if (activeDlc) {
-                          setActiveDlc(null);
-                          setScreen('DLC_MENU');
-                        } else {
-                          setScreen('MAIN_MENU');
-                        }
-                      }}
-                      className="min-h-[42px] w-full py-2.5 bg-[#100e13] hover:bg-zinc-900 border border-[#262027] text-sm text-zinc-400 hover:text-zinc-200 cursor-pointer"
-                    >
-                      {activeExtra ? et.backToExtraMenu : activeDlc ? dt.backToDlcMenu : t.returnToMenu}
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : (
+        ((
         <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-2 sm:p-4">
           <div
             ref={pauseModalRef}
@@ -4173,11 +3573,7 @@ function MainGameApp() {
   };
 
   return (
-    <DualScreenProvider
-      mode={settings.dualScreenMode ?? 'auto'}
-      deviceProfile={settings.dualScreenDevice ?? 'auto'}
-      metrics={viewportMetrics}
-    >
+    <>
       {renderScreen()}
 
       {achievementsModalOpen && (
@@ -4191,103 +3587,7 @@ function MainGameApp() {
       )}
 
       {loadModalOpen &&
-        (isDualWindowSplit ? (
-          <div
-            ref={loadModalRef}
-            className={`fixed inset-0 z-[55] bg-[#07070b]/95 flex ${splitContainerClass} overflow-hidden`}
-          >
-            {/* Top Screen: Load Title & Subtitle */}
-            <div
-              style={topPaneStyle}
-              className="shrink-0 overflow-y-auto flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#101524] to-[#07070b]"
-            >
-              <FolderOpen className="w-8 h-8 text-sky-300 mb-2 shrink-0" />
-              <h2 className="font-display text-2xl sm:text-3xl text-[#f5f0ea]">{t.loadGameTitle}</h2>
-              <p className="text-xs text-zinc-400 mt-1 max-w-md">{t.loadGameSubtitle}</p>
-            </div>
-            <div style={hingeStyle} className={`shrink-0 bg-[#040406] ${hingeBorderClass} border-zinc-900`} />
-            {/* Bottom Screen: Save Slots List */}
-            <div
-              style={bottomPaneStyle}
-              className="shrink-0 overflow-y-auto p-3.5 sm:p-5 bg-[#09080e]"
-            >
-              <div className="max-w-lg mx-auto space-y-2.5">
-                <div className="flex justify-end pb-1">
-                  <button
-                    data-gp-item="true"
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      setLoadModalOpen(false);
-                    }}
-                    className="min-h-[40px] px-3.5 py-1.5 bg-[#17131d] hover:bg-[#231d2b] border border-[#352c38] text-xs text-zinc-200 cursor-pointer"
-                  >
-                    {t.back}
-                  </button>
-                </div>
-                {MANUAL_SAVE_SLOTS.map((slotId, idx) => {
-                  const slotNum = idx + 1;
-                  const saved = saveSlots[slotId];
-                  const chapterTitle = saved
-                    ? saved.extraChapter
-                      ? et.chapters[saved.extraChapter].title
-                      : saved.dlcChapter
-                        ? dt.chapters[saved.dlcChapter].title
-                        : t.mainStoryLabel
-                    : null;
-                  if (!saved) {
-                    return (
-                      <div
-                        key={slotId}
-                        className="p-3 bg-[#110f15] border border-[#28212d] flex items-center justify-between gap-3 opacity-75"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-semibold text-zinc-400">
-                            {t.saveSlotLabel} {slotNum}
-                          </div>
-                          <div className="text-[11px] text-zinc-500 mt-0.5">{t.emptySaveSlot}</div>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div
-                      key={slotId}
-                      className="p-3 bg-[#141724] border border-sky-700/55 flex items-center justify-between gap-2.5"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="text-xs sm:text-sm font-semibold text-[#f5f0ea] truncate">
-                          <span className="text-sky-300">{t.saveSlotLabel} {slotNum}</span> · {chapterTitle}
-                        </div>
-                        <div className="text-[11px] text-zinc-300 truncate">
-                          {saved.profile.name} · {t.rooms[saved.roomId] ?? saved.roomId} ·{' '}
-                          {formatTime(Math.floor(saved.elapsedSeconds))}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          data-gp-item="true"
-                          onClick={() => handleLoadSaveSlot(saved)}
-                          className="min-h-[38px] px-3 py-1.5 bg-sky-800 hover:bg-sky-700 border border-sky-400/75 text-xs font-semibold text-white flex items-center gap-1 cursor-pointer"
-                        >
-                          <Play className="w-3.5 h-3.5 shrink-0" />
-                          <span>{t.loadSlotAction}</span>
-                        </button>
-                        <button
-                          data-gp-item="true"
-                          onClick={() => handleDeleteSaveSlot(slotId)}
-                          aria-label={`${t.deleteSlotAction} ${t.saveSlotLabel} ${slotNum}`}
-                          className="min-h-[38px] min-w-[38px] px-2 bg-[#1b141a] hover:bg-red-950 border border-red-800/55 text-xs text-red-300 flex items-center justify-center cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        ) : (
+        ((
         <div className="fixed inset-0 z-[55] bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
           <div
             ref={loadModalRef}
@@ -4543,7 +3843,7 @@ function MainGameApp() {
         language={settings.language}
         inGameplay={screen === 'PLAYING' || screen === 'MINIGAME_PLAY'}
       />
-    </DualScreenProvider>
+    </>
   );
 }
 
@@ -4554,25 +3854,65 @@ const PauseOrSaveIcon: React.FC<{ saveMode: boolean }> = ({ saveMode }) =>
     <Layers className="w-8 h-8 text-red-400 shrink-0" />
   );
 
+class DeferredComponentErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  state = { error: null as Error | null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('Falha ao carregar um componente do jogo:', error);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="w-full h-[100dvh] bg-[#070709] flex flex-col items-center justify-center gap-4 p-6 text-center text-zinc-200">
+          <h1 className="font-display text-xl text-red-300">Não foi possível abrir esta parte do jogo</h1>
+          <p className="max-w-lg text-sm text-zinc-400">O carregamento falhou. Volte ao menu e tente novamente; se o erro persistir, feche e reabra a aplicação.</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="min-h-11 border border-red-700 bg-red-950 px-5 text-sm font-semibold text-white"
+          >
+            Recarregar jogo
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function deferComponent(loader: () => Promise<any>, exportName: string) {
   const LazyComponent = lazy(async () => {
     const module = await loader();
-    return { default: module[exportName] as React.ComponentType<any> };
+    const component = module[exportName];
+    if (!component) {
+      throw new Error(`O módulo carregado não exporta o componente esperado: ${exportName}`);
+    }
+    return { default: component as React.ComponentType<any> };
   });
   const DeferredComponent: React.FC<any> = (props) => (
-    <Suspense
-      fallback={
-        <div
-          className="w-full h-[100dvh] bg-[#070709] flex items-center justify-center"
-          role="status"
-          aria-label="A carregar"
-        >
-          <span className="w-8 h-8 rounded-full border-2 border-red-900 border-t-red-400 animate-spin" />
-        </div>
-      }
-    >
-      <LazyComponent {...props} />
-    </Suspense>
+    <DeferredComponentErrorBoundary>
+      <Suspense
+        fallback={
+          <div
+            className="w-full h-[100dvh] bg-[#070709] flex items-center justify-center"
+            role="status"
+            aria-label="A carregar"
+          >
+            <span className="w-8 h-8 rounded-full border-2 border-red-900 border-t-red-400 animate-spin" />
+          </div>
+        }
+      >
+        <LazyComponent {...props} />
+      </Suspense>
+    </DeferredComponentErrorBoundary>
   );
   DeferredComponent.displayName = `Deferred(${exportName})`;
   return DeferredComponent;

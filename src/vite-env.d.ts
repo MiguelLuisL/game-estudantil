@@ -21,7 +21,9 @@ interface AndroidNativeBridge {
   quit?: () => void;
   toggleFullscreen?: () => void;
   isFullscreen?: () => boolean;
+  openArena?: () => void;
 }
+
 
 interface Window {
   electronDesktop?: ElectronDesktopBridge;

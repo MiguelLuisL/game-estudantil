@@ -30,6 +30,9 @@ jobs:
       - name: Typecheck web app
         run: npm run lint
 
+      - name: Validate game world data
+        run: npm run validate:world-data
+
       - name: Build web bundle
         run: npm run build
 

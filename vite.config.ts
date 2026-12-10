@@ -6,8 +6,7 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 import {offlineDownloadsPlugin} from './vite-download-plugin.ts';
 
-export default defineConfig(() => {
-  return {
+export default defineConfig(() => ({
     plugins: [
       react(),
       tailwindcss(),
@@ -190,5 +189,4 @@ export default defineConfig(() => {
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
-  };
-});
+}));

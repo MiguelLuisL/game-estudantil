@@ -1,12 +1,13 @@
 import React, { RefObject } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
   Candy,
   Car,
   Crosshair,
   Footprints,
   Ghost,
+  Skull,
+  Orbit,
   Volume2,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
@@ -72,10 +73,16 @@ export const MinigamesHub: React.FC<MinigamesHubProps> = ({
       recordText: records?.angryBestScore ? `${records.angryBestScore}` : t.noRecord,
     },
     {
-      id: 'slender_library',
-      icon: <BookOpen className="w-5 h-5 text-rose-400" />,
-      accent: 'border-rose-800/60 hover:border-rose-500/80',
-      recordText: records?.slenderBestBooks ? `${records.slenderBestBooks}/12` : t.noRecord,
+      id: 'time_aparcer_1984',
+      icon: <Orbit className="w-5 h-5 text-cyan-300" />,
+      accent: 'border-cyan-800/60 hover:border-cyan-500/80',
+      recordText: records?.timeAparcerBestScore ? `${records.timeAparcerBestScore}` : t.noRecord,
+    },
+    {
+      id: 'crishdoom',
+      icon: <Skull className="w-5 h-5 text-red-300" />,
+      accent: 'border-red-900/70 hover:border-red-500/80',
+      recordText: records?.crishdoomBestScore ? `${records.crishdoomBestScore}` : t.noRecord,
     },
   ];
 

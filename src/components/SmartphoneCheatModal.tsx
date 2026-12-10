@@ -3,7 +3,7 @@ import { Smartphone, X, Zap } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { CHEAT_TRANSLATIONS } from '../i18n/cheatTranslations';
 import { CheatId, Language } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 interface SmartphoneCheatModalProps {
@@ -49,7 +49,7 @@ export const SmartphoneCheatModal: React.FC<SmartphoneCheatModalProps> = ({
   const ct = CHEAT_TRANSLATIONS[language];
   const modalRef = useRef<HTMLDivElement | null>(null);
   const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
+
 
   useGamepadNav({
     active: true,
@@ -117,73 +117,7 @@ export const SmartphoneCheatModal: React.FC<SmartphoneCheatModalProps> = ({
     );
   });
 
-  if (ds.active) {
-    return (
-      <div className="fixed inset-0 z-50 bg-[#08060d] flex flex-col overflow-hidden pointer-events-auto">
-        {/* Top Screen: Smartphone Status Dashboard */}
-        <div
-          style={{ height: ds.topPanePx }}
-          className="shrink-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#170f26] to-[#08060d] overflow-y-auto"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-purple-950 border border-purple-500/60 flex items-center justify-center mb-2">
-            <Smartphone className="w-6 h-6 text-purple-300" />
-          </div>
-          <h2 className="font-display text-xl sm:text-2xl text-white">{ct.smartphoneTitle}</h2>
-          <p className="text-xs text-purple-300/85 mt-1 max-w-md">{ct.smartphoneSubtitle}</p>
-          <div className="mt-3 px-3 py-1 bg-[#140f20] border border-purple-700/60 text-xs font-mono-tabular text-emerald-300">
-            {ct.activeLabel}: {activeCheats.size}
-          </div>
-        </div>
 
-        <div style={{ height: ds.hingePx }} className="shrink-0 bg-[#040406] border-y border-zinc-900" />
-
-        {/* Bottom Screen: Bulk Controls + Scrollable List + Close */}
-        <div
-          style={{ height: ds.bottomPanePx }}
-          ref={modalRef}
-          className="shrink-0 bg-[#09080c] p-2.5 sm:p-3 flex flex-col gap-2 overflow-hidden"
-        >
-          <div className="shrink-0 flex items-center gap-2">
-            <button
-              data-gp-item="true"
-              onClick={() => {
-                soundEngine.playItemPickup();
-                onEnableAll();
-              }}
-              className="flex-1 min-h-[38px] px-2.5 py-1.5 bg-purple-900/75 hover:bg-purple-800 border border-purple-500/50 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
-            >
-              {ct.activateAll}
-            </button>
-            <button
-              data-gp-item="true"
-              onClick={() => {
-                soundEngine.playUiClick();
-                onDisableAll();
-              }}
-              className="flex-1 min-h-[38px] px-2.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded-lg text-xs font-semibold text-zinc-300 cursor-pointer whitespace-nowrap"
-            >
-              {ct.deactivateAll}
-            </button>
-            <button
-              data-gp-item="true"
-              onClick={() => {
-                soundEngine.playUiClick();
-                onClose();
-              }}
-              className="min-w-[42px] min-h-[38px] px-2.5 bg-[#17131e] hover:bg-zinc-800 border border-zinc-700 rounded-lg text-zinc-200 flex items-center justify-center cursor-pointer shrink-0"
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
-            {cheatList}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="absolute inset-0 z-50 bg-black/85 flex items-center justify-center p-2 sm:p-5 pointer-events-auto">

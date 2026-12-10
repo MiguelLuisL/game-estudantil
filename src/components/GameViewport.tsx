@@ -50,11 +50,8 @@ import {
   WhiteDayEndingSummary,
   WorldProp,
 } from '../types/game';
-import { getCameraZoom, useDualScreen, useViewportLayout } from '../utils/deviceLayout';
-import {
-  publishDualScreenState,
-  subscribeDualScreenCommands,
-} from '../utils/dualScreenBridge';
+import { getCameraZoom, useViewportLayout } from '../utils/deviceLayout';
+
 import {
   getActiveGamepad,
   isGamepadActionBlocked,
@@ -554,167 +551,9 @@ function getDlcInitialSetup(
   };
 }
 
-interface DualScreenRoomMapProps {
-  simRef: React.MutableRefObject<{
-    roomId: RoomId;
-    playerX: number;
-    playerY: number;
-    playerAngle: number;
-    stalkerRoom: RoomId;
-    stalkerX: number;
-    stalkerY: number;
-    stalkerChasing: boolean;
-  }>;
-  roomId: RoomId;
-  hasRadar: boolean;
-  invisible: boolean;
-  label: string;
-}
 
-const DualScreenRoomMap: React.FC<DualScreenRoomMapProps> = ({
-  simRef,
-  roomId,
-  hasRadar,
-  invisible,
-  label,
-}) => {
-  const mapCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  useEffect(() => {
-    let rafId = 0;
-    let lastDraw = 0;
-    const draw = (now: number) => {
-      if (now - lastDraw >= 80) {
-        lastDraw = now;
-        const c = mapCanvasRef.current;
-        const sim = simRef.current;
-        const room = ROOMS[sim.roomId];
-        if (c && room) {
-          const ctx = c.getContext('2d');
-          if (ctx) {
-            const cw = c.width;
-            const ch = c.height;
-            ctx.fillStyle = '#09080f';
-            ctx.fillRect(0, 0, cw, ch);
 
-            const mapW = room.width * TILE_SIZE;
-            const mapH = room.height * TILE_SIZE;
-            const pad = 8;
-            const scale = Math.min((cw - pad * 2) / mapW, (ch - pad * 2) / mapH);
-            const ox = (cw - mapW * scale) / 2;
-            const oy = (ch - mapH * scale) / 2;
-
-            // Floor, mixed floorZones & cutaway voids
-            ctx.fillStyle = '#15121d';
-            ctx.fillRect(ox, oy, mapW * scale, mapH * scale);
-            if (room.floorZones) {
-              for (const z of room.floorZones) {
-                const zx = ox + z.x * TILE_SIZE * scale;
-                const zy = oy + z.y * TILE_SIZE * scale;
-                const zw = z.w * TILE_SIZE * scale;
-                const zh = z.h * TILE_SIZE * scale;
-                ctx.fillStyle =
-                  z.style === 'checker'
-                    ? '#252230'
-                    : z.style === 'wood'
-                      ? '#2b1d17'
-                      : z.style === 'carpet_dots'
-                        ? '#1d2228'
-                        : z.style === 'marble'
-                          ? '#1e1b29'
-                          : z.style === 'tile'
-                            ? '#1a202c'
-                            : '#191722';
-                ctx.fillRect(zx, zy, zw, zh);
-              }
-            }
-            ctx.strokeStyle = '#52465a';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(ox, oy, mapW * scale, mapH * scale);
-            if (room.cutoutBlocks) {
-              ctx.fillStyle = '#09080f';
-              for (const b of room.cutoutBlocks) {
-                ctx.fillRect(
-                  ox + b.x * TILE_SIZE * scale,
-                  oy + b.y * TILE_SIZE * scale,
-                  b.w * TILE_SIZE * scale,
-                  b.h * TILE_SIZE * scale
-                );
-              }
-            }
-
-            // Solid props & hiding spots
-            for (const prop of room.props) {
-              const px = ox + prop.x * TILE_SIZE * scale;
-              const py = oy + prop.y * TILE_SIZE * scale;
-              const pw = Math.max(2, prop.w * TILE_SIZE * scale);
-              const ph = Math.max(2, prop.h * TILE_SIZE * scale);
-              if (prop.isHideSpot) {
-                ctx.fillStyle = 'rgba(16, 185, 129, 0.55)';
-                ctx.fillRect(px, py, pw, ph);
-              } else if (prop.solid) {
-                ctx.fillStyle = '#2d2638';
-                ctx.fillRect(px, py, pw, ph);
-              }
-            }
-
-            // Doors
-            for (const door of room.doors) {
-              const dx = ox + door.x * TILE_SIZE * scale;
-              const dy = oy + door.y * TILE_SIZE * scale;
-              const dw = Math.max(4, door.w * TILE_SIZE * scale);
-              const dh = Math.max(4, door.h * TILE_SIZE * scale);
-              ctx.fillStyle = door.lockedBy ? '#ef4444' : '#f59e0b';
-              ctx.fillRect(dx, dy, dw, dh);
-            }
-
-            // Stalker indicator (same room or radar active)
-            if (!invisible && (sim.stalkerRoom === sim.roomId || hasRadar)) {
-              if (sim.stalkerRoom === sim.roomId) {
-                const sx = ox + sim.stalkerX * scale;
-                const sy = oy + sim.stalkerY * scale;
-                const pulse = 3.2 + Math.sin(now / 140) * 1.1;
-                ctx.fillStyle = '#ef4444';
-                ctx.beginPath();
-                ctx.arc(sx, sy, pulse, 0, Math.PI * 2);
-                ctx.fill();
-              }
-            }
-
-            // Player directional chevron
-            const plx = ox + sim.playerX * scale;
-            const ply = oy + sim.playerY * scale;
-            ctx.save();
-            ctx.translate(plx, ply);
-            ctx.rotate(sim.playerAngle);
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath();
-            ctx.moveTo(5.5, 0);
-            ctx.lineTo(-4, -3.5);
-            ctx.lineTo(-2.5, 0);
-            ctx.lineTo(-4, 3.5);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-          }
-        }
-      }
-      rafId = requestAnimationFrame(draw);
-    };
-    rafId = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafId);
-  }, [hasRadar, invisible, roomId, simRef]);
-
-  return (
-    <div className="relative w-full h-full bg-[#09080f] border border-[#2d2534] overflow-hidden flex flex-col">
-      <div className="px-2 py-0.5 text-[10px] font-mono-tabular uppercase tracking-wider text-indigo-300 bg-[#120f1a] border-b border-[#251f2d] flex items-center justify-between gap-1 shrink-0">
-        <span className="truncate">{label}</span>
-        <span className="text-amber-300/90 shrink-0">{ROOMS[roomId]?.doors.length ?? 0}</span>
-      </div>
-      <canvas ref={mapCanvasRef} width={220} height={120} className="w-full flex-1 min-h-0 block" />
-    </div>
-  );
-};
 
 export const GameViewport: React.FC<GameViewportProps> = ({
   profile,
@@ -785,7 +624,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               (initItems.some((i) => i.id === 'silver_seal' && i.quantity > 0) ? 1 : 0) +
               (initItems.some((i) => i.id === 'gold_seal' && i.quantity > 0) ? 1 : 0);
   const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
+
 
   const [dialogueQueue, setDialogueQueue] = useState<DialogueLine[]>(() => {
     if (savedInit) {
@@ -9031,158 +8870,28 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   const snackCount = inventory.find((i) => i.id === 'energy_snack')?.quantity ?? 0;
 
   // Publish live Story + HUD + Dialogue state to Display 1 Companion Window
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    const sim = simRef.current;
-    publishDualScreenState({
-      ts: Date.now(),
-      language: settings.language,
-      screen: 'PLAYING',
-      story: {
-        roomId: hud.roomId,
-        hp: hud.hp,
-        sanity: hud.sanity,
-        sealsCount: hud.sealsCount,
-        secretsFound: hud.secretsFound,
-        elapsedSeconds: hud.elapsedSeconds,
-        playerX: sim.playerX,
-        playerY: sim.playerY,
-        playerAngle: sim.playerAngle,
-        stalkerRoom: hud.stalkerRoom,
-        stalkerX: sim.stalkerX,
-        stalkerY: sim.stalkerY,
-        stalkerDistance: hud.stalkerDistance,
-        isHiding: hud.isHiding,
-        isIllusion: Boolean(hud.isIllusion),
-        nearbyPrompt: hud.nearbyPrompt,
-        hasSmartphone: hud.hasSmartphone,
-        hasInfinitePistol: Boolean(hud.hasInfinitePistol),
-        pistolReady: (hud.pistolCooldown ?? 0) <= 0,
-        stalkerStunTimer: hud.stalkerStunTimer ?? 0,
-        hasRadar: activeCheats.has('stalker_radar'),
-        invisible: activeCheats.has('invisibility'),
-        bandageCount,
-        pillCount,
-        medkitCount,
-        trapQteActive: trapQte.active,
-        trapQteProgress: trapQte.progress,
-        trapQteTimeLeft: trapQte.timeLeft,
-        dialogue: dialogueQueue[0] ?? null,
-        isPaused,
-        playerName: profile.name,
-        playerGender: profile.gender,
-      },
-    });
-  }, [
-    ds.externalDisplayActive,
-    settings.language,
-    hud,
-    activeCheats,
-    bandageCount,
-    pillCount,
-    medkitCount,
-    trapQte.active,
-    trapQte.progress,
-    trapQte.timeLeft,
-    dialogueQueue,
-    isPaused,
-    profile.name,
-    profile.gender,
-  ]);
+
 
   // Receive Display 1 Companion commands (Touch, Dialogue, Quick-Use, Pause)
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    return subscribeDualScreenCommands((cmd) => {
-      switch (cmd.type) {
-        case 'story_move':
-          simRef.current.touchMove = { x: cmd.dx, y: cmd.dy };
-          break;
-        case 'story_sprint':
-          simRef.current.touchSprint = cmd.active;
-          break;
-        case 'story_interact':
-          if (trapQte.active) handleTrapTap();
-          else handleAction();
-          break;
-        case 'story_pistol':
-          fireInfinitePistol();
-          break;
-        case 'story_smartphone':
-          if (
-            !simRef.current.ended &&
-            !dialogueOpenRef.current &&
-            !es5RpgBattleOpen &&
-            !sawPuzzleTrial &&
-            !whiteDayPuzzleTrial &&
-            !sawFighterOpen
-          ) {
-            onSetInventoryOpen(false);
-            setSmartphoneOpen((o) => !o);
-          }
-          break;
-        case 'story_inventory':
-          onSetInventoryOpen((o) => !o);
-          break;
-        case 'story_pause':
-          onPause();
-          break;
-        case 'story_use_item':
-          consumeItem(cmd.itemId);
-          break;
-        case 'story_dialogue_advance':
-          setDialogueQueue((prev) => prev.slice(1));
-          break;
-        case 'story_dialogue_choice':
-          handleChoice(cmd.actionId);
-          break;
-        case 'story_trap_tap':
-          handleTrapTap();
-          break;
-      }
-    });
-  }, [
-    ds.externalDisplayActive,
-    trapQte.active,
-    handleTrapTap,
-    handleAction,
-    fireInfinitePistol,
-    es5RpgBattleOpen,
-    onSetInventoryOpen,
-    onPause,
-    consumeItem,
-    handleChoice,
-  ]);
+
 
   return (
     <div
       ref={stageOuterRef}
       className={
-        ds.active && !ds.externalDisplayActive
-          ? `relative w-full h-[100dvh] bg-[#050507] overflow-hidden flex ${
-              ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'
-            }`
-          : 'relative w-full h-[100dvh] bg-[#030305] overflow-hidden flex items-center justify-center'
+        'relative w-full h-[100dvh] bg-[#030305] overflow-hidden flex items-center justify-center'
       }
     >
       {/* Top Screen (or Centered 16:9 Responsive Stage when Single-Screen) */}
       <div
         ref={containerRef}
         style={
-          ds.active
-            ? ds.externalDisplayActive
-              ? { width: '100%', height: '100%' }
-              : ds.orientation === 'horizontal'
-                ? { width: ds.topPanePx, height: '100%' }
-                : { height: ds.topPanePx, width: '100%' }
-            : stageBox16x9.width && stageBox16x9.height
+          stageBox16x9.width && stageBox16x9.height
               ? { width: stageBox16x9.width, height: stageBox16x9.height }
               : { width: '100%', height: '100%' }
         }
         className={
-          ds.active
-            ? 'relative shrink-0 overflow-hidden flex items-center justify-center bg-[#050507]'
-            : 'relative shrink-0 overflow-hidden flex items-center justify-center bg-[#050507] border border-[#1d1822]'
+          'relative shrink-0 overflow-hidden flex items-center justify-center bg-[#050507] border border-[#1d1822]'
         }
         onMouseMove={(e) => {
           if (settings.controlMode !== 'keyboard') return;
@@ -9242,37 +8951,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           className="block mx-auto w-full h-full"
         />
 
-        {/* Dual-Screen Top-Screen Compact Alert Badges (clean uncluttered viewport) */}
-        {ds.active && (
-          <div className="absolute top-2 right-2 z-20 pointer-events-none flex flex-col items-end gap-1">
-            {activeCheats.has('stalker_radar') && (
-              <div className="bg-sky-950/90 border border-sky-500/70 px-2.5 py-0.5 text-[10px] text-sky-200 flex items-center gap-1 font-mono-tabular">
-                <Radar className="w-3 h-3 text-sky-400" />
-                {t.rooms[hud.stalkerRoom]} ({hud.stalkerDistance < 999 ? `${hud.stalkerDistance}px` : '—'})
-              </div>
-            )}
-            {hud.stalkerStunTimer && hud.stalkerStunTimer > 0 ? (
-              <div className="bg-cyan-950/90 border border-cyan-400/80 px-2.5 py-0.5 text-[10px] font-semibold text-cyan-200 flex items-center gap-1 font-mono-tabular">
-                <Zap className="w-3 h-3 text-cyan-300" />
-                {t.hudGhostStunned.replace('{sec}', String(hud.stalkerStunTimer))}
-              </div>
-            ) : hud.isHiding ? (
-              <div className="bg-zinc-950/90 border border-zinc-600 px-2.5 py-0.5 text-[10px] text-zinc-200 flex items-center gap-1">
-                <EyeOff className="w-3 h-3" />
-                {t.hudHiding}
-              </div>
-            ) : hud.stalkerDistance < 330 && !activeCheats.has('invisibility') ? (
-              <div className="bg-red-950/90 border border-red-600/80 px-2.5 py-0.5 text-[10px] font-semibold text-red-200 flex items-center gap-1 animate-pulse-vignette">
-                <ShieldAlert className="w-3 h-3 text-red-400" />
-                {t.hudDanger}
-              </div>
-            ) : null}
 
-          </div>
-        )}
 
         {/* Single-Screen Minimalist Horror HUD */}
-        {!ds.active && (
           <div
             className={`absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 pointer-events-none ${
               layout === 'pc'
@@ -9509,8 +9190,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
               )}
             </div>
           </div>
-        )}
-
         {/* Non-blocking Whisper / Ambush / Pistol Notice */}
         {statusNotice && !trapQte.active && (
           <div className="absolute top-3 sm:top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-[#120b15]/92 border border-rose-500/70 px-4 py-1.5 text-xs sm:text-sm font-medium text-rose-100 shadow-lg max-w-[90vw] text-center">
@@ -9519,7 +9198,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         )}
 
         {/* Nightmare Trap Fast-Escape QTE Overlay (Single Screen) */}
-        {!ds.active && trapQte.active && !isPaused && dialogueQueue.length === 0 && (
+        {trapQte.active && !isPaused && dialogueQueue.length === 0 && (
           <div
             className="absolute inset-x-0 top-24 sm:top-28 z-40 flex flex-col items-center px-4 pointer-events-auto"
             onClick={(e) => e.stopPropagation()}
@@ -9551,7 +9230,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         {hud.roomId === 'past_1984' && (
           <div
             className={`absolute ${
-              ds.active ? 'bottom-3' : 'bottom-20'
+              'bottom-20'
             } left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-amber-950/90 border border-amber-500/70 px-3.5 py-1 text-xs font-semibold text-amber-200 tracking-wide`}
           >
             {t.pastHudBadge.replace('{act}', String(pastActProgress))}
@@ -9562,7 +9241,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         {hud.roomId === 'ls_past_memory' && (
           <div
             className={`absolute ${
-              ds.active ? 'bottom-3' : 'bottom-20'
+              'bottom-20'
             } left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-sky-950/90 border border-sky-400/70 px-3.5 py-1 text-xs font-semibold text-sky-200 tracking-wide`}
           >
             {t.pastLsHudBadge.replace('{act}', String(lsPastProgress))}
@@ -9570,7 +9249,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         )}
 
         {/* Single-Screen Touch Controls */}
-        {!ds.active &&
+        {
           settings.controlMode === 'touch' &&
           !hud.gamepadConnected &&
           dialogueQueue.length === 0 &&
@@ -9606,7 +9285,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
           )}
 
         {/* Single-Screen Visual Novel Dialogue Box */}
-        {!ds.active && dialogueQueue.length > 0 && (
+        {dialogueQueue.length > 0 && (
           <DialogueBox
             line={dialogueQueue[0]}
             playerName={profile.name}
@@ -9690,318 +9369,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         )}
       </div>
 
-      {/* Dual-Screen Clamshell Hinge + Bottom Screen Companion Deck (on same-window DS splits) */}
-      {ds.active && !ds.externalDisplayActive && (
-        <>
-          <div
-            style={
-              ds.orientation === 'horizontal'
-                ? { width: ds.hingePx, height: '100%' }
-                : { height: ds.hingePx, width: '100%' }
-            }
-            className="shrink-0 bg-[#040406] border-y border-zinc-900"
-          />
-          <div
-            style={
-              ds.orientation === 'horizontal'
-                ? { width: ds.bottomPanePx, height: '100%' }
-                : { height: ds.bottomPanePx, width: '100%' }
-            }
-            className={`relative shrink-0 bg-[#09080f] ${
-              ds.orientation === 'horizontal' ? 'border-l' : 'border-t'
-            } border-[#261f2c] flex flex-col overflow-hidden select-none ${
-              ds.bottomPanePx < 225 ? 'p-1.5 gap-1' : 'p-2 gap-1.5'
-            }`}
-          >
-            {/* Bottom Screen Header: Room, Vitality, Sanity, Objectives & Quick Actions */}
-            <div
-              className={`shrink-0 flex flex-wrap items-center justify-between gap-1 bg-[#100d18] border border-[#2c2336] ${
-                ds.bottomPanePx < 225 ? 'px-2 py-1' : 'px-2.5 py-1.5 gap-1.5'
-              }`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xs font-semibold text-[#efe8df] truncate max-w-[140px] sm:max-w-[200px]">
-                  {t.rooms[hud.roomId]}
-                </span>
-                <span className="font-mono-tabular text-[11px] text-zinc-400">
-                  {formatTime(hud.elapsedSeconds)}
-                </span>
-                <span className="text-[11px] text-zinc-300 flex items-center gap-1.5">
-                  {renderObjectiveSummary()}
-                </span>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 min-w-[66px]" title={t.hudHp}>
-                  <Heart className={`w-3 h-3 shrink-0 ${hud.isIllusion ? 'text-purple-400' : 'text-red-400'}`} />
-                  <div className="w-10 h-1 bg-zinc-900 overflow-hidden">
-                    <div
-                      className={`h-full origin-left ${hud.isIllusion ? 'bg-purple-500' : 'bg-red-600'}`}
-                      style={{ transform: `scaleX(${hud.hp / 100})` }}
-                    />
-                  </div>
-                  <span className="font-mono-tabular text-[10px] text-zinc-200">{hud.hp}</span>
-                </div>
-                <div className="flex items-center gap-1 min-w-[66px]" title={t.hudSanity}>
-                  <Sparkles className={`w-3 h-3 shrink-0 ${hud.isIllusion ? 'text-purple-300' : 'text-sky-300'}`} />
-                  <div className="w-10 h-1 bg-zinc-900 overflow-hidden">
-                    <div
-                      className={`h-full origin-left ${hud.isIllusion ? 'bg-purple-500' : hud.sanity < 35 ? 'bg-red-500' : 'bg-sky-400'}`}
-                      style={{ transform: `scaleX(${hud.sanity / 100})` }}
-                    />
-                  </div>
-                  <span className="font-mono-tabular text-[10px] text-zinc-200">{hud.sanity}</span>
-                </div>
-                <button
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    onSetInventoryOpen((o) => !o);
-                  }}
-                  className="min-h-[34px] px-2 py-1 bg-[#181422] hover:bg-[#241e33] border border-[#3d324a] text-[11px] text-zinc-100 flex items-center gap-1 cursor-pointer"
-                  aria-label={t.inventoryTitle}
-                >
-                  <Backpack className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="font-mono-tabular text-amber-200">
-                    {hud.backpackUsed ?? 0}
-                  </span>
-                </button>
-                {dlcChapter === 'dlc_red_curse' && (
-                  <button
-                    onClick={() => {
-                      if (simRef.current.ended || dialogueOpenRef.current) return;
-                      soundEngine.playUiClick();
-                      onSetInventoryOpen(false);
-                      setRedDiaryOpen((o) => !o);
-                    }}
-                    className="min-h-[34px] px-2 py-1 bg-red-950/85 hover:bg-red-900 border border-red-500/60 text-[11px] text-red-100 flex items-center gap-1 cursor-pointer"
-                    aria-label={t.redDiaryOpenButton}
-                  >
-                    <BookOpen className="w-3.5 h-3.5 text-red-300" />
-                  </button>
-                )}
-                {hud.hasSmartphone && (
-                  <button
-                    onClick={() => {
-                      if (
-                        simRef.current.ended ||
-                        dialogueOpenRef.current ||
-                        es5RpgBattleOpen ||
-                        sawPuzzleTrial !== null ||
-                        sawFighterOpen ||
-                        whiteDayPuzzleTrial !== null
-                      ) {
-                        return;
-                      }
-                      soundEngine.playUiClick();
-                      onSetInventoryOpen(false);
-                      setSmartphoneOpen((o) => !o);
-                    }}
-                    className="min-h-[34px] px-2 py-1 bg-purple-950/85 hover:bg-purple-900 border border-purple-500/60 text-[11px] text-purple-100 flex items-center gap-1 cursor-pointer"
-                    aria-label="Smartphone"
-                  >
-                    <Smartphone className="w-3.5 h-3.5 text-purple-300" />
-                  </button>
-                )}
-                {hud.hasInfinitePistol && (
-                  <button
-                    onClick={() => fireInfinitePistol()}
-                    disabled={(hud.pistolCooldown ?? 0) > 0}
-                    className="min-h-[34px] px-2 py-1 bg-cyan-950/85 hover:bg-cyan-900 disabled:opacity-45 border border-cyan-500/60 text-[11px] text-cyan-100 flex items-center gap-1 cursor-pointer"
-                    aria-label={t.hudShootPistol}
-                  >
-                    <Crosshair className="w-3.5 h-3.5 text-cyan-300" />
-                  </button>
-                )}
-                <button
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    onPause();
-                  }}
-                  className="min-h-[34px] px-2 py-1 bg-[#181422] hover:bg-[#241e33] border border-[#3d324a] text-[11px] text-zinc-100 flex items-center gap-1 cursor-pointer"
-                  aria-label={t.hudPause}
-                >
-                  <Pause className="w-3.5 h-3.5 text-zinc-300" />
-                </button>
-              </div>
-            </div>
-
-            {/* Bottom-Screen Trap QTE Alert */}
-            {trapQte.active && !isPaused && dialogueQueue.length === 0 && (
-              <div className="shrink-0 bg-[#1a0a10] border border-red-500 px-3 py-1.5 flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-red-200 mb-1">
-                    <span className="truncate">{t.trapQteTitle}</span>
-                    <span className="font-mono-tabular text-amber-300">{trapQte.timeLeft.toFixed(1)}s</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-zinc-900 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-red-500 to-amber-400 origin-left"
-                      style={{ transform: `scaleX(${Math.min(1, trapQte.progress / 100)})` }}
-                    />
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleTrapTap}
-                  className="min-h-[40px] px-4 bg-red-700 hover:bg-red-600 active:scale-95 text-white font-bold text-xs border border-red-400 cursor-pointer shrink-0"
-                >
-                  {t.trapQteAction}
-                </button>
-              </div>
-            )}
-
-            {/* Main Bottom Deck Area: Dialogue OR Minimap + Quick Items + Controls */}
-            <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
-              {dialogueQueue.length > 0 ? (
-                <DialogueBox
-                  inlineDualScreen
-                  line={dialogueQueue[0]}
-                  playerName={profile.name}
-                  protagonistNameOverride={
-                    dlcChapter === 'dlc_white_labyrinth'
-                      ? t.sikoName
-                      : extraChapter === 'extra_missing_1985'
-                        ? t.sebastianName
-                        : extraChapter === 'extra_year_1984'
-                          ? t.firstVictimName
-                          : undefined
-                  }
-                  playerGender={profile.gender}
-                  playerHp={hud.hp}
-                  playerSanity={hud.sanity}
-                  isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
-                  controlMode={settings.controlMode}
-                  voiceEnabled={false}
-                  t={t}
-                  onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
-                  onChoice={handleChoice}
-                />
-              ) : (
-                <>
-                  {/* Left Companion Column: Live Room Map + Quick Healing Strip */}
-                  <div className="w-[46%] sm:w-[44%] min-w-0 flex flex-col gap-1.5">
-                    <div className="flex-1 min-h-0">
-                      <DualScreenRoomMap
-                        simRef={simRef}
-                        roomId={hud.roomId}
-                        hasRadar={activeCheats.has('stalker_radar')}
-                        invisible={activeCheats.has('invisibility')}
-                        label={t.dualScreenMapLabel}
-                      />
-                    </div>
-                    <div className="shrink-0 grid grid-cols-3 gap-1">
-                      <button
-                        disabled={bandageCount <= 0}
-                        onClick={() => consumeItem('bandage')}
-                        className="min-h-[34px] px-1.5 py-1 bg-[#14111d] hover:bg-[#1e192c] disabled:opacity-40 border border-red-800/60 text-[10px] text-red-200 font-mono-tabular truncate cursor-pointer"
-                        title={t.items.bandage.name}
-                      >
-                        +HP ({bandageCount})
-                      </button>
-                      <button
-                        disabled={pillCount <= 0}
-                        onClick={() => consumeItem('calming_pill')}
-                        className="min-h-[34px] px-1.5 py-1 bg-[#14111d] hover:bg-[#1e192c] disabled:opacity-40 border border-sky-800/60 text-[10px] text-sky-200 font-mono-tabular truncate cursor-pointer"
-                        title={t.items.calming_pill.name}
-                      >
-                        +SAN ({pillCount})
-                      </button>
-                      <button
-                        disabled={medkitCount <= 0}
-                        onClick={() => consumeItem('medkit')}
-                        className="min-h-[34px] px-1.5 py-1 bg-[#14111d] hover:bg-[#1e192c] disabled:opacity-40 border border-emerald-800/60 text-[10px] text-emerald-200 font-mono-tabular truncate cursor-pointer"
-                        title={t.items.medkit.name}
-                      >
-                        MED ({medkitCount})
-                      </button>
-                    </div>
-                    {(coffeeCount > 0 || sodaCount > 0 || bentoCount > 0 || snackCount > 0) && (
-                      <div className="shrink-0 grid grid-cols-4 gap-1">
-                        {coffeeCount > 0 && (
-                          <button
-                            onClick={() => consumeItem('cafeteria_coffee')}
-                            className="min-h-[30px] px-1 bg-[#1b1412] hover:bg-[#2a1e18] border border-amber-700/60 text-[10px] text-amber-200 font-mono-tabular truncate cursor-pointer"
-                            title={t.items.cafeteria_coffee.name}
-                          >
-                            CAF ({coffeeCount})
-                          </button>
-                        )}
-                        {sodaCount > 0 && (
-                          <button
-                            onClick={() => consumeItem('vending_soda')}
-                            className="min-h-[30px] px-1 bg-[#111924] hover:bg-[#182636] border border-cyan-700/60 text-[10px] text-cyan-200 font-mono-tabular truncate cursor-pointer"
-                            title={t.items.vending_soda.name}
-                          >
-                            SOD ({sodaCount})
-                          </button>
-                        )}
-                        {bentoCount > 0 && (
-                          <button
-                            onClick={() => consumeItem('school_bento')}
-                            className="min-h-[30px] px-1 bg-[#18141c] hover:bg-[#241d2b] border border-rose-700/60 text-[10px] text-rose-200 font-mono-tabular truncate cursor-pointer"
-                            title={t.items.school_bento.name}
-                          >
-                            BEN ({bentoCount})
-                          </button>
-                        )}
-                        {snackCount > 0 && (
-                          <button
-                            onClick={() => consumeItem('energy_snack')}
-                            className="min-h-[30px] px-1 bg-[#161912] hover:bg-[#21261a] border border-lime-700/60 text-[10px] text-lime-200 font-mono-tabular truncate cursor-pointer"
-                            title={t.items.energy_snack.name}
-                          >
-                            SNK ({snackCount})
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Right Companion Column: Bottom-Screen Touch Deck OR Physical Gamepad/Keyboard Deck */}
-                  <div className="flex-1 min-w-0 bg-[#0d0b14] border border-[#2a2234] flex items-center justify-center overflow-y-auto overflow-x-hidden">
-                    {settings.controlMode === 'touch' && !hud.gamepadConnected ? (
-                      <TouchControls
-                        inlineDualScreen
-                        t={t}
-                        hasSmartphone={hud.hasSmartphone}
-                        hasInfinitePistol={hud.hasInfinitePistol}
-                        pistolReady={(hud.pistolCooldown ?? 0) <= 0}
-                        onMoveVector={(dx, dy) => {
-                          simRef.current.touchMove = { x: dx, y: dy };
-                        }}
-                        onSprintChange={(s) => {
-                          simRef.current.touchSprint = s;
-                        }}
-                        onInteract={trapQte.active ? handleTrapTap : handleAction}
-                        onFirePistol={() => fireInfinitePistol()}
-                        onOpenSmartphone={() => setSmartphoneOpen(true)}
-                        onPause={onPause}
-                      />
-                    ) : (
-                      <div className="w-full h-full p-2.5 flex flex-col justify-between gap-2">
-                        <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-indigo-300 flex items-center justify-between">
-                          <span>{t.dualScreenControlsLabel}</span>
-                          {ds.handheldModel && <span className="text-zinc-400">{ds.handheldModel}</span>}
-                        </div>
-                        <button
-                          onClick={trapQte.active ? handleTrapTap : handleAction}
-                          className="flex-1 min-h-[48px] bg-red-950/85 hover:bg-red-900 active:scale-95 border border-red-500/75 text-red-100 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
-                        >
-                          <Hand className="w-5 h-5 text-red-300" />
-                          <span>{t.hudInteract}</span>
-                        </button>
-                        <div className="text-[10px] text-zinc-400 text-center">
-                          {hud.nearbyPrompt || t.rooms[hud.roomId]}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </>
-      )}
 
       {renderModals()}
 
@@ -10010,7 +9378,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         <div className="fixed inset-0 z-[80] bg-black pointer-events-auto" />
       )}
 
-      {/* Capítulo 4 — Final Fantasy ATB Boss Duel (supports full dual-screen Top Arena / Bottom Commands) */}
       {es5RpgBattleOpen && (
         <RpgDuelModal
           t={t}

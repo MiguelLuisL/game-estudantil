@@ -5,13 +5,9 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Pause, RotateCcw, Tr
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode, Gender } from '../../types/game';
-import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
-import { GamepadButtonTracker, getActiveGamepad } from '../../utils/gamepad';
-import {
-  publishDualScreenState,
-  readLastDualScreenState,
-  subscribeDualScreenCommands,
-} from '../../utils/dualScreenBridge';
+import { useViewportLayout } from '../../utils/deviceLayout';
+import { GamepadButtonTracker, getActiveGamepad, useGamepadConnected } from '../../utils/gamepad';
+
 import { useGamepadNav } from '../../utils/useGamepadNav';
 import { MinigamePauseModal } from './MinigamePauseModal';
 
@@ -84,19 +80,24 @@ const LEVELS: LevelSpec[] = [
     aiSpeedBase: 37,
     boostCount: 4,
     waypoints: [
+      // Intro layout: one readable front straight, a broad right sweeper, a tighter
+      // lower hairpin, then a flowing left-right section before returning to the grid.
       [0, 0, 76],
-      [48, 0, 76],
-      [84, 0, 56],
-      [90, 0, 14],
-      [64, 0, -14],
-      [82, 0, -56],
-      [44, 0, -84],
-      [-6, 0, -68],
-      [-54, 0, -84],
-      [-88, 0, -52],
-      [-76, 0, -6],
-      [-92, 0, 36],
-      [-62, 0, 72],
+      [42, 0, 76],
+      [78, 0, 64],
+      [96, 0, 34],
+      [94, 0, 0],
+      [72, 0, -26],
+      [32, 0, -34],
+      [8, 0, -50],
+      [-4, 0, -80],
+      [-38, 0, -92],
+      [-76, 0, -78],
+      [-92, 0, -48],
+      [-84, 0, -12],
+      [-96, 0, 24],
+      [-72, 0, 58],
+      [-38, 0, 72],
     ],
   },
   {
@@ -444,6 +445,104 @@ const LEVELS: LevelSpec[] = [
     ],
   },
 ];
+
+
+function buildKartScareLandmark(theme: HorrorTheme, accentColor: number): THREE.Group {
+  const group = new THREE.Group();
+  const shadow = new THREE.MeshBasicMaterial({ color: 0x08060d, transparent: true, opacity: 0.92 });
+  const glow = new THREE.MeshBasicMaterial({ color: accentColor });
+  const bone = new THREE.MeshStandardMaterial({ color: 0xc8c1b4, roughness: 0.92 });
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], scale = 1) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(...position);
+    mesh.scale.setScalar(scale);
+    group.add(mesh);
+    return mesh;
+  };
+
+  // Each circuit gets its own quick roadside apparition rather than a generic jump-scare prop.
+  switch (theme) {
+    case 'school_courtyard': {
+      add(new THREE.ConeGeometry(1.15, 3.8, 7), shadow, [0, 1.9, 0]);
+      add(new THREE.SphereGeometry(0.58, 10, 8), shadow, [0, 4.05, 0.08]);
+      add(new THREE.BoxGeometry(1.8, 0.16, 0.2), glow, [0, 3.45, 0.48]);
+      break;
+    }
+    case 'cemetery': {
+      add(new THREE.BoxGeometry(2.2, 3.5, 0.42), bone, [0, 1.8, 0]);
+      add(new THREE.BoxGeometry(0.28, 1.9, 0.5), glow, [0, 3.35, 0]);
+      add(new THREE.BoxGeometry(1.4, 0.25, 0.5), glow, [0, 3.75, 0]);
+      add(new THREE.SphereGeometry(0.34, 8, 8), shadow, [0, 3.95, 0.28]);
+      break;
+    }
+    case 'cursed_woods': {
+      add(new THREE.CylinderGeometry(0.5, 0.9, 5.2, 7), shadow, [0, 2.6, 0]);
+      [-1, 1].forEach((side) => {
+        const branch = add(new THREE.CylinderGeometry(0.13, 0.24, 2.8, 5), shadow, [side * 1.25, 2.9, 0]);
+        branch.rotation.z = side * 0.74;
+      });
+      add(new THREE.SphereGeometry(0.17, 8, 8), glow, [-0.3, 3.75, 0.5]);
+      add(new THREE.SphereGeometry(0.17, 8, 8), glow, [0.3, 3.75, 0.5]);
+      break;
+    }
+    case 'asylum_ward': {
+      add(new THREE.BoxGeometry(1.5, 4.2, 0.9), shadow, [0, 2.1, 0]);
+      add(new THREE.SphereGeometry(0.66, 10, 8), bone, [0, 4.35, 0.1]);
+      for (let bar = -2; bar <= 2; bar++) add(new THREE.CylinderGeometry(0.055, 0.055, 1.8, 5), glow, [bar * 0.22, 4.3, 0.62]);
+      break;
+    }
+    case 'blood_lake': {
+      add(new THREE.SphereGeometry(1.25, 10, 8), shadow, [0, 0.8, 0]);
+      for (let finger = -2; finger <= 2; finger++) {
+        const claw = add(new THREE.CylinderGeometry(0.09, 0.16, 2.8 - Math.abs(finger) * 0.32, 5), glow, [finger * 0.36, 2.2, 0]);
+        claw.rotation.z = -finger * 0.14;
+      }
+      break;
+    }
+    case 'catacombs': {
+      add(new THREE.SphereGeometry(1.05, 10, 8), bone, [0, 3.7, 0]);
+      add(new THREE.BoxGeometry(1.05, 0.72, 0.82), bone, [0, 2.85, 0.12]);
+      add(new THREE.SphereGeometry(0.2, 8, 8), shadow, [-0.38, 3.85, 0.88]);
+      add(new THREE.SphereGeometry(0.2, 8, 8), shadow, [0.38, 3.85, 0.88]);
+      for (let rib = -2; rib <= 2; rib++) add(new THREE.CylinderGeometry(0.07, 0.07, 2.6, 5), glow, [rib * 0.28, 1.5, 0]);
+      break;
+    }
+    case 'forbidden_library': {
+      add(new THREE.BoxGeometry(1.45, 0.18, 2.2), shadow, [-0.78, 2.2, 0]);
+      add(new THREE.BoxGeometry(1.45, 0.18, 2.2), glow, [0.78, 2.2, 0]);
+      add(new THREE.CylinderGeometry(0.08, 0.08, 2.7, 6), shadow, [0, 3.5, 0]);
+      for (let page = -1; page <= 1; page++) add(new THREE.PlaneGeometry(1.1, 1.55), bone, [page * 0.95, 3.9 + Math.abs(page) * 0.25, 0.1]);
+      break;
+    }
+    case 'boiler_hell': {
+      add(new THREE.CylinderGeometry(0.8, 1.5, 3.3, 8), shadow, [0, 1.55, 0]);
+      add(new THREE.ConeGeometry(1.0, 3.8, 7), glow, [0, 4.9, 0]);
+      add(new THREE.SphereGeometry(0.48, 8, 8), shadow, [0, 2.6, 0.8]);
+      break;
+    }
+    case 'crimson_cathedral': {
+      add(new THREE.SphereGeometry(0.72, 10, 8), bone, [0, 3.7, 0]);
+      [-1, 1].forEach((side) => {
+        const wing = add(new THREE.ConeGeometry(1.2, 3.8, 6), shadow, [side * 1.4, 2.7, -0.12]);
+        wing.rotation.z = side * -0.56;
+        const horn = add(new THREE.ConeGeometry(0.32, 1.5, 5), glow, [side * 0.55, 4.7, 0.15]);
+        horn.rotation.z = side * -0.24;
+      });
+      break;
+    }
+    case 'final_abyss': {
+      add(new THREE.ConeGeometry(1.75, 5.2, 8), shadow, [0, 2.6, 0]);
+      add(new THREE.SphereGeometry(0.8, 12, 10), glow, [0, 4.5, 0.45]);
+      add(new THREE.SphereGeometry(0.34, 10, 8), shadow, [0, 4.5, 1.1]);
+      for (let shard = 0; shard < 5; shard++) {
+        const piece = add(new THREE.OctahedronGeometry(0.42), glow, [Math.cos(shard * 1.25) * 1.5, 2.2 + (shard % 3) * 0.9, Math.sin(shard * 1.25) * 0.8]);
+        piece.rotation.set(shard, shard * 0.7, 0.3);
+      }
+      break;
+    }
+  }
+  return group;
+}
 
 const TOTAL_LAPS = 3;
 
@@ -1505,9 +1604,14 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
   const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
 
   const touchStateRef = useRef({ left: false, right: false, gas: false, brake: false, boost: false });
-  const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
-  const showTouchControls = controlMode === 'touch';
+  const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
+
+  const gamepadConnected = useGamepadConnected();
+  const showTouchControls =
+    controlMode !== 'keyboard' &&
+    controlMode !== 'gamepad' &&
+    !gamepadConnected &&
+    (isTouchDevice || layout !== 'pc');
 
   const handleBack = useCallback(() => {
     soundEngine.stopKartAudio();
@@ -1568,53 +1672,9 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     }
   }, [paused, hud.finished]);
 
-  useEffect(() => {
-    return subscribeDualScreenCommands((cmd) => {
-      if (cmd.type !== 'minigame_action' || cmd.minigame !== 'kart3d') return;
-      if (cmd.action === 'pause') {
-        setPaused((p) => !p);
-      } else if (cmd.action === 'restart') {
-        handleRestart();
-      } else if (cmd.action === 'back') {
-        handleBack();
-      } else if (cmd.action === 'level' && typeof cmd.value === 'number') {
-        const nextIdx = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(cmd.value)));
-        setAutoNextSec(null);
-        setLevelIdx(nextIdx);
-        setPaused(false);
-        setRunSeed((s) => s + 1);
-      } else if (cmd.action === 'left' || cmd.action === 'right' || cmd.action === 'brake') {
-        touchStateRef.current[cmd.action] = Boolean(cmd.value);
-      } else if (cmd.action === 'gas') {
-        const activeGas = Boolean(cmd.value);
-        touchStateRef.current.gas = activeGas;
-        touchStateRef.current.boost = activeGas;
-      }
-    });
-  }, [handleBack, handleRestart]);
 
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    const lang = readLastDualScreenState()?.language ?? 'pt-PT';
-    publishDualScreenState({
-      ts: Date.now(),
-      language: lang,
-      screen: 'MINIGAME_PLAY',
-      minigame: {
-        id: 'kart3d',
-        paused,
-        ended: hud.finished,
-        title: t.cards.kart3d.title,
-        kartLevelIdx: levelIdx,
-        stats: [
-          { label: t.kart.lap, value: `${hud.lap}/${TOTAL_LAPS}`, tone: 'amber' },
-          { label: t.kart.position, value: `${hud.position}/4`, tone: 'emerald' },
-          { label: t.kart.speed, value: `${hud.speedKmh} km/h`, tone: 'cyan' },
-          { label: t.kart.time, value: `${hud.elapsed}s`, tone: 'purple' },
-        ],
-      },
-    });
-  }, [ds.externalDisplayActive, hud, levelIdx, paused, t]);
+
+
 
   useEffect(() => {
     const container = mountRef.current;
@@ -1678,6 +1738,25 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(spec.skyColor);
     scene.fog = new THREE.FogExp2(spec.fogColor, spec.fogDensity);
+    let disposed = false;
+    let panoramaTexture: THREE.Texture | null = null;
+    // The opening circuit gets a bespoke schoolyard skyline; the track and props
+    // remain real 3D geometry in front of this distant panoramic backdrop.
+    if (spec.horrorTheme === 'school_courtyard') {
+      new THREE.TextureLoader().load(
+        '/assets/kart_schoolyard_panorama.jpg',
+        (texture) => {
+          if (disposed) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.mapping = THREE.EquirectangularReflectionMapping;
+          panoramaTexture = texture;
+          scene.background = texture;
+        }
+      );
+    }
 
     let pmrem: THREE.PMREMGenerator | null = null;
     let envTarget: THREE.WebGLRenderTarget | null = null;
@@ -2363,6 +2442,21 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
       }
     }
 
+    // Every themed circuit has a signature roadside scare, staged away from the racing line.
+    const scareU = 0.56;
+    const scareTrackPoint = curve.getPointAt(scareU);
+    const scareTrackTangent = curve.getTangentAt(scareU).normalize();
+    const scareSideVector = new THREE.Vector3().crossVectors(scareTrackTangent, _vUp).normalize();
+    const scareSide = levelIdx % 2 === 0 ? 1 : -1;
+    const scareLandmark = buildKartScareLandmark(spec.horrorTheme, spec.lampColor);
+    const scareBasePosition = scareTrackPoint.clone().addScaledVector(scareSideVector, scareSide * (halfRoad + 8.5));
+    const scareRevealPosition = scareBasePosition.clone().addScaledVector(scareSideVector, -scareSide * 4.2);
+    scareLandmark.position.copy(scareBasePosition);
+    scareLandmark.rotation.y = Math.atan2(scareTrackTangent.x, scareTrackTangent.z);
+    scareLandmark.scale.setScalar(0.01);
+    scareLandmark.visible = false;
+    scene.add(scareLandmark);
+
     // 9. Spawn Player + 3 AI Racing Karts
     const shadowTex = createContactShadowTexture();
     const carbonTex = createCarbonFiberTextures(maxAniso);
@@ -2623,7 +2717,6 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     };
 
     const gpTracker = new GamepadButtonTracker();
-    let disposed = false;
     let rafId = 0;
     let timeoutId = 0;
     let countdownSec = 3;
@@ -2633,6 +2726,9 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     let lastHudUpdate = 0;
     let terminalHudSynced = false;
     let bumpCooldown = 0;
+    let scareTriggeredLap = 0;
+    let scareTimeRemaining = 0;
+    let scareSequenceActive = false;
     let camShake = 0;
     let smokeTimer = 0;
     let prevTimeMs = performance.now();
@@ -2860,6 +2956,33 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         });
       });
 
+      // A short, non-colliding apparition jumps out once each lap, with visuals keyed to the track.
+      if (!player.finished && raceElapsed > 0 && scareTriggeredLap !== player.lap && player.pos.distanceToSquared(scareBasePosition) < 24 * 24) {
+        scareTriggeredLap = player.lap;
+        scareSequenceActive = true;
+        scareTimeRemaining = 0.78;
+        scareLandmark.visible = true;
+        scareLandmark.position.copy(scareBasePosition);
+        scareLandmark.scale.setScalar(0.08);
+        camShake = Math.max(camShake, 0.48);
+        soundEngine.playVintageJumpscare();
+      }
+      if (scareSequenceActive) {
+        scareTimeRemaining = Math.max(0, scareTimeRemaining - dt);
+        const reveal = 1 - scareTimeRemaining / 0.78;
+        const pop = Math.min(1, reveal * 5);
+        const settle = reveal > 0.62 ? 1 - (reveal - 0.62) / 0.38 : 1;
+        scareLandmark.position.lerpVectors(scareBasePosition, scareRevealPosition, pop);
+        scareLandmark.position.y = Math.sin(reveal * Math.PI) * 0.55;
+        scareLandmark.scale.setScalar(Math.max(0.01, (0.08 + settle * 1.12) * Math.min(1, reveal * 7)));
+        scareLandmark.rotation.y = Math.atan2(player.pos.x - scareLandmark.position.x, player.pos.z - scareLandmark.position.z);
+        if (scareTimeRemaining <= 0) {
+          scareSequenceActive = false;
+          scareLandmark.visible = false;
+          scareLandmark.scale.setScalar(0.01);
+        }
+      }
+
       // Animate gantry lanterns, boost pads & spinning crystals
       const animClock = performance.now() * 0.001;
       gantryLanterns.forEach((glGrp, gi) => {
@@ -3020,6 +3143,10 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
 
     return () => {
       disposed = true;
+      if (panoramaTexture) {
+        panoramaTexture.dispose();
+        panoramaTexture = null;
+      }
       cancelAnimationFrame(rafId);
       window.clearTimeout(timeoutId);
       soundEngine.stopKartAudio();
@@ -3069,8 +3196,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     touchStateRef.current[key] = val;
   };
 
-  const isDualWindowSplit = ds.active && !ds.externalDisplayActive;
-  const isHorizSplit = isDualWindowSplit && ds.orientation === 'horizontal';
+  const isHorizSplit = null;
   const activeTrackName = t.kart.levels[levelIdx] ?? `GP ${levelIdx + 1}`;
   const isGrandChampion = hud.finished && hud.won && levelIdx === LEVELS.length - 1;
 
@@ -3086,29 +3212,21 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     <div
       className={`relative w-full h-[100dvh] bg-[#07070b] overflow-hidden select-none flex ${
         isHorizSplit ? 'flex-row' : 'flex-col'
-      } ${isDualWindowSplit ? '' : 'pb-[env(safe-area-inset-bottom)]'}`}
+      } ${'pb-[env(safe-area-inset-bottom)]'}`}
     >
       {/* Top Screen */}
       <div
         style={
-          isDualWindowSplit
-            ? isHorizSplit
-              ? { width: ds.topPanePx, height: '100%' }
-              : { height: ds.topPanePx }
-            : undefined
+          undefined
         }
         className={
-          isDualWindowSplit
-            ? `${isHorizSplit ? 'h-full' : 'w-full'} shrink-0 flex flex-col overflow-hidden relative bg-[#07070b]`
-            : 'w-full flex-1 min-h-0 flex flex-col overflow-hidden relative'
+          'w-full flex-1 min-h-0 flex flex-col overflow-hidden relative'
         }
       >
         {/* Top Bar */}
         <div
           className={`relative z-20 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 px-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] bg-[#0c0a10] border-b border-[#2e2632] shrink-0 ${
-            isDualWindowSplit
-              ? 'py-1.5 pt-[max(0.25rem,env(safe-area-inset-top))]'
-              : 'py-2 pt-[max(0.5rem,env(safe-area-inset-top))]'
+            'py-2 pt-[max(0.5rem,env(safe-area-inset-top))]'
           }`}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -3124,7 +3242,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
             </button>
             <span
               className={`font-display text-xs sm:text-sm text-[#f5f0ea] truncate ${
-                isDualWindowSplit ? 'max-w-[160px]' : 'hidden lg:inline max-w-[200px]'
+                'hidden lg:inline max-w-[200px]'
               }`}
             >
               {activeTrackName}
@@ -3132,46 +3250,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
           </div>
 
           {/* 10 Horror Level Selector Strip */}
-          {!ds.active && (
-            <div className="flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
-              <button
-                onClick={() => selectTrack((levelIdx - 1 + LEVELS.length) % LEVELS.length)}
-                className="min-h-[32px] px-1.5 bg-[#141118] hover:bg-[#1f1a26] border border-[#2d2531] text-zinc-300 cursor-pointer shrink-0"
-                aria-label="Prev track"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              {LEVELS.map((lvl, idx) => {
-                const isWon = wonSet.has(idx);
-                const isActive = levelIdx === idx;
-                return (
-                  <button
-                    key={lvl.id}
-                    data-testid={`kart-stage-btn-${idx + 1}`}
-                    onClick={() => selectTrack(idx)}
-                    title={t.kart.levels[idx]}
-                    className={`min-h-[32px] min-w-[30px] px-2 py-1 text-[11px] font-mono-tabular border cursor-pointer whitespace-nowrap flex items-center justify-center gap-1 transition-colors shrink-0 ${
-                      isActive
-                        ? 'bg-red-900 border-red-400 text-white font-bold'
-                        : isWon
-                          ? 'bg-emerald-950/60 border-emerald-600/70 text-emerald-200 hover:bg-emerald-900/70'
-                          : 'bg-[#141118] border-[#2d2531] text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    <span>{idx + 1}</span>
-                    {isWon && <Check className="w-2.5 h-2.5 text-emerald-400 shrink-0" />}
-                  </button>
-                );
-              })}
-              <button
-                onClick={() => selectTrack((levelIdx + 1) % LEVELS.length)}
-                className="min-h-[32px] px-1.5 bg-[#141118] hover:bg-[#1f1a26] border border-[#2d2531] text-zinc-300 cursor-pointer shrink-0"
-                aria-label="Next track"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+
 
           <div className="flex items-center gap-1.5 shrink-0">
             <button
@@ -3221,51 +3300,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
             </div>
           )}
 
-          {!ds.active && (
-            <>
-              <div className="pointer-events-none absolute top-2 left-[max(0.5rem,env(safe-area-inset-left))] sm:top-3 sm:left-3 z-10 flex flex-wrap gap-1.5 sm:gap-2 max-w-[calc(100%-96px)] sm:max-w-[70%]">
-                <div className="bg-black/80 border border-red-800/70 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono-tabular text-red-200">
-                  {activeTrackName}
-                </div>
-                <div className="bg-black/80 border border-zinc-700/80 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono-tabular text-zinc-100">
-                  <span className="text-zinc-400 mr-1">{t.kart.lap}:</span>
-                  <span className="text-amber-300 font-bold">{hud.lap}/{TOTAL_LAPS}</span>
-                </div>
-                <div className="bg-black/80 border border-zinc-700/80 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono-tabular text-zinc-100">
-                  <span className="text-zinc-400 mr-1">{t.kart.position}:</span>
-                  <span className="text-emerald-400 font-bold">{hud.position}/4</span>
-                </div>
-                <div className="bg-black/80 border border-zinc-700/80 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono-tabular text-zinc-100">
-                  <span className="text-zinc-400 mr-1 hidden sm:inline">{t.kart.speed}:</span>
-                  <span className="text-cyan-300 font-bold">{hud.speedKmh} km/h</span>
-                </div>
-                <div className="bg-black/80 border border-zinc-700/80 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono-tabular text-zinc-100">
-                  <span>{hud.elapsed}s</span>
-                </div>
-              </div>
 
-              <div className="pointer-events-none absolute top-2 right-[max(0.5rem,env(safe-area-inset-right))] sm:top-3 sm:right-3 z-10 border border-zinc-700/80 bg-black/80 p-1">
-                <canvas
-                  ref={minimapCanvasRef}
-                  width={104}
-                  height={96}
-                  className={`block ${
-                    layout === 'smartphone' && !isLandscapePhone
-                      ? 'w-[76px] h-[70px]'
-                      : isLandscapePhone
-                        ? 'w-[84px] h-[76px]'
-                        : 'w-[104px] h-[96px]'
-                  }`}
-                />
-                <div className="mt-1 h-1.5 w-full bg-zinc-800">
-                  <div
-                    className="h-full bg-cyan-400 transition-all"
-                    style={{ width: `${hud.nitroCharge}%` }}
-                  />
-                </div>
-              </div>
-            </>
-          )}
 
           {hud.countdown > 0 && !paused && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-10">
@@ -3278,76 +3313,13 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
             </div>
           )}
 
-          {!ds.active && showTouchControls && !hud.finished && !paused && (
-            <div className="absolute bottom-3 inset-x-3 z-20 flex items-end justify-between pointer-events-none">
-              <div className="flex gap-2 pointer-events-auto">
-                <button
-                  onPointerDown={() => setTouch('left', true)}
-                  onPointerUp={() => setTouch('left', false)}
-                  onPointerCancel={() => setTouch('left', false)}
-                  onPointerLeave={() => setTouch('left', false)}
-                  className={`bg-black/80 active:bg-red-900 border border-zinc-600 text-xs font-semibold text-white touch-none ${
-                    layout === 'tablet' ? 'min-w-[82px] min-h-[64px]' : 'min-w-[68px] min-h-[56px]'
-                  }`}
-                >
-                  {t.kart.steerLeft}
-                </button>
-                <button
-                  onPointerDown={() => setTouch('right', true)}
-                  onPointerUp={() => setTouch('right', false)}
-                  onPointerCancel={() => setTouch('right', false)}
-                  onPointerLeave={() => setTouch('right', false)}
-                  className={`bg-black/80 active:bg-red-900 border border-zinc-600 text-xs font-semibold text-white touch-none ${
-                    layout === 'tablet' ? 'min-w-[82px] min-h-[64px]' : 'min-w-[68px] min-h-[56px]'
-                  }`}
-                >
-                  {t.kart.steerRight}
-                </button>
-              </div>
-              <div className="flex gap-2 pointer-events-auto">
-                <button
-                  onPointerDown={() => setTouch('brake', true)}
-                  onPointerUp={() => setTouch('brake', false)}
-                  onPointerCancel={() => setTouch('brake', false)}
-                  onPointerLeave={() => setTouch('brake', false)}
-                  className={`bg-black/80 active:bg-amber-900 border border-zinc-600 text-xs font-semibold text-amber-200 touch-none ${
-                    layout === 'tablet' ? 'min-w-[76px] min-h-[64px]' : 'min-w-[62px] min-h-[56px]'
-                  }`}
-                >
-                  {t.kart.brake}
-                </button>
-                <button
-                  onPointerDown={() => {
-                    setTouch('gas', true);
-                    setTouch('boost', true);
-                  }}
-                  onPointerUp={() => {
-                    setTouch('gas', false);
-                    setTouch('boost', false);
-                  }}
-                  onPointerCancel={() => {
-                    setTouch('gas', false);
-                    setTouch('boost', false);
-                  }}
-                  onPointerLeave={() => {
-                    setTouch('gas', false);
-                    setTouch('boost', false);
-                  }}
-                  className={`bg-red-900/90 active:bg-red-700 border border-red-500 text-xs font-bold text-white touch-none ${
-                    layout === 'tablet' ? 'min-w-[94px] min-h-[64px]' : 'min-w-[78px] min-h-[56px]'
-                  }`}
-                >
-                  {t.kart.gas}
-                </button>
-              </div>
-            </div>
-          )}
+
 
           {/* Finish Modal */}
           {hud.finished && !paused && (
             <div className="absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
               <div
-                ref={!isDualWindowSplit ? endModalRef : undefined}
+                ref={endModalRef}
                 className="max-w-sm w-full bg-[#0e0c12] border border-[#3a2f3d] p-4 sm:p-6 text-center space-y-3.5 sm:space-y-4 max-h-[94%] overflow-y-auto"
               >
                 <div className="flex justify-center text-amber-400">
@@ -3369,7 +3341,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
                       .replace('{sec}', `${autoNextSec}`)}
                   </div>
                 )}
-                {!isDualWindowSplit && (
+                {(
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                     <button
                       data-gp-item="true"
@@ -3411,184 +3383,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
         </div>
       </div>
 
-      {/* Dual-Screen Hinge + Bottom Companion Screen */}
-      {isDualWindowSplit && (
-        <>
-          <div
-            style={isHorizSplit ? { width: ds.hingePx, height: '100%' } : { height: ds.hingePx }}
-            className={`${isHorizSplit ? 'h-full border-x' : 'w-full border-y'} shrink-0 bg-black border-zinc-900`}
-          />
-          <div
-            style={
-              isHorizSplit
-                ? { width: ds.bottomPanePx, height: '100%' }
-                : { height: ds.bottomPanePx }
-            }
-            className={`${
-              isHorizSplit ? 'h-full' : 'w-full'
-            } shrink-0 flex flex-col justify-between gap-1.5 px-2.5 py-1.5 sm:py-2 bg-[#0c0a11] overflow-y-auto pb-[env(safe-area-inset-bottom)]`}
-          >
-            {/* 10 Track Selector Tabs */}
-            <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto shrink-0">
-              {LEVELS.map((lvl, idx) => {
-                const isWon = wonSet.has(idx);
-                return (
-                  <button
-                    key={lvl.id}
-                    onClick={() => selectTrack(idx)}
-                    title={t.kart.levels[idx]}
-                    className={`min-h-[30px] px-2 py-1 text-[11px] font-mono-tabular border cursor-pointer whitespace-nowrap flex items-center gap-1 transition-colors shrink-0 ${
-                      levelIdx === idx
-                        ? 'bg-red-900 border-red-500 text-white font-semibold'
-                        : isWon
-                          ? 'bg-emerald-950/60 border-emerald-700 text-emerald-200'
-                          : 'bg-[#141118] border-[#2d2531] text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    <span>{levelIdx === idx ? t.kart.levels[idx] : `${idx + 1}`}</span>
-                    {isWon && <Check className="w-2.5 h-2.5 text-emerald-400 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
 
-            <div className="flex items-center justify-between gap-2 flex-1 min-h-0">
-              <div className="grid grid-cols-2 gap-1.5 flex-1 text-[11px] font-mono-tabular">
-                <div className="bg-black/80 border border-zinc-700/80 px-2.5 py-1.5 text-zinc-100">
-                  <span className="text-zinc-400 mr-1">{t.kart.lap}:</span>
-                  <span className="text-amber-300 font-bold">{hud.lap}/{TOTAL_LAPS}</span>
-                </div>
-                <div className="bg-black/80 border border-zinc-700/80 px-2.5 py-1.5 text-zinc-100">
-                  <span className="text-zinc-400 mr-1">{t.kart.position}:</span>
-                  <span className="text-emerald-400 font-bold">{hud.position}/4</span>
-                </div>
-                <div className="bg-black/80 border border-zinc-700/80 px-2.5 py-1.5 text-zinc-100">
-                  <span className="text-zinc-400 mr-1">{t.kart.speed}:</span>
-                  <span className="text-cyan-300 font-bold">{hud.speedKmh} km/h</span>
-                </div>
-                <div className="bg-black/80 border border-zinc-700/80 px-2.5 py-1.5 text-zinc-100">
-                  <span className="text-zinc-400 mr-1">{t.kart.time}:</span>
-                  <span className="text-zinc-100 font-bold">{hud.elapsed}s</span>
-                </div>
-              </div>
-
-              <div className="border border-zinc-700/80 bg-black/85 p-1 shrink-0 flex flex-col items-center">
-                <canvas
-                  ref={minimapCanvasRef}
-                  width={104}
-                  height={96}
-                  className="block w-[86px] h-[72px]"
-                />
-                <div className="mt-1 h-1.5 w-full bg-zinc-800">
-                  <div
-                    className="h-full bg-cyan-400 transition-all"
-                    style={{ width: `${hud.nitroCharge}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {hud.finished && !paused ? (
-              <div
-                ref={endModalRef}
-                className="flex flex-wrap items-center justify-center gap-2 shrink-0 py-1"
-              >
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    handleBack();
-                  }}
-                  className="min-h-[44px] px-4 py-2 bg-[#1a1621] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
-                >
-                  {t.backHub}
-                </button>
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    handleRestart();
-                  }}
-                  className="min-h-[44px] px-4 py-2 bg-[#1a1621] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
-                >
-                  {t.restart}
-                </button>
-                {hud.won && levelIdx < LEVELS.length - 1 && (
-                  <button
-                    data-gp-item="true"
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      handleAdvanceLevel();
-                    }}
-                    className="min-h-[44px] px-4 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
-                  >
-                    {t.kart.nextLevel}
-                  </button>
-                )}
-              </div>
-            ) : showTouchControls ? (
-              <div className="flex items-center justify-between gap-2 shrink-0">
-                <div className="flex gap-2">
-                  <button
-                    onPointerDown={() => setTouch('left', true)}
-                    onPointerUp={() => setTouch('left', false)}
-                    onPointerCancel={() => setTouch('left', false)}
-                    onPointerLeave={() => setTouch('left', false)}
-                    className="min-w-[74px] min-h-[52px] bg-[#16121d] active:bg-red-900 border border-zinc-600 text-xs font-semibold text-white touch-none cursor-pointer"
-                  >
-                    {t.kart.steerLeft}
-                  </button>
-                  <button
-                    onPointerDown={() => setTouch('right', true)}
-                    onPointerUp={() => setTouch('right', false)}
-                    onPointerCancel={() => setTouch('right', false)}
-                    onPointerLeave={() => setTouch('right', false)}
-                    className="min-w-[74px] min-h-[52px] bg-[#16121d] active:bg-red-900 border border-zinc-600 text-xs font-semibold text-white touch-none cursor-pointer"
-                  >
-                    {t.kart.steerRight}
-                  </button>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onPointerDown={() => setTouch('brake', true)}
-                    onPointerUp={() => setTouch('brake', false)}
-                    onPointerCancel={() => setTouch('brake', false)}
-                    onPointerLeave={() => setTouch('brake', false)}
-                    className="min-w-[68px] min-h-[52px] bg-[#16121d] active:bg-amber-900 border border-zinc-600 text-xs font-semibold text-amber-200 touch-none cursor-pointer"
-                  >
-                    {t.kart.brake}
-                  </button>
-                  <button
-                    onPointerDown={() => {
-                      setTouch('gas', true);
-                      setTouch('boost', true);
-                    }}
-                    onPointerUp={() => {
-                      setTouch('gas', false);
-                      setTouch('boost', false);
-                    }}
-                    onPointerCancel={() => {
-                      setTouch('gas', false);
-                      setTouch('boost', false);
-                    }}
-                    onPointerLeave={() => {
-                      setTouch('gas', false);
-                      setTouch('boost', false);
-                    }}
-                    className="min-w-[88px] min-h-[52px] bg-red-900/95 active:bg-red-700 border border-red-500 text-xs font-bold text-white touch-none cursor-pointer"
-                  >
-                    {t.kart.gas}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex-1 min-h-0 flex items-center justify-center border border-[#2e2632] bg-[#111019] px-3 py-2 text-center text-xs leading-relaxed text-zinc-400">
-                {t.kart.controlsHint}
-              </div>
-            )}
-          </div>
-        </>
-      )}
 
       <MinigamePauseModal
         open={paused}

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { TranslationDict } from '../i18n/translations';
 import { ControlMode, DialogueEmotion, DialogueLine, Gender } from '../types/game';
-import { useDualScreen, useViewportLayout } from '../utils/deviceLayout';
+import { useViewportLayout } from '../utils/deviceLayout';
 import {
   getActiveGamepad,
   isGamepadActionBlocked,
@@ -21,7 +21,6 @@ interface DialogueBoxProps {
   playerSanity?: number;
   isDanger?: boolean;
   protagonistNameOverride?: string;
-  inlineDualScreen?: boolean;
   voiceEnabled?: boolean;
   t: TranslationDict;
   onAdvance: () => void;
@@ -328,7 +327,6 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
   playerSanity = 100,
   isDanger = false,
   protagonistNameOverride,
-  inlineDualScreen = false,
   voiceEnabled = false,
   t,
   onAdvance,
@@ -338,8 +336,7 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
   const [selectedChoice, setSelectedChoice] = useState(0);
   const [imgError, setImgError] = useState(false);
   const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
-  const compactDual = inlineDualScreen && ds.bottomPanePx < 225;
+
   const gamepadConnected = useGamepadConnected();
   const showGamepadHighlight = controlMode === 'gamepad' || gamepadConnected;
 
@@ -657,30 +654,21 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
   );
 
   // Corpse Party HD half-body bust proportions
-  const isBustFloating = !inlineDualScreen && !isLandscapePhone && (layout === 'pc' || layout === 'tablet');
-  const boxWidthClass = compactDual
-    ? 'max-w-none p-2 gap-2'
-    : inlineDualScreen
-      ? 'max-w-none p-3 gap-3'
-      : layout === 'pc'
-        ? 'max-w-4xl p-5 gap-5'
-        : layout === 'tablet'
-          ? 'max-w-3xl p-4 gap-4'
-          : isLandscapePhone
-            ? 'max-w-2xl p-3 gap-3'
-            : 'max-w-xl p-3.5 gap-3';
-
-  const portraitSizeClass = compactDual
-    ? 'w-14 h-20'
-    : inlineDualScreen
-      ? 'w-16 h-24 sm:w-20 sm:h-28'
-      : layout === 'pc'
-        ? 'w-32 h-44 -mt-12'
-        : layout === 'tablet'
-          ? 'w-28 h-40 -mt-10'
-          : isLandscapePhone
-            ? 'w-14 h-20'
-            : 'w-20 h-28';
+  const isBustFloating = !isLandscapePhone && (layout === 'pc' || layout === 'tablet');
+  const boxWidthClass = layout === 'pc'
+    ? 'max-w-4xl p-5 gap-5'
+    : layout === 'tablet'
+      ? 'max-w-3xl p-4 gap-4'
+      : isLandscapePhone
+        ? 'max-w-2xl p-3 gap-3'
+        : 'max-w-xl p-3.5 gap-3';
+  const portraitSizeClass = layout === 'pc'
+    ? 'w-32 h-44 -mt-12'
+    : layout === 'tablet'
+      ? 'w-28 h-40 -mt-10'
+      : isLandscapePhone
+        ? 'w-14 h-20'
+        : 'w-20 h-28';
 
   const renderFallbackHumanPortrait = () => (
     <svg
@@ -708,11 +696,7 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
 
   return (
     <div
-      className={
-        inlineDualScreen
-          ? 'relative w-full h-full flex flex-col justify-center p-1 pointer-events-auto'
-          : 'absolute inset-x-0 bottom-2.5 sm:bottom-4 z-30 flex justify-center px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom)] pointer-events-auto'
-      }
+      className="absolute inset-x-0 bottom-2.5 sm:bottom-4 z-30 flex justify-center px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom)] pointer-events-auto"
     >
       <div
         onClick={handleInteract}
@@ -1312,8 +1296,8 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
 
         <div
           className={`flex-1 flex flex-col justify-between w-full min-w-0 ${
-            inlineDualScreen ? 'max-h-full' : 'max-h-[58dvh]'
-          } overflow-y-auto ${compactDual ? 'min-h-[3.1rem]' : 'min-h-[4.5rem] sm:min-h-[6.5rem]'}`}
+            'max-h-[58dvh]'
+          } overflow-y-auto min-h-[4.5rem] sm:min-h-[6.5rem]`}
         >
           <div>
             <div className="flex items-center gap-2 text-[11px] sm:text-xs font-semibold tracking-wider uppercase mb-1">
@@ -1371,7 +1355,7 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
             </div>
             <p
               className={`${
-                compactDual ? 'text-xs leading-snug min-h-[1.8rem]' : 'text-xs sm:text-sm md:text-base leading-relaxed min-h-[2.4rem]'
+                'text-xs sm:text-sm md:text-base leading-relaxed min-h-[2.4rem]'
               } text-[#f1ece6]`}
             >
               {fullText.slice(0, visibleChars)}
@@ -1380,7 +1364,7 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
 
           {isFinished && line.choices && line.choices.length > 0 ? (
             <div
-              className={`${compactDual ? 'mt-1.5 gap-1.5' : 'mt-2.5 gap-2'} flex flex-wrap`}
+              className={`${'mt-2.5 gap-2'} flex flex-wrap`}
               onClick={(e) => e.stopPropagation()}
             >
               {line.choices.map((choice, idx) => (
@@ -1394,7 +1378,7 @@ export const DialogueBox: React.FC<DialogueBoxProps> = ({
                     onChoice(choice.actionId);
                   }}
                   className={`${
-                    compactDual ? 'min-h-[34px] px-3 py-1 text-xs' : 'min-h-[44px] px-4 py-2 text-xs sm:text-sm'
+                    'min-h-[44px] px-4 py-2 text-xs sm:text-sm'
                   } text-left font-medium bg-[#1f171c] hover:bg-red-950/90 text-[#f8f4ef] border border-red-800/70 transition-colors cursor-pointer`}
                 >
                   {t.choices[choice.actionId] || choice.labelKey}

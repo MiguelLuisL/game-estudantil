@@ -23,7 +23,23 @@ export interface DlcChapterCopy {
   victoryEpilogue: string;
 }
 
+export interface LilyEscapeCopy {
+  title: string;
+  subtitle: string;
+  description: string;
+  story: string;
+  startButton: string;
+  gameOverTitle: string;
+  caughtText: string;
+  retryButton: string;
+  giveUpButton: string;
+  curseEndedTitle: string;
+  curseEndedText: string;
+  returnButton: string;
+}
+
 export interface DlcTranslationDict {
+  lilyEscape: LilyEscapeCopy;
   menuButton: string;
   menuLockedTag: string;
   menuUnlockedTag: string;
@@ -115,6 +131,20 @@ export interface DlcTranslationDict {
 export const DLC_TRANSLATIONS: Record<Language, DlcTranslationDict> = {
   'pt-PT': {
     menuButton: 'DLC',
+    lilyEscape: {
+      title: 'Fuga da Lily',
+      subtitle: 'Dois anos depois dos eventos principais',
+      description: 'Dois anos após os eventos principais, Lily fica presa na Biblioteca Infinita quando os colegas despertam o fantasma do zelador. Encontra todos os livros para acabar com a maldição.',
+      story: 'Dois anos se passaram desde os acontecimentos principais. Os colegas de Lily despertaram o fantasma do zelador. Lily vê-se presa na Biblioteca Infinita e precisa de encontrar todos os livros para acabar com a maldição.',
+      startButton: 'Começar',
+      gameOverTitle: 'Fim de jogo',
+      caughtText: 'Foste apanhada pelo fantasma do zelador. Tenta outra vez ou desiste.',
+      retryButton: 'Tentar de novo',
+      giveUpButton: 'Desistir',
+      curseEndedTitle: 'A maldição acabou',
+      curseEndedText: 'Lily encontrou todos os livros. A maldição da Biblioteca Infinita foi finalmente quebrada.',
+      returnButton: 'Voltar ao DLC',
+    },
     menuLockedTag: 'Bloqueado',
     menuUnlockedTag: 'Liberado',
     screenTitle: 'DLC · Crónicas Pós-Maldição',
@@ -281,6 +311,20 @@ export const DLC_TRANSLATIONS: Record<Language, DlcTranslationDict> = {
   },
   'pt-BR': {
     menuButton: 'DLC',
+    lilyEscape: {
+      title: 'Fuga da Lily',
+      subtitle: 'Dois anos depois dos eventos principais',
+      description: 'Dois anos após os eventos principais, Lily fica presa na Biblioteca Infinita quando os colegas despertam o fantasma do zelador. Encontre todos os livros para acabar com a maldição.',
+      story: 'Dois anos se passaram desde os acontecimentos principais. Os colegas de Lily despertaram o fantasma do zelador. Lily se vê presa na Biblioteca Infinita e precisa encontrar todos os livros para acabar com a maldição.',
+      startButton: 'Começar',
+      gameOverTitle: 'Fim de jogo',
+      caughtText: 'O fantasma do zelador pegou você. Tente de novo ou desista.',
+      retryButton: 'Tentar de novo',
+      giveUpButton: 'Desistir',
+      curseEndedTitle: 'A maldição acabou',
+      curseEndedText: 'Lily encontrou todos os livros. A maldição da Biblioteca Infinita foi finalmente quebrada.',
+      returnButton: 'Voltar ao DLC',
+    },
     menuLockedTag: 'Bloqueado',
     menuUnlockedTag: 'Liberado',
     screenTitle: 'DLC · Crônicas Pós-Maldição',
@@ -447,6 +491,20 @@ export const DLC_TRANSLATIONS: Record<Language, DlcTranslationDict> = {
   },
   es: {
     menuButton: 'DLC',
+    lilyEscape: {
+      title: 'La huida de Lily',
+      subtitle: 'Dos años después de los acontecimientos principales',
+      description: 'Dos años después de los sucesos principales, Lily queda atrapada en la Biblioteca Infinita cuando sus compañeros despiertan al fantasma del conserje. Encuentra todos los libros para romper la maldición.',
+      story: 'Han pasado dos años desde los acontecimientos principales. Los compañeros de Lily despertaron al fantasma del conserje. Lily está atrapada en la Biblioteca Infinita y debe encontrar todos los libros para acabar con la maldición.',
+      startButton: 'Empezar',
+      gameOverTitle: 'Fin del juego',
+      caughtText: 'El fantasma del conserje te ha atrapado. Inténtalo otra vez o abandona.',
+      retryButton: 'Intentarlo de nuevo',
+      giveUpButton: 'Abandonar',
+      curseEndedTitle: 'La maldición ha terminado',
+      curseEndedText: 'Lily encontró todos los libros. La maldición de la Biblioteca Infinita se ha roto por fin.',
+      returnButton: 'Volver al DLC',
+    },
     menuLockedTag: 'Bloqueado',
     menuUnlockedTag: 'Desbloqueado',
     screenTitle: 'DLC · Crónicas Posmaldición',
@@ -613,6 +671,20 @@ export const DLC_TRANSLATIONS: Record<Language, DlcTranslationDict> = {
   },
   fr: {
     menuButton: 'DLC',
+    lilyEscape: {
+      title: 'La fuite de Lily',
+      subtitle: 'Deux ans après les événements principaux',
+      description: 'Deux ans après les événements principaux, Lily est piégée dans la Bibliothèque Infinie lorsque ses camarades réveillent le fantôme du concierge. Trouvez tous les livres pour briser la malédiction.',
+      story: 'Deux ans ont passé depuis les événements principaux. Les camarades de Lily ont réveillé le fantôme du concierge. Lily est prisonnière de la Bibliothèque Infinie et doit trouver tous les livres pour mettre fin à la malédiction.',
+      startButton: 'Commencer',
+      gameOverTitle: 'Fin de partie',
+      caughtText: 'Le fantôme du concierge t’a attrapée. Réessaie ou abandonne.',
+      retryButton: 'Réessayer',
+      giveUpButton: 'Abandonner',
+      curseEndedTitle: 'La malédiction est levée',
+      curseEndedText: 'Lily a trouvé tous les livres. La malédiction de la Bibliothèque Infinie est enfin brisée.',
+      returnButton: 'Retour au DLC',
+    },
     menuLockedTag: 'Verrouillé',
     menuUnlockedTag: 'Débloqué',
     screenTitle: 'DLC · Chroniques Après-Malédiction',
@@ -779,6 +851,20 @@ export const DLC_TRANSLATIONS: Record<Language, DlcTranslationDict> = {
   },
   en: {
     menuButton: 'DLC',
+    lilyEscape: {
+      title: "Lily's Escape",
+      subtitle: 'Two years after the main events',
+      description: "Two years after the main events, Lily is trapped in the Infinite Library when her classmates awaken the janitor's ghost. Find every book to end the curse.",
+      story: "Two years have passed since the main events. Lily's classmates awakened the janitor's ghost. Lily is trapped in the Infinite Library and must find every book to end the curse.",
+      startButton: 'Begin',
+      gameOverTitle: 'Game over',
+      caughtText: "The janitor's ghost caught you. Try again or give up.",
+      retryButton: 'Try again',
+      giveUpButton: 'Give up',
+      curseEndedTitle: 'The curse is over',
+      curseEndedText: "Lily found every book. The Infinite Library's curse has finally been broken.",
+      returnButton: 'Return to DLC',
+    },
     menuLockedTag: 'Locked',
     menuUnlockedTag: 'Unlocked',
     screenTitle: 'DLC · Post-Curse Chronicles',
@@ -945,6 +1031,20 @@ export const DLC_TRANSLATIONS: Record<Language, DlcTranslationDict> = {
   },
   it: {
     menuButton: 'DLC',
+    lilyEscape: {
+      title: 'La fuga di Lily',
+      subtitle: 'Due anni dopo gli eventi principali',
+      description: 'Due anni dopo gli eventi principali, Lily è intrappolata nella Biblioteca Infinita quando i suoi compagni risvegliano il fantasma del custode. Trova tutti i libri per porre fine alla maledizione.',
+      story: 'Sono passati due anni dagli eventi principali. I compagni di Lily hanno risvegliato il fantasma del custode. Lily è intrappolata nella Biblioteca Infinita e deve trovare tutti i libri per spezzare la maledizione.',
+      startButton: 'Inizia',
+      gameOverTitle: 'Fine partita',
+      caughtText: 'Il fantasma del custode ti ha presa. Riprova o rinuncia.',
+      retryButton: 'Riprova',
+      giveUpButton: 'Rinuncia',
+      curseEndedTitle: 'La maledizione è finita',
+      curseEndedText: 'Lily ha trovato tutti i libri. La maledizione della Biblioteca Infinita è stata finalmente spezzata.',
+      returnButton: 'Torna al DLC',
+    },
     menuLockedTag: 'Bloccato',
     menuUnlockedTag: 'Sbloccato',
     screenTitle: 'DLC · Cronache Post-Maledizione',
@@ -1111,6 +1211,20 @@ export const DLC_TRANSLATIONS: Record<Language, DlcTranslationDict> = {
   },
   'zh-CN': {
     menuButton: 'DLC',
+    lilyEscape: {
+      title: '莉莉逃生',
+      subtitle: '主要事件发生两年后',
+      description: '主要事件发生两年后，莉莉的同学唤醒了管理员幽灵，莉莉被困在无限图书馆。找到所有书籍，终结诅咒。',
+      story: '主要事件已经过去两年。莉莉的同学唤醒了管理员幽灵。莉莉被困在无限图书馆，必须找到所有书籍才能终结诅咒。',
+      startButton: '开始',
+      gameOverTitle: '游戏结束',
+      caughtText: '管理员幽灵抓住了你。重新尝试或放弃。',
+      retryButton: '重新尝试',
+      giveUpButton: '放弃',
+      curseEndedTitle: '诅咒已终结',
+      curseEndedText: '莉莉找到了所有书籍。无限图书馆的诅咒终于被打破。',
+      returnButton: '返回 DLC',
+    },
     menuLockedTag: '未解锁',
     menuUnlockedTag: '已解锁',
     screenTitle: 'DLC · 诅咒余波篇章',

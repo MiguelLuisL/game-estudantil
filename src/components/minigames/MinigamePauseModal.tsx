@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { ArrowLeft, Pause, Play, RotateCcw } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
-import { useDualScreen } from '../../utils/deviceLayout';
+import {  } from '../../utils/deviceLayout';
 import { useGamepadNav } from '../../utils/useGamepadNav';
 
 interface MinigamePauseModalProps {
@@ -28,7 +28,7 @@ export const MinigamePauseModal: React.FC<MinigamePauseModalProps> = ({
   onBackHub,
 }) => {
   const modalRef = useRef<HTMLDivElement | null>(null);
-  const ds = useDualScreen();
+
 
   useGamepadNav({
     active: open,
@@ -79,58 +79,7 @@ export const MinigamePauseModal: React.FC<MinigamePauseModalProps> = ({
     </div>
   );
 
-  if (ds.active) {
-    const isHorizSplit = !ds.externalDisplayActive && ds.orientation === 'horizontal';
-    return (
-      <div
-        className={`fixed inset-0 z-50 bg-[#06050a]/95 flex ${
-          isHorizSplit ? 'flex-row' : 'flex-col'
-        } overflow-hidden pointer-events-auto`}
-      >
-        <div
-          style={
-            ds.externalDisplayActive
-              ? { width: '100%', height: '100%' }
-              : isHorizSplit
-                ? { width: ds.topPanePx, height: '100%' }
-                : { height: ds.topPanePx, width: '100%' }
-          }
-          className="shrink-0 flex flex-col items-center justify-center text-center p-4 bg-gradient-to-b from-[#171123] to-[#08070d]"
-        >
-          <div className="flex items-center justify-center gap-2 text-amber-300 mb-1.5">
-            <Pause className="w-6 h-6" />
-            <span className="text-xs uppercase tracking-widest font-semibold">{pauseHeading}</span>
-          </div>
-          <h2 className="font-display text-2xl sm:text-3xl text-[#f5f0ea]">{title}</h2>
-        </div>
 
-        {!ds.externalDisplayActive && (
-          <>
-            <div
-              style={
-                isHorizSplit
-                  ? { width: ds.hingePx, height: '100%' }
-                  : { height: ds.hingePx, width: '100%' }
-              }
-              className={`shrink-0 bg-[#040406] ${
-                isHorizSplit ? 'border-x' : 'border-y'
-              } border-zinc-900`}
-            />
-            <div
-              style={
-                isHorizSplit
-                  ? { width: ds.bottomPanePx, height: '100%' }
-                  : { height: ds.bottomPanePx, width: '100%' }
-              }
-              className="shrink-0 bg-[#0a0810] p-3 flex items-center justify-center overflow-y-auto"
-            >
-              {actionButtons}
-            </div>
-          </>
-        )}
-      </div>
-    );
-  }
 
   return (
     <div className="absolute inset-0 z-40 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">

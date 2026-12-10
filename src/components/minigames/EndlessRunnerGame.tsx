@@ -3,16 +3,13 @@ import { ArrowLeft, Footprints, Pause, RotateCcw, Shield } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode, Gender } from '../../types/game';
-import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
-import {
-  publishDualScreenState,
-  readLastDualScreenState,
-  subscribeDualScreenCommands,
-} from '../../utils/dualScreenBridge';
+import { useViewportLayout } from '../../utils/deviceLayout';
+
 import {
   GamepadButtonTracker,
   getActiveGamepad,
   useAspectFitBox,
+  useGamepadConnected,
 } from '../../utils/gamepad';
 import { useGamepadNav } from '../../utils/useGamepadNav';
 import { MinigamePauseModal } from './MinigamePauseModal';
@@ -152,13 +149,15 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     inputRef.current.jumpQueued = true;
   }, []);
 
-  const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
-  const showTouchControls = controlMode === 'touch';
+  const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
+
+  const gamepadConnected = useGamepadConnected();
+  const showTouchControls =
+    null;
   const fittedSize = useAspectFitBox(
     arenaBoxRef,
     VIEW_W / VIEW_H,
-    ds.active ? 4 : layout === 'smartphone' ? 6 : 14
+    layout === 'smartphone' ? 6 : 14
   );
 
   const handleRestart = useCallback(() => {
@@ -177,60 +176,9 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     onStart: handleRestart,
   });
 
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    const lang = readLastDualScreenState()?.language ?? 'pt-PT';
-    publishDualScreenState({
-      ts: Date.now(),
-      language: lang,
-      screen: 'MINIGAME_PLAY',
-      minigame: {
-        id: 'endless_runner',
-        paused,
-        ended: hud.crashed,
-        title: t.cards.endless_runner.title,
-        runnerStatus: hud.hasShield ? 'SHIELD' : hud.magnetActive ? 'MAGNET' : '2.5D',
-        stats: [
-          { label: t.runner.distance, value: `${hud.distance}m`, tone: 'amber' },
-          { label: t.runner.speed, value: `x${hud.speedMult.toFixed(1)}`, tone: 'cyan' },
-          { label: t.runner.orbs, value: String(hud.orbs), tone: 'emerald' },
-        ],
-      },
-    });
-  }, [
-    ds.externalDisplayActive,
-    paused,
-    hud.crashed,
-    hud.distance,
-    hud.speedMult,
-    hud.orbs,
-    hud.hasShield,
-    hud.magnetActive,
-    t.cards.endless_runner.title,
-    t.runner.distance,
-    t.runner.speed,
-    t.runner.orbs,
-  ]);
 
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    return subscribeDualScreenCommands((cmd) => {
-      if (cmd.type !== 'minigame_action' || cmd.minigame !== 'endless_runner') return;
-      if (cmd.action === 'jump') {
-        if (!crashedRef.current && !pausedRef.current) triggerJump();
-      } else if (cmd.action === 'slide' || cmd.action === 'duck_down') {
-        if (!crashedRef.current && !pausedRef.current) triggerSlide(true);
-      } else if (cmd.action === 'slide_release' || cmd.action === 'duck_up') {
-        inputRef.current.duckHeld = false;
-      } else if (cmd.action === 'pause') {
-        setPaused((p) => !p);
-      } else if (cmd.action === 'restart') {
-        handleRestart();
-      } else if (cmd.action === 'back') {
-        onBackRef.current();
-      }
-    });
-  }, [ds.externalDisplayActive, triggerJump, triggerSlide, handleRestart]);
+
+
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -2435,48 +2383,7 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
         </div>
       )}
 
-      {showTouchControls && !ds.active && !hud.crashed && !paused && (
-        <div
-          className={`absolute inset-x-4 flex items-center justify-between pointer-events-none ${
-            layout === 'tablet' ? 'bottom-5 px-2' : isLandscapePhone ? 'bottom-3' : 'bottom-4'
-          }`}
-        >
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              triggerSlide(true);
-            }}
-            onPointerUp={(e) => {
-              e.stopPropagation();
-              inputRef.current.duckHeld = false;
-            }}
-            onPointerCancel={() => {
-              inputRef.current.duckHeld = false;
-            }}
-            onPointerLeave={() => {
-              inputRef.current.duckHeld = false;
-            }}
-            className={`pointer-events-auto bg-black/80 active:bg-purple-900 border border-zinc-600 text-xs font-bold text-white touch-none ${
-              layout === 'tablet' ? 'min-w-[116px] min-h-[60px]' : 'min-w-[92px] min-h-[54px]'
-            }`}
-          >
-            {t.runner.duck}
-          </button>
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              triggerJump();
-            }}
-            className={`pointer-events-auto bg-red-900/90 active:bg-red-700 border border-red-500 text-xs font-bold text-white touch-none ${
-              layout === 'tablet' ? 'min-w-[116px] min-h-[60px]' : 'min-w-[92px] min-h-[54px]'
-            }`}
-          >
-            {t.runner.jump}
-          </button>
-        </div>
-      )}
+
 
       {hud.crashed && !paused && (
         <div className="absolute inset-0 z-20 bg-black/80 flex items-center justify-center p-3">
@@ -2493,192 +2400,16 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
                 {t.runner.speed}: x{hud.speedMult.toFixed(1)} · {t.runner.orbs}: {hud.orbs}
               </div>
             </div>
-            {(!ds.active || ds.externalDisplayActive) && (
-              <div className="flex items-center justify-center gap-3 pt-1">
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    onBack();
-                  }}
-                  className="min-h-[40px] px-4 py-2 bg-[#1a141d] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
-                >
-                  {t.backHub}
-                </button>
-                <button
-                  data-gp-item="true"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    handleRestart();
-                  }}
-                  className="min-h-[40px] px-5 py-2 bg-red-900 hover:bg-red-800 border border-red-500 text-xs font-semibold text-white cursor-pointer"
-                >
-                  {t.restart}
-                </button>
-              </div>
-            )}
+
           </div>
         </div>
       )}
 
-      {!ds.active && (
-        <MinigamePauseModal
-          open={paused}
-          title={t.cards.endless_runner.title}
-          pauseHeading={pauseLabel}
-          resumeLabel={resumeLabel}
-          restartLabel={t.restart}
-          backHubLabel={t.backHub}
-          onResume={() => setPaused(false)}
-          onRestart={handleRestart}
-          onBackHub={onBack}
-        />
-      )}
+
     </div>
   );
 
-  if (ds.active) {
-    return (
-      <div
-        className={`relative w-full h-[100dvh] bg-[#060609] flex ${
-          !ds.externalDisplayActive && ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'
-        } overflow-hidden select-none`}
-      >
-        <div
-          style={
-            ds.externalDisplayActive
-              ? { width: '100%', height: '100%' }
-              : ds.orientation === 'horizontal'
-                ? { width: ds.topPanePx, height: '100%' }
-                : { height: ds.topPanePx, width: '100%' }
-          }
-          className="shrink-0 flex flex-col overflow-hidden"
-        >
-          {headerBar}
-          {stageArea}
-        </div>
-        {!ds.externalDisplayActive && (
-          <>
-            <div
-              style={
-                ds.orientation === 'horizontal'
-                  ? { width: ds.hingePx, height: '100%' }
-                  : { height: ds.hingePx, width: '100%' }
-              }
-              className="shrink-0 bg-[#040406] border-y border-zinc-900"
-            />
-            <div
-              style={
-                ds.orientation === 'horizontal'
-                  ? { width: ds.bottomPanePx, height: '100%' }
-                  : { height: ds.bottomPanePx, width: '100%' }
-              }
-              className={`shrink-0 bg-[#0b0910] ${
-                ds.orientation === 'horizontal' ? 'border-l border-[#261e2b]' : ''
-              } p-3 flex flex-col gap-3 overflow-y-auto`}
-            >
-              <div className="grid grid-cols-4 gap-2 text-center font-mono-tabular text-xs shrink-0">
-                <div className="bg-[#15111b] border border-[#302438] p-2">
-                  <div className="text-[10px] text-zinc-400 uppercase">{t.runner.distance}</div>
-                  <div className="text-sm font-bold text-amber-300">{hud.distance}m</div>
-                </div>
-                <div className="bg-[#15111b] border border-[#302438] p-2">
-                  <div className="text-[10px] text-zinc-400 uppercase">{t.runner.speed}</div>
-                  <div className="text-sm font-bold text-cyan-300">x{hud.speedMult.toFixed(1)}</div>
-                </div>
-                <div className="bg-[#15111b] border border-[#302438] p-2">
-                  <div className="text-[10px] text-zinc-400 uppercase">{t.runner.orbs}</div>
-                  <div className="text-sm font-bold text-amber-200">{hud.orbs}</div>
-                </div>
-                <div className="bg-[#15111b] border border-[#302438] p-2">
-                  <div className="text-[10px] text-zinc-400 uppercase">Status</div>
-                  <div className="text-[11px] font-bold text-purple-300 truncate">
-                    {hud.hasShield ? 'SHIELD' : hud.magnetActive ? 'MAGNET' : '2.5D'}
-                  </div>
-                </div>
-              </div>
 
-              {hud.crashed && !paused ? (
-                <div className="flex-1 min-h-[110px] grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      onBack();
-                    }}
-                    className="w-full h-full bg-[#1a141d] hover:bg-[#241b29] border-2 border-zinc-600 text-zinc-100 font-display text-base flex items-center justify-center cursor-pointer"
-                  >
-                    {t.backHub}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      handleRestart();
-                    }}
-                    className="w-full h-full bg-red-900/95 hover:bg-red-800 border-2 border-red-400 text-white font-display text-base flex items-center justify-center cursor-pointer"
-                  >
-                    {t.restart}
-                  </button>
-                </div>
-              ) : showTouchControls ? (
-                <div className="flex-1 min-h-[110px] grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.stopPropagation();
-                      if (!hud.crashed && !paused) triggerSlide(true);
-                    }}
-                    onPointerUp={() => {
-                      inputRef.current.duckHeld = false;
-                    }}
-                    onPointerCancel={() => {
-                      inputRef.current.duckHeld = false;
-                    }}
-                    onPointerLeave={() => {
-                      inputRef.current.duckHeld = false;
-                    }}
-                    className="w-full h-full bg-indigo-950/80 active:bg-purple-800 border-2 border-indigo-500/75 text-white font-display text-lg tracking-wider flex flex-col items-center justify-center gap-1 touch-none cursor-pointer"
-                  >
-                    <span>{t.runner.duck}</span>
-                    <span className="text-[11px] font-mono-tabular text-indigo-200/80">1-TAP SLIDE (↓)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.stopPropagation();
-                      if (!hud.crashed && !paused) triggerJump();
-                    }}
-                    className="w-full h-full bg-red-950/90 active:bg-red-700 border-2 border-red-500 text-white font-display text-lg tracking-wider flex flex-col items-center justify-center gap-1 touch-none cursor-pointer"
-                  >
-                    <span>{t.runner.jump}</span>
-                    <span className="text-[11px] font-mono-tabular text-red-200/80">DOUBLE JUMP (↑)</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex-1 min-h-[110px] flex items-center justify-center border border-[#302438] bg-[#111019] p-4 text-center text-xs leading-relaxed text-zinc-400">
-                  {t.runner.controlsHint}
-                </div>
-              )}
-            </div>
-          </>
-        )}
-
-        <MinigamePauseModal
-          open={paused}
-          title={t.cards.endless_runner.title}
-          pauseHeading={pauseLabel}
-          resumeLabel={resumeLabel}
-          restartLabel={t.restart}
-          backHubLabel={t.backHub}
-          onResume={() => setPaused(false)}
-          onRestart={handleRestart}
-          onBackHub={onBack}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="relative w-full h-[100dvh] bg-[#060609] flex flex-col overflow-hidden select-none pb-[env(safe-area-inset-bottom)]">

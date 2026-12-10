@@ -58,11 +58,11 @@ export interface TranslationDict {
   };
   gamepadStatusConnected: string;
   gamepadStatusDisconnected: string;
-  dualScreenLabel: string;
-  dualScreenModes: Record<'auto' | 'single', { name: string; desc: string }>;
-  dualScreenSupported: string;
-  dualScreenMapLabel: string;
-  dualScreenControlsLabel: string;
+
+
+
+
+
   languageLabel: string;
   audioLabel: string;
   voiceLabel: string;
@@ -283,14 +283,6 @@ const ptPT: TranslationDict = {
   },
   gamepadStatusConnected: 'Comando detetado e ativo',
   gamepadStatusDisconnected: 'Nenhum comando detetado — liga um gamepad e prime qualquer botão',
-  dualScreenLabel: 'Consola Duas Telas (Clamshell DS)',
-  dualScreenModes: {
-    auto: { name: 'Automático (2º Ecrã)', desc: 'Usa o ecrã inteiro normalmente e só divide se houver 2.º visor (Display 1) ou ecrã dobrável estendido.' },
-    single: { name: 'Tela Única', desc: 'Mantém todo o jogo e HUD sempre num único ecrã.' },
-  },
-  dualScreenSupported: 'Otimizado para AYN Thor · AYN Dual · Retroid Pocket Duo · Anbernic RG DS · Anbernic RG DDS',
-  dualScreenMapLabel: 'Mapa / Radar Tático',
-  dualScreenControlsLabel: 'Deck de Controlo Inferior',
   languageLabel: 'Idioma',
   audioLabel: 'Som',
   voiceLabel: 'Vozes e Narrador',
@@ -1286,14 +1278,6 @@ const ptBR: TranslationDict = {
   },
   gamepadStatusConnected: 'Controle detectado e ativo',
   gamepadStatusDisconnected: 'Nenhum controle detectado — conecte um gamepad e aperte qualquer botão',
-  dualScreenLabel: 'Console Duas Telas (Clamshell DS)',
-  dualScreenModes: {
-    auto: { name: 'Automático (2ª Tela)', desc: 'Usa a tela inteira normalmente e só divide quando houver 2ª tela física (Display 1) ou dobra estendida.' },
-    single: { name: 'Tela Única', desc: 'Mantém todo o jogo e HUD sempre em uma única tela.' },
-  },
-  dualScreenSupported: 'Otimizado para AYN Thor · AYN Dual · Retroid Pocket Duo · Anbernic RG DS · Anbernic RG DDS',
-  dualScreenMapLabel: 'Mapa / Radar Tático',
-  dualScreenControlsLabel: 'Deck de Controle Inferior',
   charSelectSubtitle: 'Escolha quem ficará preso dentro dos muros desta escola.',
   namePlaceholder: 'Digite seu nome...',
   hudInteract: 'Examinar / Usar',
@@ -1521,14 +1505,6 @@ const es: TranslationDict = {
   },
   gamepadStatusConnected: 'Mando conectado y activo',
   gamepadStatusDisconnected: 'Ningún mando detectado — conecta un gamepad y pulsa un botón',
-  dualScreenLabel: 'Consola Doble Pantalla (DS)',
-  dualScreenModes: {
-    auto: { name: 'Automático (2ª Pantalla)', desc: 'Usa pantalla completa y solo divide si se conecta una 2ª pantalla (Display 1) o pliegue extendido.' },
-    single: { name: 'Pantalla Única', desc: 'Mantiene todo el juego y HUD siempre en una sola pantalla.' },
-  },
-  dualScreenSupported: 'Optimizado para AYN Thor · AYN Dual · Retroid Pocket Duo · Anbernic RG DS · Anbernic RG DDS',
-  dualScreenMapLabel: 'Mapa / Radar Táctico',
-  dualScreenControlsLabel: 'Panel de Control Inferior',
   languageLabel: 'Idioma',
   audioLabel: 'Audio',
   voiceLabel: 'Voces y Narrador',
@@ -2532,14 +2508,6 @@ const fr: TranslationDict = {
   },
   gamepadStatusConnected: 'Manette détectée et active',
   gamepadStatusDisconnected: 'Aucune manette détectée — branchez une manette et appuyez sur un bouton',
-  dualScreenLabel: 'Console Double Écran (DS)',
-  dualScreenModes: {
-    auto: { name: 'Automatique (2e Écran)', desc: 'Plein écran par défaut ; active le 2e écran uniquement avec un Display 1 connecté ou un pli réel.' },
-    single: { name: 'Écran Unique', desc: 'Garde toujours tout le jeu et le HUD sur un seul écran.' },
-  },
-  dualScreenSupported: 'Optimisé pour AYN Thor · AYN Dual · Retroid Pocket Duo · Anbernic RG DS · Anbernic RG DDS',
-  dualScreenMapLabel: 'Carte / Radar Tactique',
-  dualScreenControlsLabel: 'Deck de Contrôle Inférieur',
   languageLabel: 'Langue',
   audioLabel: 'Audio',
   voiceLabel: 'Voix et Narrateur',
@@ -3543,14 +3511,6 @@ const en: TranslationDict = {
   },
   gamepadStatusConnected: 'Controller detected and active',
   gamepadStatusDisconnected: 'No controller detected — connect a gamepad and press any button',
-  dualScreenLabel: 'Dual-Screen Handheld (DS)',
-  dualScreenModes: {
-    auto: { name: 'Auto (2nd Display)', desc: 'Uses full screen normally and activates companion bottom screen only with Display 1 or a real spanned fold.' },
-    single: { name: 'Single Screen', desc: 'Always keeps the full game and HUD inside a single display.' },
-  },
-  dualScreenSupported: 'Tuned for AYN Thor · AYN Dual · Retroid Pocket Duo · Anbernic RG DS · Anbernic RG DDS',
-  dualScreenMapLabel: 'Tactical Room Map',
-  dualScreenControlsLabel: 'Lower Companion Deck',
   languageLabel: 'Language',
   audioLabel: 'Audio',
   voiceLabel: 'Character & Narrator Voices',
@@ -4554,14 +4514,6 @@ const it: TranslationDict = {
   },
   gamepadStatusConnected: 'Controller rilevato e attivo',
   gamepadStatusDisconnected: 'Nessun controller rilevato — collega un gamepad e premi un tasto',
-  dualScreenLabel: 'Console Doppio Schermo (DS)',
-  dualScreenModes: {
-    auto: { name: 'Automatico (2° Schermo)', desc: 'Usa schermo intero e attiva il 2° schermo solo con Display 1 collegato o piega fisica estesa.' },
-    single: { name: 'Schermo Singolo', desc: 'Mantiene sempre gioco e HUD in un unico schermo.' },
-  },
-  dualScreenSupported: 'Ottimizzato per AYN Thor · AYN Dual · Retroid Pocket Duo · Anbernic RG DS · Anbernic RG DDS',
-  dualScreenMapLabel: 'Mappa / Radar Tattico',
-  dualScreenControlsLabel: 'Pannello Inferiore DS',
   languageLabel: 'Lingua',
   audioLabel: 'Audio',
   voiceLabel: 'Voci e Narratore',
@@ -5565,14 +5517,6 @@ const zhCN: TranslationDict = {
   },
   gamepadStatusConnected: '已检测到手柄并启用',
   gamepadStatusDisconnected: '未检测到手柄 — 请连接手柄并按下任意键',
-  dualScreenLabel: '双屏掌机模式 (DS)',
-  dualScreenModes: {
-    auto: { name: '自动 (扩展副屏)', desc: '单屏时始终全屏运行；仅在连接 Display 1 副屏或真正双折屏时启用双屏。' },
-    single: { name: '单屏模式', desc: '始终将游戏画面与 UI 保持在单个屏幕中。' },
-  },
-  dualScreenSupported: '专为 AYN Thor · AYN Dual · Retroid Pocket Duo · Anbernic RG DS · Anbernic RG DDS 优化',
-  dualScreenMapLabel: '战术房间地图',
-  dualScreenControlsLabel: '下屏控制面板',
   languageLabel: '语言',
   audioLabel: '音效',
   voiceLabel: '角色与旁白语音',

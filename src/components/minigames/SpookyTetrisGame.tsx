@@ -3,16 +3,13 @@ import { ArrowLeft, Ghost, Pause, RotateCcw } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode } from '../../types/game';
-import { useDualScreen, useViewportLayout } from '../../utils/deviceLayout';
-import {
-  publishDualScreenState,
-  readLastDualScreenState,
-  subscribeDualScreenCommands,
-} from '../../utils/dualScreenBridge';
+import { useViewportLayout } from '../../utils/deviceLayout';
+
 import {
   GamepadButtonTracker,
   getActiveGamepad,
   useAspectFitBox,
+  useGamepadConnected,
 } from '../../utils/gamepad';
 import { useGamepadNav } from '../../utils/useGamepadNav';
 import { MinigamePauseModal } from './MinigamePauseModal';
@@ -203,9 +200,14 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
   });
 
   const actionQueueRef = useRef<('left' | 'right' | 'down' | 'rotate' | 'rotateCCW' | 'drop' | 'hold')[]>([]);
-  const { layout, isLandscapePhone } = useViewportLayout();
-  const ds = useDualScreen();
-  const showTouchControls = controlMode === 'touch';
+  const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
+
+  const gamepadConnected = useGamepadConnected();
+  const showTouchControls =
+    controlMode !== 'keyboard' &&
+    controlMode !== 'gamepad' &&
+    !gamepadConnected &&
+    (isTouchDevice || layout !== 'pc');
   const fittedBoard = useAspectFitBox(boardBoxRef, BOARD_W / BOARD_H, 4);
 
   const handleRestart = useCallback(() => {
@@ -224,57 +226,9 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     soundEngine.setTetrisMusicPaused(paused || hud.gameOver);
   }, [paused, hud.gameOver]);
 
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    const lang = readLastDualScreenState()?.language ?? 'pt-PT';
-    publishDualScreenState({
-      ts: Date.now(),
-      language: lang,
-      screen: 'MINIGAME_PLAY',
-      minigame: {
-        id: 'spooky_tetris',
-        paused,
-        ended: hud.gameOver,
-        title: t.cards.spooky_tetris.title,
-        stats: [
-          { label: t.tetris.score, value: String(hud.score), tone: 'amber' },
-          { label: t.tetris.lines, value: String(hud.lines), tone: 'cyan' },
-        ],
-      },
-    });
-  }, [
-    ds.externalDisplayActive,
-    paused,
-    hud.gameOver,
-    hud.score,
-    hud.lines,
-    t.cards.spooky_tetris.title,
-    t.tetris.score,
-    t.tetris.lines,
-  ]);
 
-  useEffect(() => {
-    if (!ds.externalDisplayActive) return;
-    return subscribeDualScreenCommands((cmd) => {
-      if (cmd.type !== 'minigame_action' || cmd.minigame !== 'spooky_tetris') return;
-      if (
-        cmd.action === 'left' ||
-        cmd.action === 'right' ||
-        cmd.action === 'down' ||
-        cmd.action === 'rotate' ||
-        cmd.action === 'drop' ||
-        cmd.action === 'hold'
-      ) {
-        actionQueueRef.current.push(cmd.action);
-      } else if (cmd.action === 'pause') {
-        setPaused((p) => !p);
-      } else if (cmd.action === 'restart') {
-        handleRestart();
-      } else if (cmd.action === 'back') {
-        onBackRef.current();
-      }
-    });
-  }, [ds.externalDisplayActive, handleRestart]);
+
+
 
   useEffect(() => {
     const boardCanvas = boardCanvasRef.current;
@@ -774,246 +728,7 @@ export const SpookyTetrisGame: React.FC<SpookyTetrisGameProps> = ({
     actionQueueRef.current.push(a);
   };
 
-  if (ds.active) {
-    return (
-      <div
-        className={`relative w-full h-[100dvh] bg-[#06050b] flex ${
-          !ds.externalDisplayActive && ds.orientation === 'horizontal' ? 'flex-row' : 'flex-col'
-        } overflow-hidden select-none`}
-      >
-        {/* Top Screen: Header + 10x20 Ghost Board */}
-        <div
-          style={
-            ds.externalDisplayActive
-              ? { width: '100%', height: '100%' }
-              : ds.orientation === 'horizontal'
-                ? { width: ds.topPanePx, height: '100%' }
-                : { height: ds.topPanePx, width: '100%' }
-          }
-          className="relative shrink-0 flex flex-col overflow-hidden bg-[#06050b]"
-        >
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#0e0b16] border-b border-[#2e2440] shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <button
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  onBack();
-                }}
-                className="min-h-[34px] px-2.5 py-1 bg-[#181326] hover:bg-[#231b37] border border-[#3a2f52] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                {t.backHub}
-              </button>
-              <span className="font-display text-sm text-purple-200 flex items-center gap-1.5 truncate">
-                <Ghost className="w-4 h-4 text-cyan-300 shrink-0" />
-                {t.cards.spooky_tetris.title}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  setPaused((p) => !p);
-                }}
-                aria-label={pauseLabel}
-                className="min-h-[34px] px-2.5 py-1 bg-[#181326] hover:bg-[#231b37] border border-[#3a2f52] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
-              >
-                <Pause className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  handleRestart();
-                }}
-                className="min-h-[34px] px-2.5 py-1 bg-[#181326] hover:bg-[#231b37] border border-[#3a2f52] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
 
-          <div
-            ref={boardBoxRef}
-            className="relative flex-1 min-h-0 flex items-center justify-center p-1.5 overflow-hidden"
-          >
-            <canvas
-              ref={boardCanvasRef}
-              width={BOARD_W}
-              height={BOARD_H}
-              style={
-                fittedBoard.width && fittedBoard.height
-                  ? { width: fittedBoard.width, height: fittedBoard.height }
-                  : undefined
-              }
-              className="block max-h-full max-w-full aspect-[1/2] border-2 border-purple-700/70 shadow-[0_0_28px_rgba(139,92,246,0.22)]"
-            />
-            {hud.gameOver && !paused && (
-              <div className="absolute inset-0 bg-black/85 flex items-center justify-center p-3">
-                <div
-                  ref={endModalRef}
-                  className="w-full max-w-xs bg-[#110c1b] border border-purple-500/70 p-4 text-center space-y-3 max-h-[94%] overflow-y-auto"
-                >
-                  <h2 className="font-display text-xl text-white">
-                    {t.tetris.gameOver}
-                  </h2>
-                  <div className="text-sm font-mono-tabular text-amber-300">
-                    {t.tetris.score}: {hud.score} · {t.tetris.lines}: {hud.lines}
-                  </div>
-                  {ds.externalDisplayActive && (
-                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          onBack();
-                        }}
-                        className="min-h-[42px] px-4 py-2 bg-[#1a1428] border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
-                      >
-                        {t.backHub}
-                      </button>
-                      <button
-                        data-gp-item="true"
-                        onClick={() => {
-                          soundEngine.playUiClick();
-                          handleRestart();
-                        }}
-                        className="min-h-[42px] px-4 py-2 bg-[#1a1428] border border-purple-400 text-xs font-semibold text-white cursor-pointer"
-                      >
-                        {t.restart}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Hinge + Bottom Screen: Hold + Stats + Next + Arcade Pad */}
-        {!ds.externalDisplayActive && (
-          <>
-            <div
-              style={
-                ds.orientation === 'horizontal'
-                  ? { width: ds.hingePx, height: '100%' }
-                  : { height: ds.hingePx, width: '100%' }
-              }
-              className="shrink-0 bg-[#040406] border-y border-zinc-900"
-            />
-            <div
-              style={
-                ds.orientation === 'horizontal'
-                  ? { width: ds.bottomPanePx, height: '100%' }
-                  : { height: ds.bottomPanePx, width: '100%' }
-              }
-              className={`shrink-0 bg-[#0a0812] ${
-                ds.orientation === 'horizontal' ? 'border-l border-[#29203a]' : ''
-              } p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-y-auto`}
-            >
-              <div className="grid grid-cols-3 gap-2 shrink-0">
-                <div className="bg-[#0e0b16] border border-[#32274a] p-1.5 text-center">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-400">{t.tetris.hold}</div>
-                  <canvas ref={holdCanvasRef} width={76} height={46} className="mx-auto block" />
-                </div>
-                <div className="bg-[#0e0b16] border border-[#32274a] px-2.5 py-1.5 text-xs font-mono-tabular flex flex-col justify-center space-y-0.5">
-                  <div className="flex justify-between gap-1">
-                    <span className="text-zinc-400">{t.tetris.score}</span>
-                    <span className="text-amber-300 font-bold">{hud.score}</span>
-                  </div>
-                  <div className="flex justify-between gap-1">
-                    <span className="text-zinc-400">{t.tetris.lines}</span>
-                    <span className="text-cyan-300 font-bold">{hud.lines}</span>
-                  </div>
-                </div>
-                <div className="bg-[#0e0b16] border border-[#32274a] p-1.5 text-center">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-400">{t.tetris.next}</div>
-                  <canvas ref={nextCanvasRef} width={76} height={46} className="mx-auto block" />
-                </div>
-              </div>
-
-              {hud.gameOver && !paused ? (
-                <div className="flex-1 min-h-0 flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      onBack();
-                    }}
-                    className="flex-1 min-w-[100px] min-h-[52px] bg-[#1a1428] hover:bg-[#231b37] border-2 border-zinc-600 text-sm font-semibold text-zinc-100 cursor-pointer"
-                  >
-                    {t.backHub}
-                  </button>
-                  <button
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      handleRestart();
-                    }}
-                    className="flex-1 min-w-[100px] min-h-[52px] bg-[#1a1428] hover:bg-[#231b37] border-2 border-purple-400 text-sm font-bold text-white cursor-pointer"
-                  >
-                    {t.restart}
-                  </button>
-                </div>
-              ) : showTouchControls ? (
-                <div className="flex-1 min-h-0 grid grid-cols-3 gap-2">
-                  <button
-                    onPointerDown={() => queueAct('left')}
-                    className="min-h-[44px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer"
-                  >
-                    {t.tetris.left}
-                  </button>
-                  <button
-                    onPointerDown={() => queueAct('down')}
-                    className="min-h-[44px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer"
-                  >
-                    {t.tetris.down}
-                  </button>
-                  <button
-                    onPointerDown={() => queueAct('right')}
-                    className="min-h-[44px] bg-[#1a1428] active:bg-purple-900 border border-purple-700/60 text-base font-bold text-white touch-none cursor-pointer"
-                  >
-                    {t.tetris.right}
-                  </button>
-                  <button
-                    onPointerDown={() => queueAct('rotate')}
-                    className="min-h-[44px] bg-purple-900/80 active:bg-purple-700 border border-purple-500 text-xs sm:text-sm font-semibold text-white touch-none cursor-pointer"
-                  >
-                    {t.tetris.rotate}
-                  </button>
-                  <button
-                    onPointerDown={() => queueAct('drop')}
-                    className="min-h-[44px] bg-cyan-900/80 active:bg-cyan-700 border border-cyan-500 text-xs sm:text-sm font-semibold text-white touch-none cursor-pointer"
-                  >
-                    {t.tetris.drop}
-                  </button>
-                  <button
-                    onPointerDown={() => queueAct('hold')}
-                    className="min-h-[44px] bg-[#1a1428] active:bg-zinc-800 border border-zinc-600 text-xs sm:text-sm text-zinc-200 touch-none cursor-pointer"
-                  >
-                    {t.tetris.holdBtn}
-                  </button>
-                </div>
-              ) : (
-                <div className="flex-1 min-h-0 flex items-center justify-center border border-[#32274a] bg-[#0e0b16] p-3 text-center text-xs leading-relaxed text-zinc-400">
-                  {t.tetris.controlsHint}
-                </div>
-              )}
-            </div>
-          </>
-        )}
-
-        <MinigamePauseModal
-          open={paused}
-          title={t.cards.spooky_tetris.title}
-          pauseHeading={pauseLabel}
-          resumeLabel={resumeLabel}
-          restartLabel={t.restart}
-          backHubLabel={t.backHub}
-          onResume={() => setPaused(false)}
-          onRestart={handleRestart}
-          onBackHub={onBack}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="relative w-full h-[100dvh] bg-[#06050b] flex flex-col overflow-hidden select-none pb-[env(safe-area-inset-bottom)]">
