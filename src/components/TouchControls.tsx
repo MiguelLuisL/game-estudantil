@@ -30,8 +30,13 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
 }) => {
   const padRef = useRef<HTMLDivElement | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const [isSprinting, setIsSprinting] = useState(false);
   const { layout, isLandscapePhone } = useViewportLayout();
 
+  const changeSprint = (sprinting: boolean) => {
+    setIsSprinting(sprinting);
+    onSprintChange(sprinting);
+  };
 
   const maxR = layout === 'tablet' ? 44 : isLandscapePhone ? 30 : 36;
 
@@ -104,7 +109,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             <button
               onClick={onOpenSmartphone}
               className={`min-w-[44px] min-h-[44px] w-11 h-11 md:w-12 md:h-12 rounded-full bg-purple-950/85 border border-purple-400/70 text-purple-200 flex items-center justify-center active:scale-95`}
-              aria-label="Smartphone"
+              aria-label={t.hudSmartphone}
             >
               <Smartphone className="w-5 h-5" />
             </button>
@@ -134,14 +139,22 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
 
         <div className="flex items-center gap-1.5 sm:gap-3">
           <button
-            onPointerDown={() => onSprintChange(true)}
-            onPointerUp={() => onSprintChange(false)}
-            onPointerCancel={() => onSprintChange(false)}
-            onPointerLeave={() => onSprintChange(false)}
+            type="button"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              try {
+                event.currentTarget.setPointerCapture(event.pointerId);
+              } catch {}
+              changeSprint(true);
+            }}
+            onPointerUp={() => changeSprint(false)}
+            onPointerCancel={() => changeSprint(false)}
+            onLostPointerCapture={() => changeSprint(false)}
             className={`rounded-full bg-amber-950/80 border border-amber-500/65 text-amber-200 flex items-center justify-center active:scale-95 touch-none ${
               layout === 'tablet' ? 'w-16 h-16' : isLandscapePhone ? 'min-w-[48px] min-h-[48px] w-12 h-12' : 'min-w-[52px] min-h-[52px] w-13 h-13'
             }`}
-            aria-label="Sprint"
+            aria-label={t.hudSprint}
+            aria-pressed={isSprinting}
           >
             <Zap className="w-5 h-5 md:w-6 md:h-6" />
           </button>

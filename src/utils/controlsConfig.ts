@@ -38,16 +38,22 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 };
 
 export function normalizeInputBindings(raw?: Partial<InputBindings> | null): InputBindings {
-  return {
-    keyboard: {
-      ...DEFAULT_INPUT_BINDINGS.keyboard,
-      ...(raw?.keyboard ?? {}),
-    },
-    gamepad: {
-      ...DEFAULT_INPUT_BINDINGS.gamepad,
-      ...(raw?.gamepad ?? {}),
-    },
-  };
+  const keyboard = { ...DEFAULT_INPUT_BINDINGS.keyboard };
+  const gamepad = { ...DEFAULT_INPUT_BINDINGS.gamepad };
+
+  for (const action of CONTROL_ACTION_ORDER) {
+    const keyCode = raw?.keyboard?.[action];
+    if (typeof keyCode === 'string' && keyCode.trim().length > 0 && keyCode.length <= 32) {
+      keyboard[action] = keyCode;
+    }
+
+    const buttonIndex = raw?.gamepad?.[action];
+    if (typeof buttonIndex === 'number' && Number.isInteger(buttonIndex) && buttonIndex >= 0 && buttonIndex <= 127) {
+      gamepad[action] = buttonIndex;
+    }
+  }
+
+  return { keyboard, gamepad };
 }
 
 export function formatKeyCodeLabel(code: string): string {
@@ -131,7 +137,7 @@ export const CONTROLS_UI_TEXT: Record<Language, ControlsUiCopy> = {
     controlsTitle: 'Configuração de Controlos',
     configureControlsBtn: 'Configurar Teclas & Comando',
     controlsModalTitle: 'Configurar Teclado e Gamepad',
-    controlsModalSub: 'Clica num campo para capturar a tecla ou botão pretendido.',
+    controlsModalSub: 'Clica num campo para capturar a tecla ou botão pretendido. Esc / B cancela.',
     keyboardColumn: 'Teclado',
     gamepadColumn: 'Gamepad',
     waitingKey: 'Prime tecla...',
@@ -153,7 +159,7 @@ export const CONTROLS_UI_TEXT: Record<Language, ControlsUiCopy> = {
     controlsTitle: 'Configuração de Controles',
     configureControlsBtn: 'Configurar Teclas e Controle',
     controlsModalTitle: 'Configurar Teclado e Gamepad',
-    controlsModalSub: 'Clique em um campo para capturar a tecla ou botão desejado.',
+    controlsModalSub: 'Clique em um campo para capturar a tecla ou botão desejado. Esc / B cancela.',
     keyboardColumn: 'Teclado',
     gamepadColumn: 'Gamepad',
     waitingKey: 'Aperte tecla...',
@@ -175,7 +181,7 @@ export const CONTROLS_UI_TEXT: Record<Language, ControlsUiCopy> = {
     controlsTitle: 'Configuración de Controles',
     configureControlsBtn: 'Configurar Teclas y Mando',
     controlsModalTitle: 'Configurar Teclado y Mando',
-    controlsModalSub: 'Pulsa una casilla y presiona la tecla o botón que desees.',
+    controlsModalSub: 'Pulsa una casilla y presiona la tecla o botón que desees. Esc / B cancela.',
     keyboardColumn: 'Teclado',
     gamepadColumn: 'Mando',
     waitingKey: 'Pulsa tecla...',
@@ -197,7 +203,7 @@ export const CONTROLS_UI_TEXT: Record<Language, ControlsUiCopy> = {
     controlsTitle: 'Configuration des Commandes',
     configureControlsBtn: 'Configurer Touches & Manette',
     controlsModalTitle: 'Configurer Clavier & Manette',
-    controlsModalSub: 'Cliquez sur une case puis appuyez sur la touche ou le bouton.',
+    controlsModalSub: 'Cliquez sur une case puis appuyez sur la touche ou le bouton. Échap / B annule.',
     keyboardColumn: 'Clavier',
     gamepadColumn: 'Manette',
     waitingKey: 'Touche...',
@@ -219,7 +225,7 @@ export const CONTROLS_UI_TEXT: Record<Language, ControlsUiCopy> = {
     controlsTitle: 'Control Bindings',
     configureControlsBtn: 'Configure Keys & Gamepad',
     controlsModalTitle: 'Configure Keyboard & Gamepad',
-    controlsModalSub: 'Click any slot and press the key or controller button you want.',
+    controlsModalSub: 'Choose a slot and press a key or controller button. Esc / B cancels.',
     keyboardColumn: 'Keyboard',
     gamepadColumn: 'Gamepad',
     waitingKey: 'Press key...',
@@ -241,7 +247,7 @@ export const CONTROLS_UI_TEXT: Record<Language, ControlsUiCopy> = {
     controlsTitle: 'Configurazione Comandi',
     configureControlsBtn: 'Configura Tasti e Controller',
     controlsModalTitle: 'Configura Tastiera e Gamepad',
-    controlsModalSub: 'Fai clic su uno slot e premi il tasto o pulsante desiderato.',
+    controlsModalSub: 'Fai clic su uno slot e premi il tasto o pulsante desiderato. Esc / B annulla.',
     keyboardColumn: 'Tastiera',
     gamepadColumn: 'Gamepad',
     waitingKey: 'Premi tasto...',
@@ -263,7 +269,7 @@ export const CONTROLS_UI_TEXT: Record<Language, ControlsUiCopy> = {
     controlsTitle: '按键配置',
     configureControlsBtn: '自定义键盘与手柄按键',
     controlsModalTitle: '自定义键盘与手柄按键',
-    controlsModalSub: '点击任意按键槽位，然后按下想要绑定的键盘按键或手柄按钮。',
+    controlsModalSub: '点击任意按键槽位，然后按下想要绑定的键盘按键或手柄按钮。按 Esc 或手柄 B 取消。',
     keyboardColumn: '键盘',
     gamepadColumn: '手柄',
     waitingKey: '请按键...',

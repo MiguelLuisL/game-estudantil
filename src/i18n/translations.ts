@@ -92,6 +92,8 @@ export interface TranslationDict {
   hudInteract: string;
   hudInventory: string;
   hudPause: string;
+  hudSmartphone: string;
+  hudSprint: string;
   hudShootPistol: string;
   hudGhostStunned: string;
   trapQteTitle: string;
@@ -312,6 +314,8 @@ const ptPT: TranslationDict = {
   hudInteract: 'Examinar / Usar',
   hudInventory: 'Mochila',
   hudPause: 'Pausa',
+  hudSmartphone: 'Telemóvel',
+  hudSprint: 'Correr',
   hudShootPistol: 'Disparar (F)',
   hudGhostStunned: 'Loira Paralisada: {sec}s',
   trapQteTitle: 'ARMADILHA DE ESTILHAÇOS!',
@@ -1281,6 +1285,8 @@ const ptBR: TranslationDict = {
   charSelectSubtitle: 'Escolha quem ficará preso dentro dos muros desta escola.',
   namePlaceholder: 'Digite seu nome...',
   hudInteract: 'Examinar / Usar',
+  hudSmartphone: 'Celular',
+  hudSprint: 'Correr',
   hudDanger: 'PERSEGUIDOR PRÓXIMO — AFASTE-SE!',
   resetConfirmDesc: 'Todos os finais desbloqueados, recordes e configurações serão apagados permanentemente.',
   fountainCodeTitle: 'Fonte Especial — Código Numeral',
@@ -1534,6 +1540,8 @@ const es: TranslationDict = {
   hudInteract: 'Examinar / Usar',
   hudInventory: 'Mochila',
   hudPause: 'Pausa',
+  hudSmartphone: 'Teléfono',
+  hudSprint: 'Correr',
   hudShootPistol: 'Disparar (F)',
   hudGhostStunned: 'Rubia Paralizada: {sec}s',
   trapQteTitle: '¡TRAMPA DE CRISTALES!',
@@ -2537,6 +2545,8 @@ const fr: TranslationDict = {
   hudInteract: 'Examiner / Utiliser',
   hudInventory: 'Sac',
   hudPause: 'Pause',
+  hudSmartphone: 'Téléphone',
+  hudSprint: 'Courir',
   hudShootPistol: 'Tirer (F)',
   hudGhostStunned: 'Blonde Paralysée : {sec}s',
   trapQteTitle: 'PIÈGE DE BRIS DE MIROIR !',
@@ -3540,6 +3550,8 @@ const en: TranslationDict = {
   hudInteract: 'Examine / Use',
   hudInventory: 'Bag',
   hudPause: 'Pause',
+  hudSmartphone: 'Smartphone',
+  hudSprint: 'Sprint',
   hudShootPistol: 'Fire Pistol (F)',
   hudGhostStunned: 'Ghost Paralyzed: {sec}s',
   trapQteTitle: 'SHARD SNARE TRAP!',
@@ -4543,6 +4555,8 @@ const it: TranslationDict = {
   hudInteract: 'Esamina / Usa',
   hudInventory: 'Zaino',
   hudPause: 'Pausa',
+  hudSmartphone: 'Telefono',
+  hudSprint: 'Scatto',
   hudShootPistol: 'Spara (F)',
   hudGhostStunned: 'Bionda Paralizzata: {sec}s',
   trapQteTitle: 'TRAPPOLA DI FRAMMENTI!',
@@ -5546,6 +5560,8 @@ const zhCN: TranslationDict = {
   hudInteract: '调查 / 使用',
   hudInventory: '书包',
   hudPause: '暂停',
+  hudSmartphone: '手机',
+  hudSprint: '冲刺',
   hudShootPistol: '开枪射击 (F)',
   hudGhostStunned: '幽灵已麻痹: {sec}s',
   trapQteTitle: '踩中碎镜陷阱！',
