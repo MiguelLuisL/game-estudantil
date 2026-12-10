@@ -1,7 +1,7 @@
 {
   "name": "maldicao-estudantil",
   "private": true,
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Jogo 2D de terror e visual novel estilo Ib ambientado numa escola assombrada — Final Edition.",
   "author": "Maldicao Estudantil",
   "type": "module",
