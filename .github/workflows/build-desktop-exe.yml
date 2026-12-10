@@ -26,21 +26,53 @@ jobs:
         shell: bash
         run: npm install --legacy-peer-deps
 
-      - name: Typecheck & build web bundle
+      - name: Typecheck web app
         shell: bash
-        run: |
-          npm run lint
-          npm run validate:deferred-components
-          npm run validate:screens
-          npm run validate:world-data
-          npm run validate:story-start
-          npm run validate:crishdoom
-          npm run validate:digital-book
-          npm run validate:game-controls
-          npm run validate:accessibility
-          npm run validate:red-curse
-          npm run validate:rpg-duel
-          npm run build
+        run: npm run lint
+
+      - name: Validate deferred components
+        shell: bash
+        run: npm run validate:deferred-components
+
+      - name: Validate responsive screens
+        shell: bash
+        run: npm run validate:screens
+
+      - name: Validate game world data
+        shell: bash
+        run: npm run validate:world-data
+
+      - name: Validate story start
+        shell: bash
+        run: npm run validate:story-start
+
+      - name: Validate Crishdoom
+        shell: bash
+        run: npm run validate:crishdoom
+
+      - name: Validate digital book
+        shell: bash
+        run: npm run validate:digital-book
+
+      - name: Validate game controls
+        shell: bash
+        run: npm run validate:game-controls
+
+      - name: Validate accessibility
+        shell: bash
+        run: npm run validate:accessibility
+
+      - name: Validate Red Curse
+        shell: bash
+        run: npm run validate:red-curse
+
+      - name: Validate RPG duel
+        shell: bash
+        run: npm run validate:rpg-duel
+
+      - name: Build web bundle
+        shell: bash
+        run: npm run build
 
       - name: Install Electron packager & build Windows EXE
         shell: bash
