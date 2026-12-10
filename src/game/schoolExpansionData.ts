@@ -5,6 +5,8 @@ interface WingSecretConfig {
   secretFlag: string;
   interactId: string;
   plaque?: string;
+  arrivalX?: number;
+  arrivalY?: number;
 }
 
 function createCutawayLounge(
@@ -21,6 +23,7 @@ function createCutawayLounge(
     isSafeRoom?: boolean;
     ambientDarkness?: number;
     secretConfig?: WingSecretConfig;
+    spawnOverride?: { x: number; y: number };
   }
 ): RoomDefinition {
   const isTier2 = options.backpackTier === 2;
@@ -74,8 +77,8 @@ function createCutawayLounge(
     floorStyle: 'wood',
     ambientDarkness: options.ambientDarkness ?? 0.84,
     isSafeRoom: options.isSafeRoom,
-    spawnX: 16,
-    spawnY: 6,
+    spawnX: options.spawnOverride?.x ?? 16,
+    spawnY: options.spawnOverride?.y ?? 6,
     cutoutBlocks: [
       { x: 1, y: 1, w: 7, h: 4 },
       { x: 15, y: 1, w: 6, h: 4 },
@@ -141,6 +144,7 @@ function createCutawayCafeteria(
     backpackTier?: 1 | 2;
     ambientDarkness?: number;
     secretConfig?: WingSecretConfig;
+    spawnOverride?: { x: number; y: number };
   } = {}
 ): RoomDefinition {
   const tier = options.backpackTier ?? 1;
@@ -156,8 +160,8 @@ function createCutawayCafeteria(
       w: 1,
       h: 1,
       targetRoom: options.secretConfig.secretRoom,
-      targetX: 6,
-      targetY: 7,
+      targetX: options.secretConfig.arrivalX ?? 6,
+      targetY: options.secretConfig.arrivalY ?? 7,
       secretFlag: options.secretConfig.secretFlag,
       labelKey: options.secretConfig.secretRoom,
       plaque: options.secretConfig.plaque ?? 'SEC',
@@ -182,8 +186,8 @@ function createCutawayCafeteria(
     height: 16,
     floorStyle: 'wood',
     ambientDarkness: options.ambientDarkness ?? 0.85,
-    spawnX: doors[0].x + 1,
-    spawnY: bottomStart ? 13 : 3,
+    spawnX: options.spawnOverride?.x ?? doors[0].x + 1,
+    spawnY: options.spawnOverride?.y ?? (bottomStart ? 13 : 3),
     cutoutBlocks: [{ x: 19, y: 1, w: 4, h: 3 }],
     floorZones: [
       { x: 1, y: 1, w: 7, h: 14, style: 'checker' },
@@ -339,6 +343,7 @@ function createWingSecretRoom(
     lightColor: string;
     extraLootInteractId: string;
     isSafeRoom?: boolean;
+    spawnOverride?: { x: number; y: number };
   }
 ): RoomDefinition {
   return {
@@ -349,8 +354,8 @@ function createWingSecretRoom(
     floorStyle: style.floorStyle,
     ambientDarkness: 0.78,
     isSafeRoom: style.isSafeRoom ?? true,
-    spawnX: 6,
-    spawnY: 7,
+    spawnX: style.spawnOverride?.x ?? 6,
+    spawnY: style.spawnOverride?.y ?? 7,
     floorZones: [
       { x: 1, y: 1, w: 10, h: 8, style: style.floorStyle },
       { x: 3, y: 2, w: 6, h: 5, style: style.zoneStyle },
@@ -535,7 +540,10 @@ export const EXPANSION_ROOMS: Record<
         secretRoom: 'rc_secret_pantry',
         secretFlag: 'rc_secret_wing_pantry',
         interactId: 'wing_secret_trigger_rc',
+        arrivalX: 6,
+        arrivalY: 6,
       },
+      spawnOverride: { x: 14, y: 13 },
     }
   ),
 
@@ -553,6 +561,7 @@ export const EXPANSION_ROOMS: Record<
       zoneStyle: 'carpet_dots',
       lightColor: 'rgba(248, 113, 113, 0.28)',
       extraLootInteractId: 'exp_soda_sec_rc',
+      spawnOverride: { x: 6, y: 6 },
     }
   ),
 
@@ -565,7 +574,7 @@ export const EXPANSION_ROOMS: Record<
     'rc_corridor',
     'COR',
     'rc_lng',
-    { backpackTier: 2, ambientDarkness: 0.88 }
+    { backpackTier: 2, ambientDarkness: 0.88, spawnOverride: { x: 14, y: 6 } }
   ),
 
   fg_cafeteria: createCutawayCafeteria(
@@ -1205,8 +1214,8 @@ export function applySchoolExpansion(
   rooms.rc_corridor = appendDoorsAndProps(
     rooms.rc_corridor,
     [
-      { id: 'rc_corr_to_caf', x: 17, y: 1, w: 2, h: 1, targetRoom: 'rc_cafeteria', targetX: 11, targetY: 13, labelKey: 'rc_cafeteria', plaque: 'CANT' },
-      { id: 'rc_corr_to_lounge', x: 18, y: 12, w: 2, h: 1, targetRoom: 'rc_lounge', targetX: 16, targetY: 6, labelKey: 'rc_lounge', plaque: 'CONV' },
+      { id: 'rc_corr_to_caf', x: 17, y: 1, w: 2, h: 1, targetRoom: 'rc_cafeteria', targetX: 14, targetY: 13, labelKey: 'rc_cafeteria', plaque: 'CANT' },
+      { id: 'rc_corr_to_lounge', x: 18, y: 12, w: 2, h: 1, targetRoom: 'rc_lounge', targetX: 14, targetY: 6, labelKey: 'rc_lounge', plaque: 'CONV' },
     ],
     [
       { id: 'rc_corr_vending', type: 'vending_machine', x: 12, y: 1, w: 1, h: 1, solid: true, interactId: 'exp_soda_rc_corr' },

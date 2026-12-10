@@ -40,6 +40,7 @@ jobs:
           npm run validate:digital-book
           npm run validate:game-controls
           npm run validate:accessibility
+          npm run validate:red-curse
           npm run build
           npm run android:sync
 

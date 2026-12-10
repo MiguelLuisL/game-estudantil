@@ -3472,7 +3472,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     ],
     doors: [
       { id: 'rc_chapel_to_corr', x: 18, y: 6, w: 1, h: 2, targetRoom: 'rc_corridor', targetX: 3, targetY: 7, labelKey: 'rc_corridor', plaque: 'COR' },
-      { id: 'rc_chapel_to_sec1', x: 9, y: 2, w: 2, h: 1, targetRoom: 'rc_secret_crypt', targetX: 2, targetY: 5, secretFlag: 'rc_secret_1', labelKey: 'rc_secret_crypt' },
+      { id: 'rc_chapel_to_sec1', x: 9, y: 2, w: 2, h: 1, targetRoom: 'rc_secret_crypt', targetX: 3, targetY: 5, secretFlag: 'rc_secret_1', labelKey: 'rc_secret_crypt' },
     ],
     props: [
       { id: 'rcc_statue_sec', type: 'statue_secret', x: 9, y: 1, w: 2, h: 1, solid: true, isSecretTrigger: true, interactId: 'rc_trigger_secret_1' },
@@ -3504,9 +3504,9 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
       { x: 15, y: 7, radius: 155, color: 'rgba(220, 38, 38, 0.22)', flicker: true },
     ],
     doors: [
-      { id: 'rc_corr_to_chapel', x: 1, y: 6, w: 1, h: 2, targetRoom: 'rc_chapel', targetX: 17, targetY: 7, labelKey: 'rc_chapel', plaque: 'CAP' },
-      { id: 'rc_corr_to_lib', x: 5, y: 1, w: 2, h: 1, targetRoom: 'rc_library', targetX: 9, targetY: 11, labelKey: 'rc_library', plaque: 'BIB' },
-      { id: 'rc_corr_to_pool', x: 14, y: 1, w: 2, h: 1, targetRoom: 'rc_pool', targetX: 10, targetY: 11, lockedBy: 'rc_pool_key', labelKey: 'rc_pool', plaque: 'PIS' },
+      { id: 'rc_corr_to_chapel', x: 1, y: 6, w: 1, h: 2, targetRoom: 'rc_chapel', targetX: 10, targetY: 10, labelKey: 'rc_chapel', plaque: 'CAP' },
+      { id: 'rc_corr_to_lib', x: 5, y: 1, w: 2, h: 1, targetRoom: 'rc_library', targetX: 9, targetY: 10, labelKey: 'rc_library', plaque: 'BIB' },
+      { id: 'rc_corr_to_pool', x: 14, y: 1, w: 2, h: 1, targetRoom: 'rc_pool', targetX: 10, targetY: 10, lockedBy: 'rc_pool_key', labelKey: 'rc_pool', plaque: 'PIS' },
       { id: 'rc_corr_to_gym', x: 20, y: 6, w: 1, h: 2, targetRoom: 'rc_gym', targetX: 3, targetY: 7, labelKey: 'rc_gym', plaque: 'GIN' },
       { id: 'rc_corr_to_lab', x: 6, y: 12, w: 2, h: 1, targetRoom: 'rc_science_lab', targetX: 9, targetY: 3, labelKey: 'rc_science_lab', plaque: 'LAB' },
       { id: 'rc_corr_to_inf', x: 14, y: 12, w: 2, h: 1, targetRoom: 'rc_infirmary', targetX: 8, targetY: 3, labelKey: 'rc_infirmary', plaque: 'ENF' },
@@ -3529,11 +3529,11 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     floorStyle: 'wood',
     ambientDarkness: 0.90,
     spawnX: 9,
-    spawnY: 11,
+    spawnY: 10,
     lights: [{ x: 9, y: 6, radius: 165, color: 'rgba(239, 68, 68, 0.20)', flicker: true }],
     doors: [
       { id: 'rc_lib_to_corr', x: 8, y: 12, w: 2, h: 1, targetRoom: 'rc_corridor', targetX: 6, targetY: 3, labelKey: 'rc_corridor', plaque: 'COR' },
-      { id: 'rc_lib_to_sec2', x: 13, y: 2, w: 2, h: 1, targetRoom: 'rc_secret_archive', targetX: 2, targetY: 5, secretFlag: 'rc_secret_2', labelKey: 'rc_secret_archive' },
+      { id: 'rc_lib_to_sec2', x: 13, y: 2, w: 2, h: 1, targetRoom: 'rc_secret_archive', targetX: 3, targetY: 5, secretFlag: 'rc_secret_2', labelKey: 'rc_secret_archive' },
     ],
     props: [
       { id: 'rcl_shelf_sec', type: 'bookshelf_secret', x: 13, y: 1, w: 2, h: 1, solid: true, isSecretTrigger: true, interactId: 'rc_trigger_secret_2' },
@@ -3561,7 +3561,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     ],
     doors: [
       { id: 'rc_gym_to_corr', x: 1, y: 6, w: 1, h: 2, targetRoom: 'rc_corridor', targetX: 18, targetY: 7, labelKey: 'rc_corridor', plaque: 'COR' },
-      { id: 'rc_gym_to_roof', x: 18, y: 1, w: 2, h: 1, targetRoom: 'rc_rooftop', targetX: 9, targetY: 11, lockedBy: 'rc_rooftop_key', labelKey: 'rc_rooftop', plaque: 'TER' },
+      { id: 'rc_gym_to_roof', x: 18, y: 1, w: 2, h: 1, targetRoom: 'rc_rooftop', targetX: 9, targetY: 10, lockedBy: 'rc_rooftop_key', labelKey: 'rc_rooftop', plaque: 'TER' },
     ],
     props: [
       { id: 'rcg_stairs_up', type: 'stairs_up', x: 18, y: 2, w: 2, h: 1, solid: false },
@@ -3631,13 +3631,13 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     floorStyle: 'tile',
     ambientDarkness: 0.88,
     spawnX: 10,
-    spawnY: 11,
+    spawnY: 10,
     lights: [
       { x: 10, y: 6, radius: 195, color: 'rgba(220, 38, 38, 0.25)', flicker: true },
     ],
     doors: [
       { id: 'rc_pool_to_corr', x: 9, y: 12, w: 2, h: 1, targetRoom: 'rc_corridor', targetX: 15, targetY: 3, labelKey: 'rc_corridor', plaque: 'COR' },
-      { id: 'rc_pool_to_sec3', x: 3, y: 2, w: 2, h: 1, targetRoom: 'rc_secret_boiler', targetX: 2, targetY: 5, secretFlag: 'rc_secret_3', labelKey: 'rc_secret_boiler' },
+      { id: 'rc_pool_to_sec3', x: 3, y: 2, w: 2, h: 1, targetRoom: 'rc_secret_boiler', targetX: 3, targetY: 5, secretFlag: 'rc_secret_3', labelKey: 'rc_secret_boiler' },
     ],
     props: [
       { id: 'rcp_grate_sec', type: 'grate_secret', x: 3, y: 1, w: 2, h: 1, solid: true, isSecretTrigger: true, interactId: 'rc_trigger_secret_3' },
@@ -3657,7 +3657,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     floorStyle: 'stone',
     ambientDarkness: 0.84,
     spawnX: 9,
-    spawnY: 11,
+    spawnY: 10,
     lights: [
       { x: 9, y: 5, radius: 220, color: 'rgba(239, 68, 68, 0.30)', flicker: true },
     ],
@@ -3684,7 +3684,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     floorStyle: 'stone',
     ambientDarkness: 0.72,
     isSafeRoom: true,
-    spawnX: 2,
+    spawnX: 3,
     spawnY: 5,
     lights: [{ x: 6, y: 5, radius: 190, color: 'rgba(251, 191, 36, 0.25)' }],
     doors: [
@@ -3704,7 +3704,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     floorStyle: 'wood',
     ambientDarkness: 0.74,
     isSafeRoom: true,
-    spawnX: 2,
+    spawnX: 3,
     spawnY: 5,
     lights: [{ x: 6, y: 5, radius: 190, color: 'rgba(248, 113, 113, 0.25)' }],
     doors: [
@@ -3724,7 +3724,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = applySchoolExpansion({
     floorStyle: 'stone',
     ambientDarkness: 0.74,
     isSafeRoom: true,
-    spawnX: 2,
+    spawnX: 3,
     spawnY: 5,
     lights: [{ x: 6, y: 5, radius: 190, color: 'rgba(167, 243, 208, 0.24)' }],
     doors: [
