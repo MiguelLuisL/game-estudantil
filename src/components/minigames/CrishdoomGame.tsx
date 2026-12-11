@@ -623,7 +623,7 @@ export function CrishdoomGame({ language, controlMode, pauseLabel, resumeLabel, 
       if(g.messageTimer>0){b.fillStyle='rgba(10,8,5,.78)';b.fillRect(renderW*.18,viewH-68,renderW*.64,15);b.textAlign='center';b.fillStyle='#ffdf81';b.font='bold 7px monospace';b.fillText(g.message,renderW/2,viewH-58);b.textAlign='left';}
       drawHud(b,g,text,renderW,renderH);
       if(g.mapOpen&&g.status==='playing')drawAutomap(b,g,renderW,viewH,automapText);
-      if(g.status==='intro'){const introScale=Math.max(.5,Math.min(2,Math.min(renderW/BASE_RENDER_W,viewH/BASE_VIEW_H)));b.fillStyle='rgba(10,8,8,.64)';b.fillRect(0,0,renderW,viewH);b.textAlign='center';b.fillStyle='#ffe1ae';b.font=`bold ${17*introScale}px monospace`;b.fillText('CRISHDOOM',renderW/2,viewH*.22);b.fillStyle='#fff';b.font=`bold ${8*introScale}px monospace`;b.fillText(text.subtitle,renderW/2,viewH*.3);b.fillStyle='#e8d5a9';b.fillText(text.start,renderW/2,viewH*.42);b.fillStyle='#ded4c5';b.font=`${6*introScale}px monospace`;b.fillText(text.controls,renderW/2,viewH*.5);b.textAlign='left';}
+      if(g.status==='intro'){const introScale=Math.max(.5,Math.min(2,Math.min(renderW/BASE_RENDER_W,viewH/BASE_VIEW_H)));b.fillStyle='rgba(10,8,8,.64)';b.fillRect(0,0,renderW,viewH);b.textAlign='center';b.fillStyle='#ffe1ae';b.font=`bold ${17*introScale}px monospace`;b.fillText('CRISHDOOM',renderW/2,viewH*.22);b.fillStyle='#fff';b.font=`bold ${8*introScale}px monospace`;b.fillText(text.subtitle,renderW/2,viewH*.3);b.fillStyle='#e8d5a9';b.fillText(text.start,renderW/2,viewH*.42);b.fillStyle='#ded4c5';b.font=`${6*introScale}px monospace`;b.fillText(text.controls,renderW/2,viewH*.5);b.fillText(automapText.keyHint,renderW/2,viewH*.56);b.textAlign='left';}
       if(pausedRef.current){b.fillStyle='rgba(4,4,5,.72)';b.fillRect(0,0,renderW,viewH);b.textAlign='center';b.fillStyle='#eee';b.font='bold 16px monospace';b.fillText(text.pause,renderW/2,72);b.textAlign='left';}
       if(g.status==='won'||g.status==='lost'){b.fillStyle='rgba(0,0,0,.72)';b.fillRect(0,0,renderW,viewH);b.textAlign='center';b.fillStyle=g.status==='won'?'#ffe1a4':'#e45b49';b.font='bold 13px monospace';b.fillText(g.status==='won'?text.win:text.lose,renderW/2,70);b.font='7px monospace';b.fillStyle='#fff';b.fillText(g.status==='won'?text.boss:`${text.health}: 0`,renderW/2,84);b.textAlign='left';}
       ctx.imageSmoothingEnabled=false;ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
@@ -642,7 +642,6 @@ export function CrishdoomGame({ language, controlMode, pauseLabel, resumeLabel, 
   const activeBossHp=hud.witchHp>0?hud.witchHp:keeperGateOpen?hud.bossHp:0;
   const activeBossName=hud.witchHp>0?text.witchBoss:text.boss;
   const enemyInfo = hud.targetKind ? getEnemyDescription(hud.targetKind, text) : null;
-  const textControls=<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full border border-[#89724d]/40 bg-black/55 px-4 py-2 text-[9px] tracking-wide text-amber-100/80 backdrop-blur-sm sm:text-[10px]"><span>WASD / ↑↓ andar</span><span>←→ virar</span><span>ESPAÇO disparar</span><span>E abrir / examinar</span><span>SHIFT correr</span><span>{automapText.keyHint}</span></div>;
   const touchButtonClass='pointer-events-auto touch-manipulation select-none rounded-2xl border border-amber-100/35 bg-gradient-to-br from-[#5f5140]/90 via-[#292724]/95 to-[#171719]/95 text-amber-50 shadow-[0_8px_20px_rgba(0,0,0,.5),inset_0_1px_0_rgba(255,255,255,.18)] backdrop-blur-sm transition active:scale-95 active:brightness-125';
   const fireButtonClass='pointer-events-auto touch-manipulation select-none flex h-[min(5.25rem,18vw)] w-[min(5.25rem,18vw)] items-center justify-center rounded-full border-2 border-rose-200/80 bg-gradient-to-br from-[#ff8261] via-[#a82825] to-[#451416] text-white shadow-[0_0_26px_rgba(220,45,40,.38),inset_0_2px_5px_rgba(255,255,255,.35)] transition active:scale-90 active:brightness-125';
 
@@ -703,7 +702,7 @@ export function CrishdoomGame({ language, controlMode, pauseLabel, resumeLabel, 
       )}
 
       {!mapOpen&&activeBossHp>0&&(
-        <div className="pointer-events-none absolute left-1/4 right-1/4 top-[max(3.5rem,calc(env(safe-area-inset-top)+3.25rem))] z-10 flex flex-col gap-1 rounded-md bg-black/45 px-2 py-1 backdrop-blur-sm">
+        <div className="pointer-events-none absolute left-1/4 right-1/4 bottom-[calc(21%+0.5rem)] z-10 flex flex-col gap-1 rounded-md bg-black/55 px-2 py-1 backdrop-blur-sm">
           <span className="text-center font-mono text-[8px] font-bold text-red-100 drop-shadow sm:text-[10px]">{activeBossName}</span>
           <div className="h-2 overflow-hidden rounded-full border border-red-900 bg-black/80"><div className="h-full bg-gradient-to-r from-red-950 via-red-600 to-amber-300 transition-[width]" style={{width:`${activeBossHp}%`}}/></div>
         </div>
@@ -732,8 +731,6 @@ export function CrishdoomGame({ language, controlMode, pauseLabel, resumeLabel, 
           </div>
         </div>
       )}
-
-      {!touchVisible&&!mapOpen&&<div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">{textControls}</div>}
 
       {paused&&(
         <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-black/75 p-4 backdrop-blur-sm">

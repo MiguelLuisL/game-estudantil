@@ -4,7 +4,6 @@ import {
   BookOpen,
   Crosshair,
   EyeOff,
-  Hand,
   Heart,
   Pause,
   Radar,
@@ -27,7 +26,6 @@ import { ROOMS, TILE_SIZE } from '../game/worldData';
 import { CHEAT_TRANSLATIONS } from '../i18n/cheatTranslations';
 import { DLC_TRANSLATIONS } from '../i18n/dlcTranslations';
 import { EXPANSION_UI_TEXT } from '../i18n/expansionTranslations';
-import { EXTRA_TRANSLATIONS } from '../i18n/extraTranslations';
 import { TranslationDict } from '../i18n/translations';
 import {
   CheatId,
@@ -8863,20 +8861,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
     </>
   );
 
-  const bandageCount = inventory.find((i) => i.id === 'bandage')?.quantity ?? 0;
-  const pillCount = inventory.find((i) => i.id === 'calming_pill')?.quantity ?? 0;
-  const medkitCount = inventory.find((i) => i.id === 'medkit')?.quantity ?? 0;
-  const coffeeCount = inventory.find((i) => i.id === 'cafeteria_coffee')?.quantity ?? 0;
-  const sodaCount = inventory.find((i) => i.id === 'vending_soda')?.quantity ?? 0;
-  const bentoCount = inventory.find((i) => i.id === 'school_bento')?.quantity ?? 0;
-  const snackCount = inventory.find((i) => i.id === 'energy_snack')?.quantity ?? 0;
-
-  // Publish live Story + HUD + Dialogue state to Display 1 Companion Window
-
-
-  // Receive Display 1 Companion commands (Touch, Dialogue, Quick-Use, Pause)
-
-
   return (
     <div
       className={
@@ -9290,7 +9274,6 @@ export const GameViewport: React.FC<GameViewportProps> = ({
             playerSanity={hud.sanity}
             isDanger={hud.stalkerDistance < 330 && !hud.isHiding && !activeCheats.has('invisibility')}
             controlMode={settings.controlMode}
-            voiceEnabled={false}
             t={t}
             onAdvance={() => setDialogueQueue((prev) => prev.slice(1))}
             onChoice={handleChoice}

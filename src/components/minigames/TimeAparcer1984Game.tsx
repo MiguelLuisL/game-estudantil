@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ArrowLeft, Heart, Pause, Play, RotateCcw, Rocket, Volume2 } from 'lucide-react';
-import { Language } from '../../types/game';
+import { ControlMode, Language } from '../../types/game';
 import { soundEngine } from '../../audio/soundEngine';
-import { GamepadButtonTracker, getActiveGamepad, readGamepadMoveVector } from '../../utils/gamepad';
+import { GamepadButtonTracker, getActiveGamepad, readGamepadMoveVector, useGamepadConnected } from '../../utils/gamepad';
 import { safeGetStorageItem, safeSetStorageItem } from '../../utils/safeStorage';
 
 interface TimeAparcer1984GameProps {
   language: Language;
-  historyUnlocked: boolean;
+  controlMode?: ControlMode;
   onBack: () => void;
   onRecordScore: (score: number) => void;
 }
@@ -18,8 +18,6 @@ const COPY = {
   pt: {
     controls: 'Mover: ← → / A-D · Disparar: Espaço · Gamepad: analógico/D-pad, A/RT', score: 'Pontos', best: 'Recorde', lives: 'Vidas',
     wave: 'Onda', pause: 'Pausa', resume: 'Continuar', restart: 'Recomeçar', back: 'Sair',
-    locked: 'Faz 100 pontos para desbloquear a história',
-    archiveAvailable: 'História desbloqueada — disponível no arquivo dos minijogos.',
     gameOver: 'A linha temporal foi invadida', tryAgain: 'Tenta outra vez', ready: 'Agarra no teu caça e protege 1984',
     graphicsError: 'Não foi possível iniciar os gráficos 3D neste dispositivo. Tenta novamente ou regressa ao menu.',
     moveLeft: 'Esquerda', moveRight: 'Direita', fire: 'Disparar',
@@ -27,8 +25,6 @@ const COPY = {
   en: {
     controls: 'Move: ← → / A-D · Fire: Space · Gamepad: stick/D-pad, A/RT', score: 'Score', best: 'Best', lives: 'Lives',
     wave: 'Wave', pause: 'Pause', resume: 'Resume', restart: 'Restart', back: 'Exit',
-    locked: 'Reach 100 points to unlock the story',
-    archiveAvailable: 'Story unlocked — open its archive from the minigames hub.',
     gameOver: 'The timeline was breached', tryAgain: 'Try again', ready: 'Take the fighter and defend 1984',
     graphicsError: '3D graphics could not start on this device. Try again or return to the menu.',
     moveLeft: 'Left', moveRight: 'Right', fire: 'Fire',
@@ -36,7 +32,6 @@ const COPY = {
 } as const;
 
 const STAR_COUNT = 260;
-const ENEMIES_PER_WAVE = 12;
 const PLAYER_Z = 4.8;
 
 type Enemy = { mesh: THREE.Group; alive: boolean; x: number; z: number; phase: number };
@@ -44,7 +39,7 @@ type Shot = { mesh: THREE.Mesh; x: number; z: number; fromPlayer: boolean };
 
 export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
   language,
-  historyUnlocked,
+  controlMode,
   onBack,
   onRecordScore,
 }) => {
@@ -60,8 +55,9 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
   const [paused, setPaused] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [runSeed, setRunSeed] = useState(0);
-  const [storyAvailable, setStoryAvailable] = useState(historyUnlocked);
   const [touchDevice, setTouchDevice] = useState(false);
+  const [keyboardActive, setKeyboardActive] = useState(controlMode === 'keyboard');
+  const gamepadConnected = useGamepadConnected();
   const [graphicsUnavailable, setGraphicsUnavailable] = useState(false);
   const t = language === 'pt-PT' || language === 'pt-BR' ? COPY.pt : COPY.en;
   const pausedRef = useRef(false);
@@ -88,6 +84,34 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
     coarsePointer.addEventListener('change',detect);
     return()=>coarsePointer.removeEventListener('change',detect);
   },[]);
+
+  useEffect(() => {
+    if (controlMode === 'keyboard') setKeyboardActive(true);
+    else if (controlMode === 'touch') setKeyboardActive(false);
+  }, [controlMode]);
+
+  // Hide the on-screen touch pad as soon as a physical keyboard is used; a touch brings it back.
+  useEffect(() => {
+    if (controlMode === 'keyboard' || controlMode === 'gamepad') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      setKeyboardActive(true);
+    };
+    const onTouchStart = () => setKeyboardActive(false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('touchstart', onTouchStart);
+    };
+  }, [controlMode]);
+
+  const showTouchControls =
+    controlMode !== 'keyboard' &&
+    controlMode !== 'gamepad' &&
+    !gamepadConnected &&
+    !keyboardActive &&
+    (touchDevice || controlMode === 'touch');
 
   const restart = useCallback(() => {
     setScore(0);
@@ -335,7 +359,6 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
                 safeSetStorageItem('time-aparcer-1984-best', String(newBest));
               }
               onRecordScoreRef.current(score);
-              if (score >= TARGET_SCORE) setStoryAvailable(true);
               if (enemies.every((enemy) => !enemy.alive)) {
                 waveNumber++;
                 setWave(waveNumber);
@@ -385,11 +408,6 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
     };
   }, [runSeed, restart]);
 
-  useEffect(() => {
-    if (score < TARGET_SCORE || storyAvailable) return;
-    setStoryAvailable(true);
-  }, [score, storyAvailable]);
-
   const setControl = (key: 'left' | 'right' | 'fire', value: boolean) => {
     inputRef.current[key] = value;
   };
@@ -405,7 +423,7 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
           </div>
           <div className="text-center">
             <h1 className="font-display text-base text-cyan-100 drop-shadow-[0_0_12px_#00d9ff] sm:text-2xl">TIME APARCER 1984</h1>
-            <p className="hidden text-[10px] text-zinc-400 sm:block">{t.controls}</p>
+            {!showTouchControls && <p className="hidden text-[10px] text-zinc-400 sm:block">{t.controls}</p>}
           </div>
           <div className="flex gap-2 text-xs sm:text-sm">
             <div className="border border-cyan-400/30 bg-black/55 px-2 py-1.5"><span className="text-zinc-400">{t.score} </span><b className="font-mono text-cyan-200">{score}</b><span className="text-zinc-500"> / {TARGET_SCORE}</span></div>
@@ -419,21 +437,13 @@ export const TimeAparcer1984Game: React.FC<TimeAparcer1984GameProps> = ({
         <div className="rounded border border-white/10 bg-black/45 px-2 py-1 text-xs text-zinc-300">{t.wave} {wave}</div>
       </div>
 
-      {storyAvailable && (
-        <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 max-w-[min(92vw,32rem)] -translate-x-1/2 rounded-full border border-amber-300/35 bg-amber-950/75 px-4 py-2 text-center text-[10px] font-semibold text-amber-100 shadow-lg sm:bottom-8 sm:text-xs">
-          {t.archiveAvailable}
-        </div>
-      )}
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex flex-col items-center gap-2 pb-[env(safe-area-inset-bottom)]">
-        <div className={`pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 px-4 ${touchDevice ? '' : 'xl:hidden'}`}>
+      {showTouchControls && <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex flex-col items-center gap-2 pb-[env(safe-area-inset-bottom)]">
+        <div className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 px-4">
           <button aria-label={t.moveLeft} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setControl('left', true); }} onPointerUp={() => setControl('left', false)} onPointerLeave={() => setControl('left', false)} onPointerCancel={() => setControl('left', false)} className="h-14 w-16 touch-none rounded-lg border border-cyan-300/30 bg-slate-950/70 text-2xl">◀</button>
           <button aria-label={t.fire} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setControl('fire', true); }} onPointerUp={() => setControl('fire', false)} onPointerLeave={() => setControl('fire', false)} onPointerCancel={() => setControl('fire', false)} className="flex h-14 flex-1 touch-none rounded-lg items-center justify-center gap-2 border border-rose-300/40 bg-rose-950/65 font-bold text-rose-100"><Rocket className="h-5 w-5" />{t.fire}</button>
           <button aria-label={t.moveRight} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setControl('right', true); }} onPointerUp={() => setControl('right', false)} onPointerLeave={() => setControl('right', false)} onPointerCancel={() => setControl('right', false)} className="h-14 w-16 touch-none rounded-lg border border-cyan-300/30 bg-slate-950/70 text-2xl">▶</button>
         </div>
-      </div>
-
-      {!storyAvailable && <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/10 bg-black/45 px-4 py-2 text-center text-xs text-zinc-300 sm:bottom-8">{t.locked}</div>}
+      </div>}
 
       {(paused || gameOver) && <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"><section className="w-full max-w-sm space-y-4 border border-cyan-300/35 bg-[#080b18]/95 p-6 text-center shadow-[0_0_55px_rgba(34,211,238,0.16)]"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-950/50"><Rocket className="h-6 w-6 text-cyan-200" /></div><h2 className="font-display text-2xl text-white">{gameOver ? t.gameOver : t.pause}</h2>{gameOver && <p className="text-sm text-zinc-300">{t.score}: {score} · {t.best}: {bestScore}</p>}<div className="flex flex-wrap justify-center gap-2"><button onClick={() => { if (gameOver) restart(); else setPaused(false); }} className="flex min-h-11 items-center gap-2 border border-cyan-300/40 bg-cyan-950/60 px-4 text-sm font-semibold text-cyan-100"><Play className="h-4 w-4" />{gameOver ? t.tryAgain : t.resume}</button><button onClick={restart} className="flex min-h-11 items-center gap-2 border border-white/15 bg-white/5 px-4 text-sm"><RotateCcw className="h-4 w-4" />{t.restart}</button><button onClick={onBack} className="flex min-h-11 items-center gap-2 border border-white/15 bg-white/5 px-4 text-sm"><ArrowLeft className="h-4 w-4" />{t.back}</button></div></section></div>}
 

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Scissors, ShieldAlert, Wrench, X } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { Difficulty, Language } from '../types/game';
-import { useViewportLayout } from '../utils/deviceLayout';
 import { useGamepadNav } from '../utils/useGamepadNav';
 
 export type SawTrialId =
@@ -390,7 +389,6 @@ export const SawPuzzleModal: React.FC<SawPuzzleModalProps> = ({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const timedOutRef = useRef(false);
-  const { layout } = useViewportLayout();
 
 
   useGamepadNav({

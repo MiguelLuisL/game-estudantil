@@ -729,7 +729,6 @@ export interface GameSettings {
   inputBindings?: InputBindings;
   muted: boolean;
   volume: number;
-  voiceEnabled?: boolean;
 }
 
 export interface MinigameRecords {

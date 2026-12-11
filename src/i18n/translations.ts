@@ -29,6 +29,7 @@ export interface TranslationDict {
   langGateSubtitle: string;
   gameTitle: string;
   gameSubtitle: string;
+  finalVersionLabel: string;
   pressStart: string;
   titleHint: string;
   menuContinue: string;
@@ -249,6 +250,7 @@ const ptPT: TranslationDict = {
   langGateSubtitle: 'Escolhe o idioma antes de entrares na escola assombrada.',
   gameTitle: 'Maldição Estudantil',
   gameSubtitle: 'Ninguém sai da Academia São Silvestre depois da meia-noite.',
+  finalVersionLabel: 'Versão Final',
   pressStart: 'START',
   titleHint: 'WASD Mover · E / Espaço Interagir · Shift Correr · I Inventário · Esc Pausa',
   menuContinue: 'Continuar',
@@ -1252,6 +1254,7 @@ const ptBR: TranslationDict = {
   langGateTitle: 'Selecione o Idioma',
   langGateSubtitle: 'Escolha o idioma antes de entrar na escola assombrada.',
   gameSubtitle: 'Ninguém sai da Academia São Silvestre depois da meia-noite.',
+  finalVersionLabel: 'Versão Final',
   menuReset: 'Resetar',
   noSavedGame: 'Nenhum progresso salvo — salve no menu de Pausa',
   saveProgress: 'Salvar Progresso',
@@ -1471,6 +1474,7 @@ const es: TranslationDict = {
   langGateSubtitle: 'Elige tu idioma antes de entrar a la escuela embrujada.',
   gameTitle: 'Maldição Estudantil',
   gameSubtitle: 'Nadie sale de la Academia San Silvestre después de medianoche.',
+  finalVersionLabel: 'Versión Final',
   pressStart: 'START',
   titleHint: 'WASD Mover · E / Espacio Interactuar · Shift Correr · I Mochila · Esc Pausa',
   menuContinue: 'Continuar',
@@ -2474,6 +2478,7 @@ const fr: TranslationDict = {
   langGateSubtitle: 'Sélectionnez votre langue avant d’entrer dans l’école hantée.',
   gameTitle: 'Maldição Estudantil',
   gameSubtitle: 'Personne ne quitte l’Académie Saint-Sylvestre après minuit.',
+  finalVersionLabel: 'Version Finale',
   pressStart: 'START',
   titleHint: 'WASD Bouger · E / Espace Interagir · Shift Courir · I Sac · Esc Pause',
   menuContinue: 'Continuer',
@@ -3477,6 +3482,7 @@ const en: TranslationDict = {
   langGateSubtitle: 'Choose your language before entering the haunted school.',
   gameTitle: 'Maldição Estudantil',
   gameSubtitle: 'Nobody leaves Saint Silvestre Academy after midnight.',
+  finalVersionLabel: 'Final Version',
   pressStart: 'START',
   titleHint: 'WASD Move · E / Space Interact · Shift Sprint · I Bag · Esc Pause',
   menuContinue: 'Continue',
@@ -4480,6 +4486,7 @@ const it: TranslationDict = {
   langGateSubtitle: 'Scegli la lingua prima di entrare nella scuola infestata.',
   gameTitle: 'Maldição Estudantil',
   gameSubtitle: 'Nessuno esce dall’Accademia San Silvestre dopo mezzanotte.',
+  finalVersionLabel: 'Versione Finale',
   pressStart: 'START',
   titleHint: 'WASD Muovi · E / Spazio Interagisci · Shift Corri · I Zaino · Esc Pausa',
   menuContinue: 'Continua',
@@ -5483,6 +5490,7 @@ const zhCN: TranslationDict = {
   langGateSubtitle: '在进入闹鬼校园之前请选择游戏语言。',
   gameTitle: 'Maldição Estudantil',
   gameSubtitle: '午夜过后，没有人能活着走出圣西尔维斯特学院。',
+  finalVersionLabel: '最终版本',
   pressStart: 'START',
   titleHint: 'WASD 移动 · E / 空格 互动 · Shift 冲刺 · I 背包 · Esc 暂停',
   menuContinue: '继续游戏',

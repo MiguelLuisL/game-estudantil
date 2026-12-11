@@ -11,7 +11,6 @@ import {
   Gamepad2,
   Joystick,
   Keyboard,
-  Layers,
   Lock,
   Play,
   RotateCcw,
@@ -82,7 +81,7 @@ import {
   safeRemoveStorageItem,
   safeSetStorageItem,
 } from './utils/safeStorage';
-import { isEmbeddedInIframe, isStandaloneOfflineApp, useIsInstalledApp } from './utils/usePWA';
+import { isStandaloneOfflineApp } from './utils/usePWA';
 import { useGamepadNav } from './utils/useGamepadNav';
 
 const TimeAparcer1984Game = deferComponent(() => import('./components/minigames/TimeAparcer1984Game'), 'TimeAparcer1984Game');
@@ -126,7 +125,6 @@ const DEFAULT_SETTINGS: GameSettings = {
   inputBindings: DEFAULT_INPUT_BINDINGS,
   muted: false,
   volume: 0.75,
-  voiceEnabled: false,
 };
 
 const DEFAULT_PROGRESS: SavedProgress = {
@@ -195,7 +193,6 @@ function loadSettings(): GameSettings {
           difficulty: safeDiff,
           muted: Boolean(parsed.muted),
           volume: safeVolume,
-          voiceEnabled: false,
           inputBindings: normalizeInputBindings(parsed.inputBindings),
           controlModeAuto: auto,
           controlMode: auto ? detected.recommendedControlMode : safeControlMode,
@@ -247,6 +244,16 @@ function loadProgress(): SavedProgress {
             ? p.extraBestTimes
             : {},
         lucyAmuletObtained: Boolean(p.lucyAmuletObtained),
+        // Minigame records (kart tracks won, best scores) must survive reloads.
+        minigameRecords:
+          p.minigameRecords && typeof p.minigameRecords === 'object' && !Array.isArray(p.minigameRecords)
+            ? {
+                ...p.minigameRecords,
+                kartLevelsWon: Array.isArray(p.minigameRecords.kartLevelsWon)
+                  ? p.minigameRecords.kartLevelsWon.filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+                  : undefined,
+              }
+            : undefined,
       };
       const evaluated = evaluateAchievements(safeProgress);
       return {
@@ -506,7 +513,6 @@ function MainGameApp() {
   const saveToastTimerRef = useRef<number | null>(null);
   const saveGetterRef = useRef<(() => GameSaveSlot | null) | null>(null);
 
-  const isInstalledApp = useIsInstalledApp();
   const isStandaloneHtml = isStandaloneOfflineApp();
   const dt = DLC_TRANSLATIONS[settings.language];
   const et = EXTRA_TRANSLATIONS[settings.language];
@@ -904,12 +910,6 @@ function MainGameApp() {
     setProgress((p) => ({ ...p, gamesPlayed: p.gamesPlayed + 1 }));
     setRunId((id) => id + 1);
     setScreen('PLAYING');
-  };
-
-  const handleContinueMainGame = () => {
-    const saved = getLatestSave(saveSlots);
-    if (!saved) return;
-    handleLoadSaveSlot(saved);
   };
 
   const showAchievementNotification = useCallback((id: AchievementId | null, is100: boolean) => {
@@ -1508,6 +1508,15 @@ function MainGameApp() {
           >
             {t.gameTitle}
           </h1>
+          <span
+            className={`inline-flex items-center gap-2 border border-amber-400/60 bg-amber-950/60 font-mono-tabular uppercase tracking-[0.3em] text-amber-200 shadow-[0_0_24px_rgba(251,191,36,0.18)] ${
+              isLandscapePhone ? 'mb-2 px-3 py-1 text-[10px]' : 'mb-4 px-4 py-1.5 text-xs sm:text-sm'
+            }`}
+          >
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+            {t.finalVersionLabel}
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+          </span>
           <p
             className={`text-zinc-300/90 max-w-xl leading-relaxed ${
               isLandscapePhone ? 'text-xs mb-4' : 'text-sm sm:text-base mb-8 sm:mb-10'
@@ -2446,7 +2455,7 @@ function MainGameApp() {
       return (
         <TimeAparcer1984Game
           language={settings.language}
-          historyUnlocked={(progress.minigameRecords?.timeAparcerBestScore ?? 0) >= 100}
+          controlMode={settings.controlMode}
           onBack={goBackToHub}
           onRecordScore={(score: number) => {
             setProgress((prev) => {
@@ -3870,13 +3879,6 @@ function MainGameApp() {
     </>
   );
 }
-
-const PauseOrSaveIcon: React.FC<{ saveMode: boolean }> = ({ saveMode }) =>
-  saveMode ? (
-    <Save className="w-8 h-8 text-sky-300 shrink-0" />
-  ) : (
-    <Layers className="w-8 h-8 text-red-400 shrink-0" />
-  );
 
 class DeferredComponentErrorBoundary extends React.Component<
   { children: React.ReactNode },

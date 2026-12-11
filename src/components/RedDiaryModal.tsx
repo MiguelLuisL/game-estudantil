@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { BookOpen, CheckCircle2, Clock, Package, Search, Skull, X } from 'lucide-react';
+import { BookOpen, CheckCircle2, Package, Search, Skull, X } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { TranslationDict } from '../i18n/translations';
 import { ItemId, RedDiaryEntry } from '../types/game';

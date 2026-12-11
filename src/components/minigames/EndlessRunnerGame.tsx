@@ -5,12 +5,7 @@ import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode, Gender } from '../../types/game';
 import { useViewportLayout } from '../../utils/deviceLayout';
 
-import {
-  GamepadButtonTracker,
-  getActiveGamepad,
-  useAspectFitBox,
-  useGamepadConnected,
-} from '../../utils/gamepad';
+import { GamepadButtonTracker, getActiveGamepad, useAspectFitBox } from '../../utils/gamepad';
 import { useGamepadNav } from '../../utils/useGamepadNav';
 import { MinigamePauseModal } from './MinigamePauseModal';
 
@@ -88,7 +83,6 @@ interface FloatingPopup {
 export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
   t,
   gender,
-  controlMode,
   pauseLabel = 'Pause',
   resumeLabel = 'Resume',
   onBack,
@@ -149,11 +143,7 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     inputRef.current.jumpQueued = true;
   }, []);
 
-  const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
-
-  const gamepadConnected = useGamepadConnected();
-  const showTouchControls =
-    null;
+  const { layout } = useViewportLayout();
   const fittedSize = useAspectFitBox(
     arenaBoxRef,
     VIEW_W / VIEW_H,
@@ -2415,6 +2405,17 @@ export const EndlessRunnerGame: React.FC<EndlessRunnerGameProps> = ({
     <div className="relative w-full h-[100dvh] bg-[#060609] flex flex-col overflow-hidden select-none pb-[env(safe-area-inset-bottom)]">
       {headerBar}
       {stageArea}
+      <MinigamePauseModal
+        open={paused && !hud.crashed}
+        title={t.cards.endless_runner.title}
+        pauseHeading={pauseLabel}
+        resumeLabel={resumeLabel}
+        restartLabel={t.restart}
+        backHubLabel={t.backHub}
+        onResume={() => setPaused(false)}
+        onRestart={handleRestart}
+        onBackHub={onBack}
+      />
     </div>
   );
 };

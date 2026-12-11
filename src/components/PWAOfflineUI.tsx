@@ -20,7 +20,6 @@ import { soundEngine } from '../audio/soundEngine';
 import { Language } from '../types/game';
 import { useViewportLayout } from '../utils/deviceLayout';
 import {
-  detectPlatformOS,
   isEmbeddedInIframe,
   isStandaloneOfflineApp,
   useIsInstalledApp,
@@ -1530,72 +1529,6 @@ const DownloadCenterModalInner: React.FC<DownloadCenterModalProps> = ({
   );
 };
 
-interface DownloadGameButtonProps {
-  language: Language;
-  variant?: 'compact' | 'menu' | 'inline';
-  onOpenModal?: () => void;
-}
-
-export const DownloadGameButton: React.FC<DownloadGameButtonProps> = ({
-  language,
-  variant = 'compact',
-  onOpenModal,
-}) => {
-  const isInstalledApp = useIsInstalledApp();
-  const [internalOpen, setInternalOpen] = useState(false);
-  const copy = PWA_TEXT[language];
-
-  // Never render any download button inside standalone HTML build or installed APP
-  if (import.meta.env.VITE_STANDALONE_HTML === 'true' || isInstalledApp || isStandaloneOfflineApp()) {
-    return null;
-  }
-
-  const handleOpen = () => {
-    soundEngine.playUiClick();
-    if (onOpenModal) {
-      onOpenModal();
-    } else {
-      setInternalOpen(true);
-    }
-  };
-
-  return (
-    <>
-      <button
-        data-gp-item="true"
-        onClick={handleOpen}
-        className={
-          variant === 'menu'
-            ? 'min-h-[44px] w-full px-5 sm:px-6 py-3 sm:py-3.5 bg-[#111514] hover:bg-[#17211e] border border-emerald-800/55 text-left text-sm font-medium text-emerald-100 transition-colors cursor-pointer flex items-center justify-between whitespace-nowrap'
-            : variant === 'inline'
-              ? 'min-h-[40px] px-3.5 py-2 bg-red-950/75 hover:bg-red-900/85 border border-red-700/70 text-xs font-semibold text-white flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap'
-              : 'min-h-[40px] px-3 py-1.5 bg-[#151219]/90 hover:bg-red-950/70 border border-[#3a2d36] hover:border-red-700/70 text-xs font-medium text-zinc-200 flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap'
-        }
-      >
-        <span className="flex items-center gap-2">
-          <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>{variant === 'menu' ? copy.downloadBtnMenu : copy.downloadBtnCompact}</span>
-        </span>
-        {variant === 'menu' && (
-          <span className="flex items-center gap-1 text-emerald-300/90">
-            <Monitor className="w-3.5 h-3.5" />
-            <Smartphone className="w-3.5 h-3.5" />
-            <Tablet className="w-3.5 h-3.5" />
-          </span>
-        )}
-      </button>
-
-      {!onOpenModal && (
-        <DownloadCenterModal
-          language={language}
-          open={internalOpen}
-          onClose={() => setInternalOpen(false)}
-        />
-      )}
-    </>
-  );
-};
-
 interface PWAInstallButtonProps {
   language: Language;
   variant?: 'compact' | 'full';
@@ -1742,31 +1675,5 @@ export const OfflineStatusCard: React.FC<OfflineStatusCardProps> = ({ language }
         )}
       </div>
     </section>
-  );
-};
-
-interface AutoScreenBadgeProps {
-  language: Language;
-  className?: string;
-}
-
-export const AutoScreenBadge: React.FC<AutoScreenBadgeProps> = ({ language, className = '' }) => {
-  const { layout, osLabel, width, height } = useViewportLayout();
-  const copy = PWA_TEXT[language];
-  const baseLabel =
-    layout === 'pc' ? copy.tabPC : layout === 'tablet' ? copy.tabTablet : copy.tabSmartphone;
-  const fullLabel = osLabel ? `${baseLabel} ${osLabel}` : baseLabel;
-  const Icon = layout === 'pc' ? Monitor : layout === 'tablet' ? Tablet : Smartphone;
-
-  return (
-    <div
-      className={`inline-flex items-center gap-1.5 bg-[#110f15]/90 border border-[#2f2834] px-2.5 py-1 text-[11px] font-mono-tabular text-zinc-300 whitespace-nowrap ${className}`}
-      title={`${copy.detectedDeviceLabel}: ${fullLabel} (${width}×${height})`}
-    >
-      <Icon className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-      <span>
-        Auto · <strong className="text-[#f3eee8]">{fullLabel}</strong> ({width}×{height})
-      </span>
-    </div>
   );
 };

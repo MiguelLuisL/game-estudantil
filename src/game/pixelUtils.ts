@@ -1,12 +1,6 @@
 // 2.5D Indie Horror Smooth HD Vector Drawing Primitives
 
-export const PX = 2;
 export const INK = '#07080d';
-export const INK_SOFT = '#10131c';
-
-export function snap(n: number): number {
-  return Math.round(n);
-}
 
 export function tileHash(x: number, y: number, salt = 0): number {
   let h = (x * 374761393 + y * 668265263 + salt * 1442695041) | 0;
@@ -366,21 +360,4 @@ export function drawBloomEyes(
     ctx.arc(ex, ey, Math.max(0.65, radius * 0.42), 0, Math.PI * 2);
     ctx.fill();
   }
-}
-
-/**
- * Subtle soft vignette/atmosphere scanline pass (kept mild for smooth HD vector look)
- */
-export function drawPixelScanlines(
-  ctx: CanvasRenderingContext2D,
-  viewW: number,
-  viewH: number,
-  intensity = 0.03
-) {
-  ctx.save();
-  ctx.fillStyle = `rgba(2, 5, 12, ${intensity})`;
-  for (let sy = 0; sy < viewH; sy += 4) {
-    ctx.fillRect(0, sy, viewW, 1);
-  }
-  ctx.restore();
 }

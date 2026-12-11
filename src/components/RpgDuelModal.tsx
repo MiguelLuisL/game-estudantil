@@ -313,7 +313,6 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
   const [veilTurns, setVeilTurns] = useState(0);
   const [burnTurns, setBurnTurns] = useState(0);
   const [enemyStunned, setEnemyStunned] = useState(false);
-  const [enragedAnnounced, setEnragedAnnounced] = useState(false);
   const [flameCd, setFlameCd] = useState(0);
   const [sealCd, setSealCd] = useState(0);
   const [itemStock, setItemStock] = useState<Record<BattleItemId, number>>({
@@ -514,7 +513,6 @@ export const RpgDuelModal: React.FC<RpgDuelModalProps> = ({
 
     if (enragedNow && !st.enragedAnnounced) {
       st.enragedAnnounced = true;
-      setEnragedAnnounced(true);
       logMsg = `${logMsg} ${rb.logs.enemyEnrage}`;
     }
 

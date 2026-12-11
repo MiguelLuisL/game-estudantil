@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Pause, RotateCcw, Trophy } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Gauge, Lock, Pause, RotateCcw, Trophy, Zap } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { MinigameBundle } from '../../i18n/minigameTranslations';
 import { ControlMode, Gender } from '../../types/game';
@@ -1604,7 +1604,7 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
   const [autoNextSec, setAutoNextSec] = useState<number | null>(null);
 
   const touchStateRef = useRef({ left: false, right: false, gas: false, brake: false, boost: false });
-  const { layout, isLandscapePhone, isTouchDevice } = useViewportLayout();
+  const { layout, isTouchDevice } = useViewportLayout();
 
   const gamepadConnected = useGamepadConnected();
   const showTouchControls =
@@ -3196,9 +3196,23 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
     touchStateRef.current[key] = val;
   };
 
-  const isHorizSplit = null;
   const activeTrackName = t.kart.levels[levelIdx] ?? `GP ${levelIdx + 1}`;
   const isGrandChampion = hud.finished && hud.won && levelIdx === LEVELS.length - 1;
+  // A track unlocks once the previous one has been won in 1st place.
+  const isTrackUnlocked = (idx: number) => idx === 0 || wonSet.has(idx - 1);
+  const racing = !paused && !hud.finished && !webglError;
+  const touchButton = (key: keyof typeof touchStateRef.current) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setTouch(key, true);
+    },
+    onPointerUp: () => setTouch(key, false),
+    onPointerCancel: () => setTouch(key, false),
+    onLostPointerCapture: () => setTouch(key, false),
+  });
+  const touchButtonClass =
+    'pointer-events-auto touch-none select-none flex items-center justify-center rounded-2xl border backdrop-blur-sm transition active:scale-95 active:brightness-125 shadow-[0_8px_20px_rgba(0,0,0,.5)]';
 
   const selectTrack = (idx: number) => {
     soundEngine.playUiClick();
@@ -3209,20 +3223,8 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
   };
 
   return (
-    <div
-      className={`relative w-full h-[100dvh] bg-[#07070b] overflow-hidden select-none flex ${
-        isHorizSplit ? 'flex-row' : 'flex-col'
-      } ${'pb-[env(safe-area-inset-bottom)]'}`}
-    >
-      {/* Top Screen */}
-      <div
-        style={
-          undefined
-        }
-        className={
-          'w-full flex-1 min-h-0 flex flex-col overflow-hidden relative'
-        }
-      >
+    <div className="relative w-full h-[100dvh] bg-[#07070b] overflow-hidden select-none flex flex-col pb-[env(safe-area-inset-bottom)]">
+      <div className="w-full flex-1 min-h-0 flex flex-col overflow-hidden relative">
         {/* Top Bar */}
         <div
           className={`relative z-20 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 px-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] bg-[#0c0a10] border-b border-[#2e2632] shrink-0 ${
@@ -3250,7 +3252,56 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
           </div>
 
           {/* 10 Horror Level Selector Strip */}
-
+          <div className="order-last basis-full sm:order-none sm:basis-auto flex items-center gap-1 min-w-0" aria-label={t.kart.selectLevel}>
+            <button
+              type="button"
+              aria-label={t.kart.selectLevel}
+              disabled={levelIdx === 0}
+              onClick={() => { if (levelIdx > 0) selectTrack(levelIdx - 1); }}
+              className="hidden sm:flex h-8 w-8 items-center justify-center border border-[#3a303f] bg-[#17131d] text-zinc-300 disabled:opacity-30 cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+              {LEVELS.map((_, idx) => {
+                const unlocked = isTrackUnlocked(idx);
+                const won = wonSet.has(idx);
+                const active = idx === levelIdx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    title={t.kart.levels[idx] ?? `GP ${idx + 1}`}
+                    aria-label={t.kart.levels[idx] ?? `GP ${idx + 1}`}
+                    aria-pressed={active}
+                    disabled={!unlocked}
+                    onClick={() => { if (unlocked && !active) selectTrack(idx); }}
+                    className={`relative flex h-8 min-w-8 items-center justify-center px-1.5 font-mono-tabular text-[11px] border transition cursor-pointer disabled:cursor-not-allowed ${
+                      active
+                        ? 'border-red-400 bg-red-900/80 text-white'
+                        : won
+                          ? 'border-emerald-500/60 bg-emerald-950/50 text-emerald-200 hover:bg-emerald-900/60'
+                          : unlocked
+                            ? 'border-[#3a303f] bg-[#17131d] text-zinc-300 hover:bg-[#231d2b]'
+                            : 'border-[#2a2330] bg-[#0f0c13] text-zinc-600'
+                    }`}
+                  >
+                    {unlocked ? idx + 1 : <Lock className="w-3 h-3" />}
+                    {won && <Check className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-emerald-500 p-[1px] text-black" />}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              aria-label={t.kart.nextLevel}
+              disabled={levelIdx >= LEVELS.length - 1 || !isTrackUnlocked(levelIdx + 1)}
+              onClick={() => { if (isTrackUnlocked(levelIdx + 1)) selectTrack(levelIdx + 1); }}
+              className="hidden sm:flex h-8 w-8 items-center justify-center border border-[#3a303f] bg-[#17131d] text-zinc-300 disabled:opacity-30 cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <button
@@ -3310,6 +3361,65 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
               <div className="font-display text-6xl sm:text-7xl text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">
                 {hud.countdown}
               </div>
+              <div className="mt-2 text-xs uppercase tracking-widest text-zinc-300">{t.kart.raceStart}</div>
+            </div>
+          )}
+
+          {/* Race HUD */}
+          {!webglError && !hud.finished && (
+            <div className="pointer-events-none absolute left-2 right-2 top-2 z-10 flex items-start justify-between gap-2 sm:left-4 sm:right-4 sm:top-3">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2 border border-white/10 bg-black/60 px-2.5 py-1.5 font-mono-tabular text-[11px] text-zinc-200 backdrop-blur-sm sm:text-xs">
+                  <Flag className="h-3.5 w-3.5 text-amber-300" />
+                  <span>{t.kart.lap}</span>
+                  <b className="text-white">{Math.min(hud.lap, TOTAL_LAPS)} / {TOTAL_LAPS}</b>
+                  <span className="text-zinc-500">·</span>
+                  <span>{t.kart.position}</span>
+                  <b className={hud.position === 1 ? 'text-emerald-300' : 'text-white'}>#{hud.position}</b>
+                </div>
+                <div className="border border-white/10 bg-black/60 px-2.5 py-1 font-mono-tabular text-[10px] text-zinc-300 backdrop-blur-sm sm:text-[11px]">
+                  {t.kart.time} <b className="text-white">{hud.elapsed}s</b>
+                </div>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <div className="flex items-center gap-2 border border-white/10 bg-black/60 px-2.5 py-1.5 font-mono-tabular backdrop-blur-sm">
+                  <Gauge className="h-3.5 w-3.5 text-sky-300" />
+                  <b className="text-base text-white sm:text-lg">{hud.speedKmh}</b>
+                  <span className="text-[10px] text-zinc-400">km/h</span>
+                </div>
+                <div className="w-28 border border-white/10 bg-black/60 px-2 py-1 backdrop-blur-sm sm:w-36">
+                  <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-zinc-400">
+                    <span className="flex items-center gap-1"><Zap className="h-3 w-3 text-fuchsia-300" />Nitro</span>
+                    <span>{Math.round(hud.nitroCharge)}%</span>
+                  </div>
+                  <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-black/70">
+                    <div className="h-full bg-gradient-to-r from-fuchsia-700 to-fuchsia-300 transition-[width] duration-150" style={{ width: `${Math.max(0, Math.min(100, hud.nitroCharge))}%` }} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!showTouchControls && racing && (
+            <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 hidden -translate-x-1/2 border border-white/10 bg-black/55 px-3 py-1 text-[10px] text-zinc-400 sm:block">
+              {t.kart.controlsHint}
+            </div>
+          )}
+
+          {/* Touch Controls */}
+          {showTouchControls && racing && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 px-[max(0.75rem,env(safe-area-inset-left))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-[max(0.75rem,env(safe-area-inset-right))]">
+              <div className="flex items-center gap-2">
+                <button type="button" aria-label={t.kart.steerLeft} {...touchButton('left')} className={`${touchButtonClass} h-16 w-16 border-white/25 bg-black/55 text-2xl text-white sm:h-20 sm:w-20`}>◀</button>
+                <button type="button" aria-label={t.kart.steerRight} {...touchButton('right')} className={`${touchButtonClass} h-16 w-16 border-white/25 bg-black/55 text-2xl text-white sm:h-20 sm:w-20`}>▶</button>
+              </div>
+              <div className="flex items-end gap-2">
+                <button type="button" aria-label="Nitro" {...touchButton('boost')} className={`${touchButtonClass} h-12 w-12 rounded-full border-fuchsia-300/60 bg-fuchsia-950/70 text-fuchsia-100 sm:h-14 sm:w-14`}>
+                  <Zap className="h-5 w-5" />
+                </button>
+                <button type="button" aria-label={t.kart.brake} {...touchButton('brake')} className={`${touchButtonClass} h-14 w-16 border-red-300/50 bg-red-950/70 text-[10px] font-bold tracking-wider text-red-100 sm:h-16 sm:w-20`}>{t.kart.brake}</button>
+                <button type="button" aria-label={t.kart.gas} {...touchButton('gas')} className={`${touchButtonClass} h-20 w-20 rounded-full border-emerald-300/60 bg-gradient-to-br from-emerald-700/90 to-emerald-950/95 text-[10px] font-black tracking-wider text-white sm:h-24 sm:w-24`}>{t.kart.gas}</button>
+              </div>
             </div>
           )}
 
@@ -3341,7 +3451,6 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
                       .replace('{sec}', `${autoNextSec}`)}
                   </div>
                 )}
-                {(
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                     <button
                       data-gp-item="true"
@@ -3376,14 +3485,11 @@ export const Kart3DGame: React.FC<Kart3DGameProps> = ({
                       </button>
                     )}
                   </div>
-                )}
               </div>
             </div>
           )}
         </div>
       </div>
-
-
 
       <MinigamePauseModal
         open={paused}

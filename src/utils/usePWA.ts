@@ -21,6 +21,8 @@ const OFFLINE_ASSETS_TO_WARM = IS_STANDALONE_HTML_BUILD
       '/src/assets/images/lake_street_clean_1795557707792.jpg',
       '/src/assets/images/farewell_lucy_male_1795515168688.jpg',
       '/src/assets/images/farewell_lucy_female_1795515168333.jpg',
+      '/src/assets/images/dlc_lily_escape_library_cinematic.jpg',
+      '/src/assets/images/dlc_lily_escape_home_relief_cinematic.jpg',
     ];
 
 let swInitialized = false;

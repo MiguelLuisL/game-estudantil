@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw, Shield, Sparkles, Swords } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { Difficulty, Gender, Language } from '../types/game';
-import { useViewportLayout } from '../utils/deviceLayout';
 import { getActiveGamepad } from '../utils/gamepad';
 
 interface FighterCopy {
@@ -225,8 +224,6 @@ export const SawFighterModal: React.FC<SawFighterModalProps> = ({
   onDefeat,
 }) => {
   const copy = FIGHTER_COPY[language] ?? FIGHTER_COPY['pt-PT'];
-  const { layout } = useViewportLayout();
-
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const touchRef = useRef({

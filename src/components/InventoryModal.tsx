@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import {
   X,
   Shield,
@@ -101,8 +101,6 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   const ui = EXPANSION_UI_TEXT[language];
   const modalRef = useRef<HTMLDivElement | null>(null);
   const { layout, isLandscapePhone } = useViewportLayout();
-
-  const [selectedId, setSelectedId] = useState<ItemId | null>(items[0]?.id ?? null);
 
   useGamepadNav({
     active: true,
@@ -284,8 +282,11 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
           <div className="overflow-y-auto space-y-3 pr-1">
             {backpackItems.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/90 border-b border-[#27222b] pb-1">
-                  {ui.backpackSection}
+                <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-300/90 border-b border-[#27222b] pb-1">
+                  <span>{ui.backpackSection}{backpackTier > 0 ? ` · T${backpackTier}` : ''}</span>
+                  <span className={`font-mono-tabular ${totalConsumables >= backpackMax ? 'text-red-300' : 'text-zinc-400'}`}>
+                    {totalConsumables}/{backpackMax}
+                  </span>
                 </div>
                 {backpackItems.map(renderSingleRow)}
               </div>

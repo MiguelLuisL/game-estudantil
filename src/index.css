@@ -110,3 +110,12 @@
     max-height: calc(var(--app-vh, 100vh) * 0.85);
   }
 }
+
+/* Hide scrollbars on compact horizontal strips (level selectors) while keeping scroll. */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
